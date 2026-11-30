@@ -14,7 +14,8 @@
 //!
 //! Chaque serveur : `name`, `address` (« hôte » ou « hôte:port »), `description`, `category`
 //! (`"sponsor"` en haut de la page, `"recommended"` pour la sélection de Mistly, `""` pour les
-//! autres), `tags`, `language`, et `website` pour un sponsor. Pour changer la liste : modifier le
+//! autres), `tags`, `language`, et pour un sponsor `website` (site ou Discord), `icon` (logo carré)
+//! et `banner` (bannière 3:1, sur l'accueil du launcher). Les images vont dans `public/assets/servers/`. Pour changer la liste : modifier le
 //! fichier et pousser sur main (le site se redéploie). Le launcher garde sa propre copie de la liste
 //! quand le site ne répond pas.
 
