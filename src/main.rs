@@ -69,6 +69,7 @@ mod markdown;
 mod routes;
 mod scene;
 mod seo;
+mod serveurs;
 mod skins;
 mod status;
 mod telemetrie;
@@ -273,6 +274,7 @@ async fn main() {
         .route("/api/client/players", post(client::joueurs).layer(DefaultBodyLimit::max(8 * 1024)))
         .route("/api/client/early/{uuid}", get(client::early))
         .route("/api/client/cosmetics/{uuid}", get(client::cosmetiques))
+        .route("/api/client/servers", get(serveurs::liste))
         .route("/api/client/friends", get(amis::liste))
         .route("/api/client/friends/request", post(amis::demander).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/friends/respond", post(amis::repondre).layer(DefaultBodyLimit::max(1024)))
