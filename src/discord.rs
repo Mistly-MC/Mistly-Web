@@ -118,6 +118,37 @@ impl Discord {
             .await;
     }
 
+    /// Un bug vient d'être signalé sur le site (`/report-bug`).
+    pub async fn bug(&self, b: &crate::bugs::Bug, site: &str) {
+        if !self.actif() {
+            return;
+        }
+        let lien = format!("{site}/bugs/{}", b.id);
+        let mut description: String = b.description.chars().take(1500).collect();
+        if b.description.chars().count() > 1500 {
+            description.push('…');
+        }
+        let mut embed = json!({
+            "title": format!("🐞 Bug #{} · {}", b.id, b.titre.chars().take(200).collect::<String>()),
+            "url": lien,
+            "description": description,
+            "color": ROUGE,
+            "author": { "name": format!("{} (Discord {})", b.auteur.nom, b.auteur.id), "icon_url": b.auteur.avatar_url() },
+            "fields": [
+                { "name": "Partie", "value": b.categorie.nom().0, "inline": true },
+                { "name": "Version", "value": b.version.as_deref().unwrap_or("—"), "inline": true },
+                { "name": "Images", "value": b.images.len().to_string(), "inline": true },
+            ],
+            "footer": { "text": "Bug tracker · à trier dans le tableau de bord (Bugs)" },
+            "timestamp": maintenant_rfc3339(),
+        });
+        if let Some(i) = b.images.first() {
+            embed["image"] = json!({ "url": format!("{site}/bugs/img/{i}") });
+        }
+        let message = json!({ "username": "Mistly", "allowed_mentions": { "parse": [] }, "embeds": [embed] });
+        self.envoyer(message, None).await;
+    }
+
     /// Résumé de la veille, chaque jour vers 8 h (7 h UTC).
     pub async fn resume_en_boucle(self: std::sync::Arc<Self>, dossier: std::path::PathBuf) {
         if !self.actif() {

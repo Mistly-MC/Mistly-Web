@@ -563,3 +563,14 @@ body.admin.login-page{display:block}
 .admin .tb-search input,.admin .tb-search input:focus,.admin .quick input,.admin .quick input:focus,.admin .search input,.admin .search input:focus{padding:0;border:0;border-radius:0;background:none;box-shadow:none;outline:0}
 .quick:focus-within{box-shadow:0 0 0 4px rgb(142 170 240 / .12)}
 .bad-txt{color:var(--bad)}
+/* Bug tracker */
+.bug-text{white-space:pre-wrap;margin-top:16px;max-height:420px}
+.bug-shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:14px}
+.bug-shots img{width:100%;height:150px;object-fit:cover;border-radius:10px;border:1px solid var(--line, rgb(255 255 255 / .1))}
+.bug-edit{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.bug-edit label{display:flex;flex-direction:column;gap:6px;width:100%}
+.bug-edit textarea,.bug-edit select,.bug-ban input[type=text]{width:100%;padding:9px 12px;border-radius:10px;border:1px solid rgb(255 255 255 / .12);background:rgb(255 255 255 / .04);color:inherit;font:inherit}
+.bug-edit select{width:auto}
+.bug-actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.bug-ban{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bug-ban input[type=text]{flex:1;min-width:220px;width:auto}
