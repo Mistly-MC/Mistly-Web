@@ -17,7 +17,10 @@ Rendered server-side in Rust: pages, translations, patch notes and the pixel-art
 
 [**Website**](https://mistly.cc/) · [**Docs**](https://mistly.cc/docs) · [**Patch notes**](https://mistly.cc/patch-notes) · [**Launcher**](https://github.com/Mistly-MC/Mistly-Launcher) · [**Releases**](https://github.com/Mistly-MC/Mistly-Launcher/releases)
 
-<img src="public/assets/screens/en/home.png" alt="Mistly launcher, shown on the website" width="800" />
+<img src="public/assets/readme/home.png" alt="Mistly home screen" width="800" />
+
+<img src="public/assets/readme/versions.png" alt="Choose a version" width="395" /> <img src="public/assets/readme/discover.png" alt="Discover, with version and loader filters" width="395" />
+<img src="public/assets/readme/profile.png" alt="A profile, several mods selected" width="395" /> <img src="public/assets/readme/servers.png" alt="The Servers tab" width="395" />
 
 </div>
 
@@ -25,6 +28,8 @@ Rendered server-side in Rust: pages, translations, patch notes and the pixel-art
 
 The screenshots shown on the site live in `public/assets/screens/<lang>/` (`en` and `fr`, 1180 × 720, night theme) and `public/assets/screens/<lang>/light/` (mist theme, shown when the site is in light mode): `home`, `skin`, `profiles`, `notes`, `textures`, `friends`, `versions`, `horizon` and `settings`. They make up the clickable launcher at the top of the home page (it starts on `home`); `home` is also the link preview image.
 They are taken by the launcher itself (`MISTY_CAPTURE`, debug build), on a demo data folder (`MISTY_DATA_DIR`).
+
+The README pictures are in `public/assets/readme/` (launcher 0.5: `home`, `versions`, `discover`, `profile`, `servers`, night theme, 1180 × 720); the launcher's README shows them too.
 
 ## 🗂️ Project structure
 
