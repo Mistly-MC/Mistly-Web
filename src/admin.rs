@@ -806,6 +806,94 @@ pub async fn changer_todo(State(state): State<Arc<AppState>>, entetes: HeaderMap
     retour("/admin/todo", true, message)
 }
 
+// ---------- Bug tracker ----------
+
+#[derive(Deserialize, Default)]
+pub struct FiltreBugs {
+    status: Option<String>,
+    ok: Option<String>,
+    err: Option<String>,
+}
+
+pub async fn bugs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(q): Query<FiltreBugs>) -> Response {
+    garde!(state, entetes);
+    let statut = q.status.as_deref().and_then(crate::bugs::Statut::depuis);
+    let liste = state.bugs.liste(true, statut, None);
+    let flash = vue::Flash { ok: q.ok.as_deref(), err: q.err.as_deref() };
+    page(vue::bugs(&flash, &liste, statut, &state.bugs.bannis(), state.bugs.actif()))
+}
+
+pub async fn bug(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(id): Path<u64>, Query(m): Query<Message>) -> Response {
+    garde!(state, entetes);
+    let Some(b) = state.bugs.bug(id) else { return retour("/admin/bugs", false, "This bug no longer exists.") };
+    let banni = state.bugs.banni(&b.auteur.id).is_some();
+    page(vue::bug(&m.vue(), &b, banni))
+}
+
+#[derive(Deserialize)]
+pub struct ActionBug {
+    action: String,
+    status: Option<String>,
+    reply: Option<String>,
+    reason: Option<String>,
+    hide_all: Option<String>,
+}
+
+pub async fn agir_bug(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(id): Path<u64>, Form(a): Form<ActionBug>) -> Response {
+    garde!(state, entetes, post);
+    let ip = crate::presence::adresse(&entetes);
+    let ici = format!("/admin/bugs/{id}");
+    let b = &state.bugs;
+    let (journal, message, vers) = match a.action.as_str() {
+        "save" => {
+            let Some(statut) = a.status.as_deref().and_then(crate::bugs::Statut::depuis) else {
+                return retour(&ici, false, "Unknown status.");
+            };
+            let reponse = crate::bugs::nettoyer(a.reply.as_deref().unwrap_or(""), crate::bugs::MAX_REPONSE, true);
+            let Some(t) = b.changer(id, |bug| {
+                bug.statut = statut;
+                bug.reponse = Some(reponse).filter(|r| !r.is_empty());
+            }) else {
+                return retour("/admin/bugs", false, "This bug no longer exists.");
+            };
+            (format!("Bug #{id} ({t}): status {}", statut.nom().1), "Saved.", ici.clone())
+        }
+        "hide" | "show" => {
+            let masquer = a.action == "hide";
+            let Some(t) = b.changer(id, |bug| bug.masque = masquer) else {
+                return retour("/admin/bugs", false, "This bug no longer exists.");
+            };
+            (format!("Bug #{id} ({t}) {}", if masquer { "hidden" } else { "shown again" }), if masquer { "Hidden from the site." } else { "Shown on the site." }, ici.clone())
+        }
+        "delete" => {
+            let Some(t) = b.supprimer(id) else { return retour("/admin/bugs", false, "This bug no longer exists.") };
+            (format!("Bug #{id} ({t}) deleted"), "Report deleted.", "/admin/bugs".to_string())
+        }
+        "ban" => {
+            let Some(bug) = b.bug(id) else { return retour("/admin/bugs", false, "This bug no longer exists.") };
+            let raison = a.reason.as_deref().unwrap_or("");
+            let nom = b.bannir(&bug.auteur.id, raison, a.hide_all.is_some()).unwrap_or_default();
+            (format!("Banned {nom} (Discord {}) from the bug tracker: {raison}", bug.auteur.id), "Author banned.", ici.clone())
+        }
+        _ => return retour(&ici, false, "Unknown action."),
+    };
+    state.registre.modifier_par(Some(&ip), &journal, |_| ());
+    retour(&vers, true, message)
+}
+
+#[derive(Deserialize)]
+pub struct Debannir {
+    discord: String,
+}
+
+pub async fn debannir_bug(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(d): Form<Debannir>) -> Response {
+    garde!(state, entetes, post);
+    let ip = crate::presence::adresse(&entetes);
+    let Some(nom) = state.bugs.debannir(d.discord.trim()) else { return retour("/admin/bugs", false, "This account isn't banned.") };
+    state.registre.modifier_par(Some(&ip), &format!("Unbanned {nom} (Discord {}) from the bug tracker", d.discord.trim()), |_| ());
+    retour("/admin/bugs", true, "Account unbanned.")
+}
+
 // ---------- Rapports de logs ----------
 
 #[derive(Deserialize, Default)]

@@ -14,6 +14,7 @@
 
 pub mod admin;
 pub mod brand;
+pub mod bugs;
 pub mod contenu;
 pub mod docs;
 pub mod home;

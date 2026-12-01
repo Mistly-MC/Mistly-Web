@@ -211,3 +211,9 @@ pub fn flag(code: &str) -> Markup {
         r#"<svg class="flag" viewBox="{view}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{shapes}</svg>"#
     ))
 }
+pub fn bug() -> Markup {
+    icon(r#"<path d="M8 6.5V5a4 4 0 0 1 8 0v1.5M12 20v-8M6 13H2M22 13h-4M6.5 8.5L4 6M17.5 8.5L20 6M6.5 18.5L4 21M17.5 18.5L20 21"/><path d="M7 9.5A5 5 0 0 1 12 7a5 5 0 0 1 5 2.5V15a5 5 0 0 1-10 0z"/>"#)
+}
+pub fn image() -> Markup {
+    icon(r#"<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5L5 20"/>"#)
+}

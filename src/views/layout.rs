@@ -402,6 +402,7 @@ fn nav(p: &Page) -> Markup {
                         (tr.nav_patch_notes)
                         @if let Some(n) = p.release_count { span.count { (n) } }
                     }
+                    a href=(p.lien("/bugs")) aria-current=[(p.path.starts_with("/bugs") || p.path == "/report-bug").then_some("page")] { (tr.nav_bugs) }
                 }
                 div.nav-right {
                     @if let Some(url) = DONATE_URL.as_deref() {
@@ -443,6 +444,7 @@ fn mobile_menu(p: &Page) -> Markup {
                 }
                 a href=(p.lien(status_href())) aria-current=[here("/status")] { (tr.nav_status) }
                 a href=(p.lien("/roadmap")) aria-current=[here("/roadmap")] { (tr.nav_roadmap) }
+                a href=(p.lien("/bugs")) aria-current=[here("/bugs")] { (tr.nav_bugs) }
                 a href=(p.lien("/articles")) aria-current=[here("/articles")] { (tr.nav_blog) }
                 a href=(p.lien("/brand")) aria-current=[here("/brand")] { (tr.nav_brand) }
                 @if let Some(url) = DONATE_URL.as_deref() {
@@ -578,6 +580,8 @@ fn footer(p: &Page) -> Markup {
                             li { a href=(p.lien("/patch-notes")) { (tr.nav_patch_notes) } }
                             li { a href=(p.lien(status_href())) { (tr.nav_status) } }
                             li { a href=(p.lien("/roadmap")) { (tr.nav_roadmap) } }
+                            li { a href=(p.lien("/bugs")) { (tr.nav_bugs) } }
+                            li { a href=(p.lien("/report-bug")) { (if p.lang == Lang::Fr { "Signaler un bug" } else { "Report a bug" }) } }
                             li { a href=(p.lien("/articles")) { (tr.nav_blog) } }
                             li { a href=(p.lien("/brand")) { (tr.nav_brand) } }
                         }

@@ -45,6 +45,9 @@
 //!   (`/admin`) : joueurs, cosmétiques donnés ou retirés, bannissements, rapports de logs
 //! - `DISCORD_WEBHOOK` (facultatif) : webhook d'un salon privé de l'équipe, qui reçoit les rapports
 //!   de logs et le résumé quotidien de la télémétrie
+//! - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` (facultatifs) : connexion Discord du bug tracker
+//!   (`/report-bug`) ; `DISCORD_REDIRECT_URI` si l'adresse de retour n'est pas
+//!   `<SITE_URL>/bugs/auth/callback`. Sans elles, on voit les bugs mais on ne peut pas en signaler
 //! - `TELEMETRY_TOKEN` (facultatif, 16 caractères ou plus) : ouvre la lecture de la télémétrie
 //!   (`/api/telemetry/summary`, `/api/telemetry/report/{code}`) avec `Authorization: Bearer …`
 
@@ -52,6 +55,7 @@ mod admin;
 mod amis;
 mod todo;
 mod boutique;
+mod bugs;
 mod contenu;
 mod contributeurs;
 mod deploiements;
@@ -113,6 +117,8 @@ pub struct AppState {
     pub admin: admin::Admin,
     /// Salon Discord de l'équipe (rapports, résumé du jour).
     pub discord: Arc<discord::Discord>,
+    /// Bug tracker (/bugs, /report-bug), avec connexion Discord.
+    pub bugs: bugs::Bugs,
 }
 
 /// Durée de cache des fichiers statiques. Une adresse avec `?v=` (CSS, JS, WebAssembly : voir
@@ -183,6 +189,7 @@ async fn main() {
         registre: Arc::new(registre::Registre::new()),
         admin: admin::Admin::new(),
         discord: Arc::new(discord::Discord::new()),
+        bugs: bugs::Bugs::new(env_or("SITE_URL", "https://mistly.cc").trim_end_matches('/')),
         skins: skins::Skins::new(env_or("SKIN_API", "https://mc-heads.net")),
         scene: scene::render(&scene::SceneOptions {
             seed: 7,
@@ -262,6 +269,13 @@ async fn main() {
         .route("/terms", get(routes::terms))
         .route("/license", get(routes::license))
         .route("/status.json", get(routes::status_json))
+        .route("/bugs", get(bugs::liste))
+        .route("/bugs/{id}", get(bugs::detail))
+        .route("/bugs/img/{nom}", get(bugs::image))
+        .route("/bugs/login", get(bugs::connexion))
+        .route("/bugs/auth/callback", get(bugs::rappel))
+        .route("/bugs/logout", post(bugs::deconnexion))
+        .route("/report-bug", get(bugs::formulaire).post(bugs::envoyer).layer(DefaultBodyLimit::max(bugs::MAX_CORPS)))
         .route("/api/latest", get(routes::api_latest))
         .route("/download/{kind}", get(routes::download))
         .route(
@@ -292,6 +306,9 @@ async fn main() {
         .route("/admin/docs", get(admin::docs))
         .route("/admin/todo", get(admin::todo).post(admin::changer_todo).layer(DefaultBodyLimit::max(4 * 1024)))
         .route("/admin/reports", get(admin::rapports))
+        .route("/admin/bugs", get(admin::bugs))
+        .route("/admin/bugs/unban", post(admin::debannir_bug).layer(DefaultBodyLimit::max(4 * 1024)))
+        .route("/admin/bugs/{id}", get(admin::bug).post(admin::agir_bug).layer(DefaultBodyLimit::max(16 * 1024)))
         .route("/admin/log", get(admin::journal))
         .route("/admin/database", get(admin::base).post(admin::enregistrer_base).layer(DefaultBodyLimit::max(64 * 1024 * 1024)))
         .route("/admin/database.json", get(admin::base_json))

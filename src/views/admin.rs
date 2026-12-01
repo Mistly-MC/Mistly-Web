@@ -88,6 +88,7 @@ enum Onglet {
     Docs,
     Todo,
     Rapports,
+    Bugs,
     Journal,
     Base,
 }
@@ -160,6 +161,7 @@ impl Onglet {
             Onglet::Docs => "Docs",
             Onglet::Todo => "To-do",
             Onglet::Rapports => "Reports",
+            Onglet::Bugs => "Bugs",
             Onglet::Journal => "Log",
             Onglet::Base => "Database",
         }
@@ -173,6 +175,7 @@ impl Onglet {
             Onglet::Docs => icons::bolt(),
             Onglet::Todo => icons::check(),
             Onglet::Rapports => icons::alert(),
+            Onglet::Bugs => icons::bug(),
             Onglet::Journal => icons::notes(),
             Onglet::Base => icons::archive(),
         }
@@ -186,6 +189,7 @@ impl Onglet {
             Onglet::Docs => "/admin/docs",
             Onglet::Todo => "/admin/todo",
             Onglet::Rapports => "/admin/reports",
+            Onglet::Bugs => "/admin/bugs",
             Onglet::Journal => "/admin/log",
             Onglet::Base => "/admin/database",
         }
@@ -194,7 +198,7 @@ impl Onglet {
 
 fn shell(titre: &str, onglet: Option<Onglet>, flash: Option<&Flash>, corps: Markup) -> Markup {
     let v = ASSET_VERSION.as_str();
-    let onglets = [Onglet::Accueil, Onglet::Todo, Onglet::Joueurs, Onglet::Cosmetiques, Onglet::Boutique, Onglet::Rapports, Onglet::Journal, Onglet::Base, Onglet::Docs];
+    let onglets = [Onglet::Accueil, Onglet::Todo, Onglet::Joueurs, Onglet::Cosmetiques, Onglet::Boutique, Onglet::Rapports, Onglet::Bugs, Onglet::Journal, Onglet::Base, Onglet::Docs];
     html! {
         (DOCTYPE)
         html lang="en" data-theme="dark" {
@@ -1225,6 +1229,165 @@ pub fn rapports(erreur: Option<&str>, recents: &[Value], detail: Option<&Value>)
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+    )
+}
+
+// ---------- Bug tracker ----------
+
+/// La liste des bugs signalés sur le site, et les comptes bannis du bug tracker.
+pub fn bugs(flash: &Flash, liste: &[crate::bugs::Bug], statut: Option<crate::bugs::Statut>, bannis: &[(String, crate::bugs::Banni)], actif: bool) -> Markup {
+    use crate::bugs::Statut;
+    shell(
+        "Bugs",
+        Some(Onglet::Bugs),
+        Some(flash),
+        html! {
+            (entete("Bugs", Some("Reports sent from mistly.cc/report-bug (Discord sign-in). Change their status, reply publicly, hide, delete or ban the author.")))
+            @if !actif {
+                div.flash.err role="alert" { (icons::alert()) span { "Discord sign-in is not set (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET): players can't report bugs yet." } }
+            }
+            div.toolbar {
+                span.muted {
+                    a.tag.(if statut.is_none() { "on" } else { "" }) href="/admin/bugs" { "All" }
+                    @for s in Statut::TOUS {
+                        " " a.tag.(if statut == Some(s) { "on" } else { "" }) href=(format!("/admin/bugs?status={}", s.code())) { (s.nom().1) }
+                    }
+                }
+                a.btn.sm href=(site("/bugs")) target="_blank" rel="noopener" { (icons::external()) "Public page" }
+            }
+            section.panel.flush {
+                @if liste.is_empty() {
+                    p.empty { "No bugs." }
+                } @else {
+                    table.tbl {
+                        thead { tr { th { "#" } th { "Title" } th { "Status" } th { "Area" } th { "Author" } th.num { "Sent" } } }
+                        tbody {
+                            @for b in liste {
+                                tr {
+                                    td.mono { a href=(format!("/admin/bugs/{}", b.id)) { "#" (b.id) } }
+                                    td.clip {
+                                        a href=(format!("/admin/bugs/{}", b.id)) { (b.titre) }
+                                        @if b.masque { " " span.tag.bad { "hidden" } }
+                                        @if !b.images.is_empty() { " " span.tag { (b.images.len()) " img" } }
+                                    }
+                                    td { span.tag.(if b.statut == Statut::Fixed { "on" } else if b.statut == Statut::Open { "bad" } else { "" }) { (b.statut.nom().1) } }
+                                    td.muted { (b.categorie.nom().1) }
+                                    td.muted { (b.auteur.nom) }
+                                    td.num.muted { (il_y_a(b.cree)) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            section.panel {
+                div.panel-head { h2 { "Banned from the bug tracker" } }
+                @if bannis.is_empty() {
+                    p.empty { "Nobody is banned." }
+                } @else {
+                    table.tbl {
+                        thead { tr { th { "Account" } th { "Discord ID" } th { "Reason" } th.num { "Since" } th {} } }
+                        tbody {
+                            @for (id, b) in bannis {
+                                tr {
+                                    td { (b.nom) }
+                                    td.mono.muted { (id) }
+                                    td.muted { (b.raison) }
+                                    td.num.muted { (il_y_a(b.quand)) }
+                                    td.num {
+                                        form method="post" action="/admin/bugs/unban" {
+                                            input type="hidden" name="discord" value=(id);
+                                            button.btn.sm type="submit" { "Unban" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+/// Un bug : ses détails, ses images et les actions de l'équipe.
+pub fn bug(flash: &Flash, b: &crate::bugs::Bug, banni: bool) -> Markup {
+    use crate::bugs::Statut;
+    let action = |nom: &str, libelle: &str, classe: &str, confirmer: Option<&str>| {
+        html! {
+            form method="post" action=(format!("/admin/bugs/{}", b.id)) data-confirm=[confirmer] {
+                input type="hidden" name="action" value=(nom);
+                button class=(format!("btn sm {classe}")) type="submit" { (libelle) }
+            }
+        }
+    };
+    shell(
+        &format!("Bug #{}", b.id),
+        Some(Onglet::Bugs),
+        Some(flash),
+        html! {
+            section.panel {
+                div.panel-head {
+                    h2 { "#" (b.id) " · " (b.titre) }
+                    a.more href="/admin/bugs" { "All bugs" (icons::arrow_right()) }
+                }
+                div.facts {
+                    div { span { "Status" } strong { (b.statut.nom().1) } }
+                    div { span { "Area" } strong { (b.categorie.nom().1) } }
+                    div { span { "Version" } strong.mono { (b.version.as_deref().unwrap_or("—")) } }
+                    div { span { "Author" } strong { (b.auteur.nom) } }
+                    div { span { "Discord ID" } strong.mono { (b.auteur.id) } }
+                    div { span { "Sent" } strong { (date(b.cree)) } }
+                    div { span { "Updated" } strong { (date(b.maj)) } }
+                    div { span { "Visible" } strong { @if b.masque { "Hidden" } @else { "Yes" } } }
+                }
+                pre.logview.bug-text { (b.description) }
+                @if !b.images.is_empty() {
+                    div.bug-shots {
+                        @for n in &b.images {
+                            a href=(site(&format!("/bugs/img/{n}"))) target="_blank" rel="noopener" { img src=(site(&format!("/bugs/img/{n}"))) alt="Screenshot" loading="lazy"; }
+                        }
+                    }
+                }
+            }
+            section.panel {
+                div.panel-head { h2 { "Status and public reply" } }
+                form.bug-edit method="post" action=(format!("/admin/bugs/{}", b.id)) {
+                    input type="hidden" name="action" value="save";
+                    label { span.muted { "Status" }
+                        select name="status" {
+                            @for s in Statut::TOUS { option value=(s.code()) selected[s == b.statut] { (s.nom().1) } }
+                        }
+                    }
+                    label { span.muted { "Reply shown on the public page (empty: none)" }
+                        textarea name="reply" rows="5" maxlength=(crate::bugs::MAX_REPONSE) { (b.reponse.as_deref().unwrap_or("")) }
+                    }
+                    button.btn.play.sm type="submit" { "Save" }
+                }
+            }
+            section.panel {
+                div.panel-head { h2 { "Moderation" } }
+                div.bug-actions {
+                    @if b.masque { (action("show", "Show on the site", "", None)) } @else { (action("hide", "Hide from the site", "", None)) }
+                    (action("delete", "Delete the report and its images", "danger", Some("Delete this report for good?")))
+                    a.btn.sm href=(site(&format!("/bugs/{}", b.id))) target="_blank" rel="noopener" { (icons::external()) "Public page" }
+                }
+                @if banni {
+                    p.muted { (b.auteur.nom) " is banned from the bug tracker." }
+                    form method="post" action="/admin/bugs/unban" {
+                        input type="hidden" name="discord" value=(b.auteur.id);
+                        button.btn.sm type="submit" { "Unban " (b.auteur.nom) }
+                    }
+                } @else {
+                    form.bug-ban method="post" action=(format!("/admin/bugs/{}", b.id)) data-confirm=(format!("Ban {} from the bug tracker?", b.auteur.nom)) {
+                        input type="hidden" name="action" value="ban";
+                        input type="text" name="reason" maxlength="300" placeholder="Reason (shown to them)" aria-label="Reason";
+                        label.check { input type="checkbox" name="hide_all" value="1" checked; " Hide all their reports" }
+                        button.btn.sm.danger type="submit" { "Ban " (b.auteur.nom) }
                     }
                 }
             }

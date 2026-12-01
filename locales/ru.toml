@@ -454,5 +454,6 @@ st_run_cancel = "Отменено"
 st_run_queued = "В очереди"
 st_proj_site = "Сайт"
 nav_roadmap = "Дорожная карта"
+nav_bugs = "Баг-трекер"
 nav_blog = "Статьи"
 

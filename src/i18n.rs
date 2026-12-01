@@ -553,6 +553,7 @@ traductions! {
     pub st_run_queued: String,
     pub st_proj_site: String,
     pub nav_roadmap: String,
+    pub nav_bugs: String,
     pub nav_blog: String,
     pub st_group_misty: String,
     pub st_group_minecraft: String,

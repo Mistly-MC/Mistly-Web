@@ -454,5 +454,6 @@ st_run_cancel = "Cancelled"
 st_run_queued = "Queued"
 st_proj_site = "Website"
 nav_roadmap = "Roadmap"
+nav_bugs = "Bug tracker"
 nav_blog = "Articles"
 
