@@ -398,12 +398,14 @@ async fn lookup_player(
     state: &AppState,
     name: &str,
     fresh: bool,
+    entetes: &HeaderMap,
 ) -> Result<Arc<skins::Profile>, Response> {
     let name = name.strip_suffix(".png").unwrap_or(name);
     if !shop::valid_username(name) {
         return Err((StatusCode::NOT_FOUND, "Pseudo invalide").into_response());
     }
-    match state.skins.lookup(state.github.http(), name, fresh).await {
+    let adresse = crate::presence::adresse(entetes);
+    match state.skins.lookup(state.github.http(), name, fresh, Some(&adresse)).await {
         skins::Lookup::Found(p) => Ok(p),
         skins::Lookup::NotFound => {
             Err((StatusCode::NOT_FOUND, "Joueur introuvable").into_response())
@@ -411,21 +413,24 @@ async fn lookup_player(
         skins::Lookup::Unavailable => {
             Err((StatusCode::BAD_GATEWAY, "Skin indisponible").into_response())
         }
+        skins::Lookup::Limited => {
+            Err((StatusCode::TOO_MANY_REQUESTS, "Trop de recherches, réessayez dans une minute").into_response())
+        }
     }
 }
 
 /// `/skin/<pseudo>` (ou `/skin/<pseudo>.png`) : le skin du joueur, relayé depuis le site
 /// pour que l'aperçu 3D puisse le lire.
-pub async fn skin(State(state): State<Arc<AppState>>, Path(name): Path<String>) -> Response {
-    match lookup_player(&state, &name, false).await {
+pub async fn skin(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(name): Path<String>) -> Response {
+    match lookup_player(&state, &name, false, &entetes).await {
         Ok(p) => texture_response(p.skin.clone()),
         Err(res) => res,
     }
 }
 
 /// `/cape/<pseudo>` : la cape Mojang du joueur, s'il en a une.
-pub async fn cape(State(state): State<Arc<AppState>>, Path(name): Path<String>) -> Response {
-    match lookup_player(&state, &name, false).await {
+pub async fn cape(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(name): Path<String>) -> Response {
+    match lookup_player(&state, &name, false, &entetes).await {
         Ok(p) => match &p.cape {
             Some(cape) => texture_response(cape.clone()),
             None => (StatusCode::NOT_FOUND, "Pas de cape").into_response(),
@@ -443,11 +448,12 @@ pub struct PlayerQuery {
 /// `/player/<pseudo>` : pseudo exact, UUID, modèle de bras et présence d'une cape (JSON).
 pub async fn player(
     State(state): State<Arc<AppState>>,
+    entetes: HeaderMap,
     Path(name): Path<String>,
     Query(q): Query<PlayerQuery>,
 ) -> Response {
     let fresh = q.fresh.is_some();
-    match lookup_player(&state, &name, fresh).await {
+    match lookup_player(&state, &name, fresh, &entetes).await {
         Ok(p) => {
             let mut res = Json(serde_json::json!({
                 "name": p.name,
