@@ -56,11 +56,61 @@ pub enum Lookup {
     NotFound,
     /// Mojang et le service de secours sont injoignables.
     Unavailable,
+    /// Trop de recherches (cette adresse, ou le site entier, ou Mojang a demandé une pause).
+    Limited,
 }
 
 pub struct Skins {
     fallback: String,
     cache: Mutex<HashMap<String, (Instant, Lookup)>>,
+    /// Recherches chez Mojang (hors cache) : par adresse, pour tout le site, et pause après un 429
+    quota: std::sync::Mutex<Quota>,
+}
+
+/// Une adresse ne lance pas plus de recherches nouvelles par minute (le cache, lui, est libre).
+const MAX_PAR_ADRESSE: u32 = 20;
+/// Tout le site ne demande pas plus de profils à Mojang par minute (Mojang limite à ~600 / 10 min).
+const MAX_GLOBAL: u32 = 50;
+/// Pause après un 429 de Mojang : on ne réessaie pas en boucle.
+const PAUSE_429: Duration = Duration::from_secs(120);
+
+#[derive(Default)]
+struct Quota {
+    adresses: HashMap<String, (Instant, u32)>,
+    global: Option<(Instant, u32)>,
+    pause: Option<Instant>,
+}
+
+impl Quota {
+    /// Compte une recherche nouvelle ; false si une limite est atteinte.
+    fn prendre(&mut self, adresse: Option<&str>) -> bool {
+        if self.pause.is_some_and(|p| p.elapsed() < PAUSE_429) {
+            return false;
+        }
+        let minute = Duration::from_secs(60);
+        let g = self.global.get_or_insert((Instant::now(), 0));
+        if g.0.elapsed() >= minute {
+            *g = (Instant::now(), 0);
+        }
+        if g.1 >= MAX_GLOBAL {
+            return false;
+        }
+        if let Some(adresse) = adresse {
+            if self.adresses.len() > 20_000 {
+                self.adresses.retain(|_, (debut, _)| debut.elapsed() < minute);
+            }
+            let e = self.adresses.entry(adresse.to_string()).or_insert((Instant::now(), 0));
+            if e.0.elapsed() >= minute {
+                *e = (Instant::now(), 0);
+            }
+            if e.1 >= MAX_PAR_ADRESSE {
+                return false;
+            }
+            e.1 += 1;
+        }
+        self.global.get_or_insert((Instant::now(), 0)).1 += 1;
+        true
+    }
 }
 
 #[derive(Deserialize)]
@@ -123,13 +173,15 @@ impl Skins {
         Self {
             fallback: fallback.trim_end_matches('/').to_string(),
             cache: Mutex::new(HashMap::new()),
+            quota: std::sync::Mutex::new(Quota::default()),
         }
     }
 
     /// Profil de `name` (pseudo déjà validé : 3 à 16 caractères `[A-Za-z0-9_]`).
     /// `fresh` ignore le cache (au plus une fois toutes les 20 s par joueur), pour voir tout de
     /// suite un skin ou une cape qui vient de changer.
-    pub async fn lookup(&self, http: &reqwest::Client, name: &str, fresh: bool) -> Lookup {
+    /// `adresse` : celle du visiteur, pour limiter ses recherches (None : l'équipe, dans l'admin).
+    pub async fn lookup(&self, http: &reqwest::Client, name: &str, fresh: bool, adresse: Option<&str>) -> Lookup {
         let key = name.to_ascii_lowercase();
         if let Some((at, found)) = self.cache.lock().await.get(&key) {
             let ttl = if matches!(found, Lookup::Found(_)) {
@@ -141,6 +193,9 @@ impl Skins {
             if at.elapsed() < ttl {
                 return found.clone();
             }
+        }
+        if !self.quota.lock().unwrap().prendre(adresse) {
+            return Lookup::Limited;
         }
         let result = match self.fetch_mojang(http, name).await {
             Ok(p) => Lookup::Found(Arc::new(p)),
@@ -170,6 +225,10 @@ impl Skins {
         match res.status().as_u16() {
             200 => {}
             204 | 404 => return Err(Fetch::NotFound),
+            429 => {
+                self.quota.lock().unwrap().pause = Some(Instant::now());
+                return Err(Fetch::Failed);
+            }
             _ => return Err(Fetch::Failed),
         }
         let id: MojangId = res.json().await.map_err(|_| Fetch::Failed)?;
@@ -259,5 +318,31 @@ mod tests {
             "1439f2f7-a58a-4b33-8949-faa4710911c1"
         );
         assert_eq!(dashed_uuid("court"), "court");
+    }
+}
+
+#[cfg(test)]
+mod tests_quota {
+    use super::*;
+
+    #[test]
+    fn limites_par_adresse_et_globale() {
+        let mut q = Quota::default();
+        for _ in 0..MAX_PAR_ADRESSE {
+            assert!(q.prendre(Some("1.2.3.4")));
+        }
+        assert!(!q.prendre(Some("1.2.3.4")));
+        // une autre adresse a encore droit à ses recherches, jusqu'à la limite du site
+        let mut n = MAX_PAR_ADRESSE;
+        let mut i = 0;
+        while n < MAX_GLOBAL {
+            assert!(q.prendre(Some(&format!("10.0.0.{}", i / MAX_PAR_ADRESSE))));
+            n += 1;
+            i += 1;
+        }
+        assert!(!q.prendre(None));
+        // après un 429 de Mojang, plus rien pendant la pause
+        let mut q = Quota { pause: Some(Instant::now()), ..Quota::default() };
+        assert!(!q.prendre(None));
     }
 }

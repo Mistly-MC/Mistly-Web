@@ -456,13 +456,13 @@ pub async fn ajouter(State(state): State<Arc<AppState>>, entetes: HeaderMap, For
     let (uuid, nom) = if let Some(uuid) = uuid_normalise(saisie) {
         (uuid, None)
     } else if crate::views::shop::valid_username(saisie) {
-        match state.skins.lookup(state.github.http(), saisie, false).await {
+        match state.skins.lookup(state.github.http(), saisie, false, None).await {
             crate::skins::Lookup::Found(p) => match p.uuid.as_deref().and_then(uuid_normalise) {
                 Some(u) => (u, Some(p.name.clone())),
                 None => return retour("/admin/players", false, "Mojang isn't answering, try again in a moment."),
             },
             crate::skins::Lookup::NotFound => return retour("/admin/players", false, &format!("No Minecraft account is called {saisie}.")),
-            crate::skins::Lookup::Unavailable => return retour("/admin/players", false, "Mojang isn't answering, try again in a moment."),
+            crate::skins::Lookup::Unavailable | crate::skins::Lookup::Limited => return retour("/admin/players", false, "Mojang isn't answering, try again in a moment."),
         }
     } else {
         return retour("/admin/players", false, "Enter a Minecraft username or a UUID.");
