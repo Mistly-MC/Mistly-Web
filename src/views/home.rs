@@ -216,27 +216,34 @@ const fn z(x0: u32, y0: u32, x1: u32, y1: u32, va: &'static str, sur: &'static [
     Zone { r: (x0, y0, x1, y1), va, sur }
 }
 
-/// Zones communes à toutes les captures (logo, avatar, options, choix de version) et propres à
-/// certaines (croix de fermeture, onglet Horizon). Les onglets du haut dépendent de la langue.
-fn zones(dir: &str) -> Vec<Zone> {
-    let onglets: [(u32, u32, &'static str); 6] = if dir == "fr" {
-        [(252, 310, "home"), (318, 366, "skin"), (374, 436, "profiles"), (444, 576, "notes"), (583, 721, "textures"), (729, 782, "friends")]
-    } else {
-        [(263, 311, "home"), (319, 367, "skin"), (375, 445, "profiles"), (453, 566, "notes"), (574, 686, "textures"), (694, 763, "friends")]
-    };
-    let horizon = if dir == "fr" { (623, 713) } else { (625, 715) };
-    let mut v = vec![
-        z(14, 14, 78, 78, "home", &[]),
-        z(105, 27, 217, 66, "home", &[]),
-        z(14, 642, 78, 706, "settings", &[]),
-        z(90, 642, 472, 706, "versions", &[]),
-        z(1102, 642, 1166, 706, "skin", &[]),
-        z(1124, 88, 1168, 132, "home", &["versions", "horizon"]),
-        z(horizon.0, 144, horizon.1, 181, "horizon", &["versions"]),
-        z(90, 144, 188, 181, "versions", &["horizon"]),
-        z(1113, 99, 1157, 143, "home", &["settings"]),
+/// Zones cliquables des captures (launcher 0.5, 1180 × 720) : le logo et les icônes de la barre
+/// du haut sur tous les écrans, et sur l'accueil le choix de version, l'onglet Horizon et les
+/// cartes (amis, news, profil, serveur sponsor). Les icônes sont les mêmes dans toutes les
+/// langues ; `dir` reste pour des captures qui en dépendraient.
+fn zones(_dir: &str) -> Vec<Zone> {
+    let icones: [(u32, &'static str); 8] = [
+        (550, "home"),
+        (654, "skin"),
+        (706, "profiles"),
+        (758, "servers"),
+        (810, "friends"),
+        (862, "notes"),
+        (914, "settings"),
+        (970, "skin"),
     ];
-    v.extend(onglets.iter().map(|&(x0, x1, va)| z(x0, 24, x1, 66, va, &[])));
+    let mut v = vec![
+        z(24, 18, 64, 58, "home", &[]),
+        // accueil : choix de la version, Horizon, cartes
+        z(295, 363, 571, 431, "versions", &["home"]),
+        z(380, 20, 456, 56, "horizon", &["home"]),
+        z(800, 172, 1140, 315, "friends", &["home"]),
+        z(800, 332, 1140, 484, "notes", &["home"]),
+        z(40, 598, 395, 694, "profiles", &["home"]),
+        z(785, 598, 1140, 694, "servers", &["home"]),
+        // fenêtre de choix (versions, Horizon) : la croix ramène à l'accueil
+        z(1096, 96, 1140, 140, "home", &["versions", "horizon"]),
+    ];
+    v.extend(icones.iter().map(|&(x0, va)| z(x0, 16, x0 + 44, 60, va, &[])));
     v
 }
 
@@ -249,7 +256,7 @@ fn apercu(p: &Page) -> Markup {
         ("skin", &tr.gal_skin_t, &tr.gal_skin_p),
         ("profiles", &tr.gal_profiles_t, &tr.gal_profiles_p),
         ("notes", &tr.gal_notes_t, &tr.gal_notes_p),
-        ("textures", &tr.gal_textures_t, &tr.gal_textures_p),
+        ("servers", &tr.gal_servers_t, &tr.gal_servers_p),
         ("friends", &tr.gal_friends_t, &tr.gal_friends_p),
         ("versions", &tr.gal_versions_t, &tr.gal_versions_p),
         ("settings", &tr.gal_settings_t, &tr.gal_settings_p),
