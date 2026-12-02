@@ -208,7 +208,9 @@ pub fn flag(code: &str) -> Markup {
         _ => ("0 0 38 20", r##"<path fill="#b22234" d="M0 0h38v20H0z"/><path stroke="#fff" stroke-width="1.54" d="M0 2.31h38M0 5.38h38M0 8.46h38M0 11.54h38M0 14.62h38M0 17.69h38"/><path fill="#3c3b6e" d="M0 0h15.2v10.77H0z"/><g fill="#fff"><circle cx="1.9" cy="1.6" r=".55"/><circle cx="5.07" cy="1.6" r=".55"/><circle cx="8.23" cy="1.6" r=".55"/><circle cx="11.4" cy="1.6" r=".55"/><circle cx="3.48" cy="3.7" r=".55"/><circle cx="6.65" cy="3.7" r=".55"/><circle cx="9.82" cy="3.7" r=".55"/><circle cx="12.98" cy="3.7" r=".55"/><circle cx="1.9" cy="5.8" r=".55"/><circle cx="5.07" cy="5.8" r=".55"/><circle cx="8.23" cy="5.8" r=".55"/><circle cx="11.4" cy="5.8" r=".55"/><circle cx="3.48" cy="7.9" r=".55"/><circle cx="6.65" cy="7.9" r=".55"/><circle cx="9.82" cy="7.9" r=".55"/><circle cx="12.98" cy="7.9" r=".55"/><circle cx="1.9" cy="9.6" r=".55"/><circle cx="5.07" cy="9.6" r=".55"/><circle cx="8.23" cy="9.6" r=".55"/><circle cx="11.4" cy="9.6" r=".55"/></g>"##),
     };
     PreEscaped(format!(
-        r#"<svg class="flag" viewBox="{view}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{shapes}</svg>"#
+        // le cadre arrondi est un <span> : un <svg> ne coupe pas son contenu à son border-radius,
+        // et les coins du drapeau dépassaient
+        r#"<span class="flag" aria-hidden="true"><svg viewBox="{view}" preserveAspectRatio="xMidYMid slice">{shapes}</svg></span>"#
     ))
 }
 pub fn bug() -> Markup {
