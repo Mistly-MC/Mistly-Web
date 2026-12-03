@@ -22,7 +22,8 @@
 //! - `POST /api/client/friends/respond` (jeton) `{ "uuid": "…", "accept": true }` : accepter ou
 //!   refuser une demande reçue.
 //! - `POST /api/client/friends/remove` (jeton) `{ "uuid": "…" }` : retirer un ami ou annuler une
-//!   demande envoyée.
+//!   demande envoyée (et effacer la conversation, voir `messages.rs`).
+//! - `GET /api/client/friends` donne aussi les messages non lus : `"unread": { uuid: n }`.
 //!
 //! Tout est gardé dans `amis.json` (dans `MISTY_CACHE_DIR`) : seulement des UUID et des dates.
 
@@ -158,6 +159,11 @@ impl Amis {
         self.ecrire(&base);
     }
 
+    /// Amis confirmés des deux côtés.
+    pub fn sont_amis(&self, a: &str, b: &str) -> bool {
+        self.base.lock().unwrap().amis.contains(&paire(a, b))
+    }
+
     /// (reçues, envoyées, amis) de ce joueur.
     fn liste(&self, moi: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
         let mut base = self.base.lock().unwrap();
@@ -174,7 +180,7 @@ impl Amis {
 }
 
 /// Le compte du jeton, ou la réponse à rendre (trop de requêtes, jeton inconnu).
-fn compte(state: &AppState, entetes: &HeaderMap) -> Result<String, Response> {
+pub(crate) fn compte(state: &AppState, entetes: &HeaderMap) -> Result<String, Response> {
     let c = &state.client;
     if !c.autorise_public(&crate::presence::adresse(entetes)) {
         return Err(StatusCode::TOO_MANY_REQUESTS.into_response());
@@ -202,10 +208,13 @@ pub async fn liste(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Re
         Err(r) => return r,
     };
     let (recues, envoyees, amis) = state.amis.liste(&moi);
+    let non_lus: serde_json::Map<String, Value> =
+        state.messages.non_lus(&moi, &amis).into_iter().map(|(u, n)| (avec_tirets(&u), json!(n))).collect();
     Json(json!({
         "incoming": joueurs(&state, recues),
         "outgoing": joueurs(&state, envoyees),
         "friends": joueurs(&state, amis),
+        "unread": non_lus,
     }))
     .into_response()
 }
@@ -242,6 +251,7 @@ pub async fn retirer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Jso
         (Err(r), _) | (_, Err(r)) => return r,
     };
     state.amis.retirer(&moi, &autre);
+    state.messages.oublier(&moi, &autre);
     StatusCode::NO_CONTENT.into_response()
 }
 

@@ -228,8 +228,10 @@ pub fn render(p: &Page, head: Head, main: Markup) -> Markup {
                 link rel="stylesheet" href=(format!("/css/base.css?v={v}"));
                 link rel="stylesheet" href=(format!("/css/layout.css?v={v}"));
                 @for css in head.css { link rel="stylesheet" href=(format!("/css/{css}.css?v={v}")); }
-                // Le thème choisi (clair ou sombre) est posé avant l'affichage, sans clignotement
-                script { (PreEscaped("document.documentElement.classList.add('js');try{var m=document.cookie.match(/(?:^|; )mistly-theme=(light|dark)/),t=m?m[1]:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}")) }
+                // Le thème choisi (clair ou sombre) est posé avant l'affichage, sans clignotement ;
+                // la saison aussi (tout décembre : Noël, tout octobre : Halloween, à la date du
+                // visiteur ; `?season=xmas|halloween|none` pour essayer)
+                script { (PreEscaped("document.documentElement.classList.add('js');try{var m=document.cookie.match(/(?:^|; )mistly-theme=(light|dark)/),t=m?m[1]:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}try{var q=new URLSearchParams(location.search).get('season'),mo=new Date().getMonth(),s=q||(mo===11?'xmas':mo===9?'halloween':'');if(s==='xmas'||s==='halloween')document.documentElement.dataset.season=s}catch(e){}")) }
                 @for js in head.scripts { script src=(format!("{js}?v={v}")) defer {} }
                 script src=(format!("/js/site.js?v={v}")) defer {}
             }
