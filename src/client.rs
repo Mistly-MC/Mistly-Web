@@ -60,6 +60,8 @@ const MAX_UUIDS: usize = 100;
 const MAX_JETONS: usize = 200_000;
 /// La cape des premiers joueurs.
 const EARLY_CAPE: &str = "early_cape";
+/// Pages du launcher qu'un ami peut voir (« Dans le launcher · Serveurs »).
+const PAGES_LAUNCHER: &[&str] = &["home", "skin", "profiles", "discover", "servers", "friends", "notes", "settings"];
 
 struct Jeton {
     /// UUID du compte, 32 chiffres hexadécimaux en minuscules
@@ -91,6 +93,9 @@ pub struct Client {
     jetons: Mutex<HashMap<String, Jeton>>,
     /// UUID → joueur en ligne
     joueurs: Mutex<HashMap<String, Joueur>>,
+    /// UUID → (dernier signe, page) des joueurs dont le launcher Mistly est ouvert. À part des
+    /// joueurs en jeu : le mod n'y voit pas de joueur Mistly (badge, cosmétiques).
+    launchers: Mutex<HashMap<String, (Instant, &'static str)>>,
     /// (adresse, sorte de requête) → (début de la minute, compte), seulement pour limiter le débit
     debits: Mutex<HashMap<(String, bool), (Instant, u32)>>,
 }
@@ -101,6 +106,7 @@ impl Client {
             mojang: std::env::var("MOJANG_SESSION").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "https://sessionserver.mojang.com".into()),
             jetons: Mutex::default(),
             joueurs: Mutex::default(),
+            launchers: Mutex::default(),
             debits: Mutex::default(),
         }
     }
@@ -172,6 +178,7 @@ impl Client {
     pub fn expulser(&self, uuid: &str) {
         self.jetons.lock().unwrap().retain(|_, j| j.uuid != uuid);
         self.quitte(uuid);
+        self.launcher_ferme(uuid);
     }
 
     /// Le cosmétique porté par un joueur en ligne ne lui est plus permis : on l'enlève tout de suite.
@@ -200,6 +207,33 @@ impl Client {
 
     fn quitte(&self, uuid: &str) {
         self.joueurs.lock().unwrap().remove(uuid);
+    }
+
+    /// Signe de vie du launcher Mistly : la page ouverte.
+    fn signe_launcher(&self, registre: &Registre, uuid: String, page: &'static str) {
+        registre.vu(&uuid);
+        let mut l = self.launchers.lock().unwrap();
+        if l.len() > MAX_JETONS {
+            l.retain(|_, (vu, _)| vu.elapsed() < EN_LIGNE);
+        }
+        l.insert(uuid, (Instant::now(), page));
+    }
+
+    fn launcher_ferme(&self, uuid: &str) {
+        self.launchers.lock().unwrap().remove(uuid);
+    }
+
+    /// Parmi ces UUID, ceux dont seul le launcher est ouvert (pas en jeu) : `{ "<uuid>": "<page>" }`.
+    fn dans_le_launcher(&self, uuids: &[String], en_jeu: &Map<String, Value>) -> Map<String, Value> {
+        let l = self.launchers.lock().unwrap();
+        uuids
+            .iter()
+            .filter_map(|u| {
+                let (_, page) = l.get(u).filter(|(vu, _)| vu.elapsed() < EN_LIGNE)?;
+                let cle = avec_tirets(u);
+                (!en_jeu.contains_key(&cle)).then(|| (cle, json!(page)))
+            })
+            .collect()
     }
 
     /// Parmi ces UUID, ceux qui sont en ligne avec Mistly : `{ "<uuid avec tirets>": { "cosmetic": "…", "hat": "…" } }`.
@@ -286,6 +320,7 @@ pub async fn login(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(
 
 /// `POST /api/client/presence` (jeton) : `{ "cosmetic": "misty_cape", "hat": "cloudly" }`, ou `{ "bye": true }`
 /// quand le jeu se ferme. 401 si le jeton n'est plus connu : le jeu se reconnecte.
+/// Le launcher envoie `{ "page": "servers" }` (page ouverte), et `{ "page": "…", "bye": true }` à sa fermeture.
 pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
     let c = &state.client;
     if !c.autorise(&crate::presence::adresse(&entetes), false) {
@@ -294,7 +329,15 @@ pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Js
     let Some(uuid) = c.compte(&entetes) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    if corps["bye"].as_bool() == Some(true) {
+    if let Some(page) = corps["page"].as_str() {
+        if corps["bye"].as_bool() == Some(true) {
+            c.launcher_ferme(&uuid);
+        } else if let Some(page) = PAGES_LAUNCHER.iter().find(|p| **p == page) {
+            c.signe_launcher(&state.registre, uuid, page);
+        } else {
+            return erreur(StatusCode::BAD_REQUEST, "bad request");
+        }
+    } else if corps["bye"].as_bool() == Some(true) {
         c.quitte(&uuid);
     } else {
         c.signe(&state.registre, uuid, cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()));
@@ -303,7 +346,8 @@ pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Js
 }
 
 /// `POST /api/client/players` (jeton) : `{ "uuids": ["…", …] }` (100 au plus)
-/// → `{ "players": { "<uuid>": { "cosmetic": "misty_cape" } } }` : seulement ceux en ligne avec Mistly.
+/// → `{ "players": { "<uuid>": { "cosmetic": "misty_cape" } }, "launcher": { "<uuid>": "servers" } }` :
+/// `players`, ceux en jeu avec Mistly ; `launcher`, ceux dont seul le launcher Mistly est ouvert (et sa page).
 pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
     let c = &state.client;
     if !c.autorise(&crate::presence::adresse(&entetes), false) {
@@ -316,7 +360,9 @@ pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Jso
         return erreur(StatusCode::BAD_REQUEST, "bad request");
     };
     let uuids: Vec<String> = liste.iter().filter_map(|u| u.as_str().and_then(uuid_normalise)).collect();
-    Json(json!({ "players": c.en_ligne(&uuids) })).into_response()
+    let en_jeu = c.en_ligne(&uuids);
+    let launcher = c.dans_le_launcher(&uuids, &en_jeu);
+    Json(json!({ "players": en_jeu, "launcher": launcher })).into_response()
 }
 
 /// `GET /api/client/early/{uuid}` → `{ "early": true }` : ce compte a-t-il droit à la cape early
@@ -428,6 +474,28 @@ mod tests {
         c.reverifier(&r, ALEX);
         let j = &c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"];
         assert_eq!((j["cosmetic"].as_str(), j["hat"].as_str()), (Some(""), Some("")));
+    }
+
+    #[test]
+    fn launcher_a_part_du_jeu() {
+        let c = Client::new();
+        let r = registre();
+        c.signe_launcher(&r, ALEX.to_string(), "servers");
+        let uuids = vec![ALEX.to_string()];
+        // launcher seul : pas un joueur Mistly en jeu, mais sa page est connue
+        let en_jeu = c.en_ligne(&uuids);
+        assert!(en_jeu.is_empty());
+        assert_eq!(c.dans_le_launcher(&uuids, &en_jeu)[&avec_tirets(ALEX)], "servers");
+        // en jeu : seulement dans `players`
+        c.signe(&r, ALEX.to_string(), "", "");
+        let en_jeu = c.en_ligne(&uuids);
+        assert_eq!(en_jeu.len(), 1);
+        assert!(c.dans_le_launcher(&uuids, &en_jeu).is_empty());
+        // le jeu se ferme, le launcher reste ouvert
+        c.quitte(ALEX);
+        assert_eq!(c.dans_le_launcher(&uuids, &Map::new()).len(), 1);
+        c.launcher_ferme(ALEX);
+        assert!(c.dans_le_launcher(&uuids, &Map::new()).is_empty());
     }
 
     #[test]
