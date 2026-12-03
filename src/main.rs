@@ -53,6 +53,7 @@
 
 mod admin;
 mod amis;
+mod messages;
 mod todo;
 mod boutique;
 mod bugs;
@@ -111,6 +112,8 @@ pub struct AppState {
     pub client: client::Client,
     /// Demandes d'ami entre joueurs Mistly (amis.json).
     pub amis: amis::Amis,
+    /// Messages privés entre amis (messages.json).
+    pub messages: messages::Messages,
     /// Registre des joueurs : cosmétiques donnés ou retirés, bannissements, notes (joueurs.json).
     pub registre: Arc<registre::Registre>,
     /// Tableau de bord de l'équipe (/admin).
@@ -186,6 +189,7 @@ async fn main() {
         presence: presence::Presence::new(),
         client: client::Client::new(),
         amis: amis::Amis::new(),
+        messages: messages::Messages::new(),
         registre: Arc::new(registre::Registre::new()),
         admin: admin::Admin::new(),
         discord: Arc::new(discord::Discord::new()),
@@ -293,6 +297,7 @@ async fn main() {
         .route("/api/client/friends/request", post(amis::demander).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/friends/respond", post(amis::repondre).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/friends/remove", post(amis::retirer).layer(DefaultBodyLimit::max(1024)))
+        .route("/api/client/messages/{uuid}", get(messages::lire).post(messages::envoyer).layer(DefaultBodyLimit::max(4 * 1024)))
         // tableau de bord de l'équipe (ADMIN_PASSWORD)
         .route("/admin", get(admin::accueil))
         .route("/admin/login", get(admin::page_connexion).post(admin::connexion).layer(DefaultBodyLimit::max(4 * 1024)))

@@ -22,6 +22,61 @@
   addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
+  // ---------- Saison : neige en décembre, lucioles orange en octobre (voir base.css) ----------
+  const saison = document.documentElement.dataset.season;
+  if ((saison === "xmas" || saison === "halloween") && !reduce) {
+    const c = document.createElement("canvas");
+    c.className = "season-fx";
+    c.setAttribute("aria-hidden", "true");
+    document.body.appendChild(c);
+    const ctx = c.getContext("2d");
+    const neige = saison === "xmas";
+    let L = 0, H = 0, dpr = 1, parts = [];
+    const taille = () => {
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      L = innerWidth; H = innerHeight;
+      c.width = L * dpr; c.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // peu de particules : léger même sur un vieux PC
+      const n = Math.round(Math.min(90, (L * H) / (neige ? 16000 : 40000)));
+      parts = Array.from({ length: n }, () => ({
+        x: Math.random() * L, y: Math.random() * H,
+        r: neige ? 0.8 + Math.random() * 2.2 : 1 + Math.random() * 1.6,
+        v: neige ? 0.25 + Math.random() * 0.7 : 0.1 + Math.random() * 0.25,
+        p: Math.random() * Math.PI * 2,
+      }));
+    };
+    taille();
+    addEventListener("resize", taille);
+    let dernier = 0;
+    const image = (t) => {
+      requestAnimationFrame(image);
+      // ~30 images par seconde, et rien quand l'onglet est caché
+      if (document.hidden || t - dernier < 33) return;
+      dernier = t;
+      ctx.clearRect(0, 0, L, H);
+      const clair = document.documentElement.dataset.theme === "light" ||
+        (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: light)").matches);
+      for (const q of parts) {
+        q.p += neige ? 0.01 : 0.02;
+        if (neige) {
+          q.y += q.v; q.x += Math.sin(q.p) * 0.35;
+          if (q.y > H + 4) { q.y = -4; q.x = Math.random() * L; }
+          ctx.fillStyle = clair ? "rgba(120,140,190,.45)" : "rgba(255,255,255,.75)";
+        } else {
+          q.y -= q.v; q.x += Math.sin(q.p) * 0.4;
+          if (q.y < -4) { q.y = H + 4; q.x = Math.random() * L; }
+          const a = 0.35 + 0.35 * Math.sin(q.p * 2);
+          ctx.fillStyle = clair ? `rgba(196,86,15,${a * 0.7})` : `rgba(255,154,74,${a})`;
+        }
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+    requestAnimationFrame(image);
+  }
+
   // ---------- ASCII qui bouge ----------
   const MONO = '"Geist Mono", ui-monospace, Menlo, Consolas, monospace';
   // Bruit de valeur 2D lissé, puis fractal (3 octaves)

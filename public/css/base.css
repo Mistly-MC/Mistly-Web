@@ -188,6 +188,34 @@ main,.foot{position:relative;z-index:1}
     --solid:#0b0d14;--solid-hover:#22273a;--on-solid:#f6f7fb;
   }
 }
+/* ---------- Thèmes de saison (data-season, posé par le script de <head> selon la date) ----------
+   Décembre : Noël (nuit bleue, rouge et or, neige). Octobre : Halloween (nuit violette, orange).
+   En sombre toute la palette change ; en clair, seulement les accents. */
+:root[data-season="xmas"]{
+  --bg:#070b12;--bg-2:#0a101a;--panel:#0e1520;--panel-2:#131c2a;
+  --bg-rgb:7 11 18;--ascii-rgb:214 228 255;
+  --accent:#ff6b72;--accent-2:#ffc8cb;--accent-strong:#e5484d;--soft:#f3c969;
+}
+:root[data-season="halloween"]{
+  --bg:#0b0711;--bg-2:#100a18;--panel:#150d22;--panel-2:#1b1129;
+  --bg-rgb:11 7 17;--ascii-rgb:226 196 255;
+  --accent:#ff9a4a;--accent-2:#ffd2ad;--accent-strong:#f07a2a;--soft:#c9a2f0;
+}
+:root[data-season="xmas"][data-theme="light"]{--bg:#f6f7fb;--bg-2:#eceef5;--panel:#fff;--panel-2:#f1f3f9;--bg-rgb:246 247 251;--accent:#c62d36;--accent-2:#a3222a;--accent-strong:#c62d36;--soft:#a3222a;--ascii-rgb:160 50 60}
+:root[data-season="halloween"][data-theme="light"]{--bg:#f6f7fb;--bg-2:#eceef5;--panel:#fff;--panel-2:#f1f3f9;--bg-rgb:246 247 251;--accent:#c4560f;--accent-2:#9e430a;--accent-strong:#c4560f;--soft:#6c3fa0;--ascii-rgb:120 70 170}
+@media (prefers-color-scheme:light){
+  :root[data-season="xmas"]:not([data-theme="dark"]){--bg:#f6f7fb;--bg-2:#eceef5;--panel:#fff;--panel-2:#f1f3f9;--bg-rgb:246 247 251;--accent:#c62d36;--accent-2:#a3222a;--accent-strong:#c62d36;--soft:#a3222a;--ascii-rgb:160 50 60}
+  :root[data-season="halloween"]:not([data-theme="dark"]){--bg:#f6f7fb;--bg-2:#eceef5;--panel:#fff;--panel-2:#f1f3f9;--bg-rgb:246 247 251;--accent:#c4560f;--accent-2:#9e430a;--accent-strong:#c4560f;--soft:#6c3fa0;--ascii-rgb:120 70 170}
+}
+/* Ciel de saison derrière le paysage (en sombre) */
+:root[data-season="xmas"]:not([data-theme="light"]) .page-sky{background:radial-gradient(900px 480px at 78% 22%,rgba(120,160,255,.16),transparent 70%),linear-gradient(180deg,#0a1224 0%,#070b12 70%)}
+:root[data-season="halloween"]:not([data-theme="light"]) .page-sky{background:radial-gradient(800px 460px at 80% 24%,rgba(255,140,60,.16),transparent 70%),linear-gradient(180deg,#140a22 0%,#0b0711 70%)}
+@media (prefers-color-scheme:light){
+  :root[data-season="xmas"]:not([data-theme="dark"]) .page-sky,
+  :root[data-season="halloween"]:not([data-theme="dark"]) .page-sky{background:radial-gradient(900px 480px at 82% 30%,rgba(255,236,200,.55),transparent 70%),linear-gradient(180deg,#b9cdf3 0%,#d8e3f8 55%,#e9eef9 80%,var(--bg) 100%)}
+}
+/* Neige (Noël) et lucioles (Halloween), dessinées par site.js ; rien si on réduit les animations */
+.season-fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 /* L'écran de téléchargement reste dans la nuit, quel que soit le thème */
 .dlx{color-scheme:dark;--text:#fafafa;--muted:#a1a1aa;--dim:#71717a;--text-2:#d4d4d8;--line:rgba(255,255,255,.09);--line-2:rgba(255,255,255,.15);
   --fg-rgb:255 255 255;--bg-rgb:9 9 11;--accent:#b8ccf4;--solid:#fafafa;--solid-hover:#fff;--on-solid:#09090b;color:var(--text)}
