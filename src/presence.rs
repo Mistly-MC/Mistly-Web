@@ -23,6 +23,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -102,16 +103,72 @@ impl Presence {
     }
 }
 
-/// Adresse du client (derrière Cloudflare et le proxy), seulement pour limiter le débit.
+/// Adresse du client, seulement pour limiter le débit (et bloquer l'admin après trop d'essais).
+///
+/// Le dernier élément de `X-Forwarded-For` est ajouté par notre proxy (ou par Cloudflare) : c'est
+/// la machine qui s'est vraiment connectée. Les éléments précédents et `CF-Connecting-IP` viennent
+/// de la requête et peuvent être inventés par n'importe qui qui joint le serveur sans Cloudflare.
+/// `CF-Connecting-IP` n'est donc cru que si cette machine est Cloudflare (ou un tunnel local).
 pub(crate) fn adresse(entetes: &HeaderMap) -> String {
-    for nom in ["cf-connecting-ip", "x-forwarded-for", "x-real-ip"] {
-        if let Some(v) = entetes.get(nom).and_then(|v| v.to_str().ok()) {
-            if let Some(premiere) = v.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
-                return premiere.to_string();
+    let lire = |nom: &str| entetes.get(nom).and_then(|v| v.to_str().ok());
+    let pair = lire("x-forwarded-for")
+        .and_then(|v| v.rsplit(',').next())
+        .or_else(|| lire("x-real-ip"))
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let cloudflare = lire("cf-connecting-ip").map(str::trim).filter(|s| s.parse::<IpAddr>().is_ok());
+    match (pair, cloudflare) {
+        (Some(p), Some(c)) if p.parse().is_ok_and(|ip| relais_de_confiance(&ip)) => c.to_string(),
+        (Some(p), _) => p.to_string(),
+        // sans proxy (en local) : aucune adresse sûre
+        (None, _) => "?".into(),
+    }
+}
+
+/// Plages de Cloudflare (https://www.cloudflare.com/ips/), et les adresses privées d'un tunnel
+/// (`cloudflared`) ou d'un conteneur voisin : personne d'Internet n'arrive avec ces adresses.
+fn relais_de_confiance(ip: &IpAddr) -> bool {
+    const V4: [(u32, u8); 15] = [
+        (0xADF5_3000, 20), // 173.245.48.0
+        (0x6715_F400, 22), // 103.21.244.0
+        (0x6716_C800, 22), // 103.22.200.0
+        (0x671F_0400, 22), // 103.31.4.0
+        (0x8D65_4000, 18), // 141.101.64.0
+        (0x6CA2_C000, 18), // 108.162.192.0
+        (0xBE5D_F000, 20), // 190.93.240.0
+        (0xBC72_6000, 20), // 188.114.96.0
+        (0xC5EA_F000, 22), // 197.234.240.0
+        (0xC629_8000, 17), // 198.41.128.0
+        (0xA29E_0000, 15), // 162.158.0.0
+        (0x6810_0000, 13), // 104.16.0.0
+        (0x6818_0000, 14), // 104.24.0.0
+        (0xAC40_0000, 13), // 172.64.0.0
+        (0x8300_4800, 22), // 131.0.72.0
+    ];
+    const V6: [(u128, u8); 7] = [
+        (0x2400_cb00 << 96, 32),
+        (0x2606_4700 << 96, 32),
+        (0x2803_f800 << 96, 32),
+        (0x2405_b500 << 96, 32),
+        (0x2405_8100 << 96, 32),
+        (0x2a06_98c0 << 96, 29),
+        (0x2c0f_f248 << 96, 32),
+    ];
+    match ip {
+        IpAddr::V4(v4) => {
+            let n = u32::from(*v4);
+            v4.is_private() || v4.is_loopback() || V4.iter().any(|&(base, l)| n >> (32 - l) == base >> (32 - l))
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return relais_de_confiance(&IpAddr::V4(v4));
             }
+            let n = u128::from(*v6);
+            v6.is_loopback()
+                || (v6.segments()[0] & 0xfe00) == 0xfc00
+                || V6.iter().any(|&(base, l)| n >> (128 - l) == base >> (128 - l))
         }
     }
-    "?".into()
 }
 
 /// `POST /api/presence` : `{ "session": "<aléatoire>", "playing": true, "bye": false }`.
@@ -158,6 +215,32 @@ pub async fn en_ligne(State(state): State<Arc<AppState>>) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entetes(liste: &[(&'static str, &str)]) -> HeaderMap {
+        let mut h = HeaderMap::new();
+        for (k, v) in liste {
+            h.insert(*k, v.parse().unwrap());
+        }
+        h
+    }
+
+    #[test]
+    fn adresse_non_falsifiable() {
+        // derrière Cloudflare : le proxy voit une adresse de Cloudflare, CF-Connecting-IP est cru
+        let h = entetes(&[("cf-connecting-ip", "203.0.113.7"), ("x-forwarded-for", "203.0.113.7, 162.158.1.2")]);
+        assert_eq!(adresse(&h), "203.0.113.7");
+        // tunnel local : pareil
+        let h = entetes(&[("cf-connecting-ip", "203.0.113.7"), ("x-forwarded-for", "203.0.113.7, 172.18.0.3")]);
+        assert_eq!(adresse(&h), "203.0.113.7");
+        // sans Cloudflare : les en-têtes inventés ne changent rien, seule l'adresse vue par le proxy compte
+        let h = entetes(&[("cf-connecting-ip", "1.2.3.4"), ("x-forwarded-for", "5.6.7.8, 198.51.100.9")]);
+        assert_eq!(adresse(&h), "198.51.100.9");
+        let h = entetes(&[("x-real-ip", "198.51.100.9")]);
+        assert_eq!(adresse(&h), "198.51.100.9");
+        assert_eq!(adresse(&entetes(&[("cf-connecting-ip", "1.2.3.4")])), "?");
+        assert!(relais_de_confiance(&"2606:4700::1".parse().unwrap()));
+        assert!(!relais_de_confiance(&"8.8.8.8".parse().unwrap()));
+    }
 
     #[test]
     fn compte_et_depart() {

@@ -146,6 +146,14 @@ body:not(:has(.hero,.docs-hero,.shop-top)) .page-sky{height:520px;opacity:.5}
   .burger{display:block}
   .nav-in{justify-content:space-between}
 }
+/* Liens qui ne tiennent pas (langues aux mots longs, voir site.js) : d'abord plus serrés, puis
+   le burger comme sous 1100 px */
+.nav.dense .nav-in{gap:8px}
+.nav.dense .links a{padding:6px 7px;font-size:13px}
+.nav.dense .nav-right{gap:0}
+.nav.serre .links{display:none}
+.nav.serre .burger{display:block}
+.nav.serre .nav-in{justify-content:space-between}
 @media (max-width:980px){
   .fcols{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fcols .about{grid-column:1/-1}

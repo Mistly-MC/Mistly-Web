@@ -57,7 +57,15 @@ fn html_response(status: StatusCode, markup: Markup, lang: Lang, remember: bool)
             i18n::domaine_cookie()
         );
         if let Ok(v) = HeaderValue::from_str(&cookie) {
-            h.insert(header::SET_COOKIE, v);
+            h.append(header::SET_COOKIE, v);
+        }
+        // l'ancien cookie, propre à ce sous-domaine ou au domaine : effacé
+        let domaine = i18n::domaine_cookie();
+        for d in ["", domaine] {
+            let efface = format!("{}=; Path=/; Max-Age=0; SameSite=Lax{d}", i18n::ANCIEN_COOKIE);
+            if let Ok(v) = HeaderValue::from_str(&efface) {
+                h.append(header::SET_COOKIE, v);
+            }
         }
     }
     res

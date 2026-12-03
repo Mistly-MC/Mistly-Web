@@ -341,6 +341,23 @@ async fn main() {
                 .and(NotForContentType::const_new("application/vnd.microsoft.portable-executable"))
                 .and(NotForContentType::const_new("application/x-msdownload")),
         ))
+        // en-têtes de sécurité de base, sur toutes les réponses (une route peut en mettre d'autres) :
+        // pas de page du site dans le cadre d'un autre site (clic piégé sur l'admin), pas de type
+        // deviné par le navigateur, pas d'adresse complète envoyée aux autres sites, HTTPS seulement
+        .layer(SetResponseHeaderLayer::if_not_present(header::X_FRAME_OPTIONS, HeaderValue::from_static("SAMEORIGIN")))
+        .layer(SetResponseHeaderLayer::if_not_present(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("strict-origin-when-cross-origin"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::STRICT_TRANSPORT_SECURITY,
+            HeaderValue::from_static("max-age=31536000"),
+        ))
+        .layer(SetResponseHeaderLayer::if_not_present(
+            header::HeaderName::from_static("permissions-policy"),
+            HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=()"),
+        ))
         .with_state(state);
 
     let port = env_or("PORT", "3000");

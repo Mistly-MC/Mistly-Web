@@ -610,7 +610,12 @@ pub fn init() {
     LazyLock::force(&TRANSLATIONS);
 }
 
-pub const COOKIE: &str = "misty-lang";
+/// Cookie de langue, partagé par tous les sous-domaines (voir `domaine_cookie`).
+pub const COOKIE: &str = "mistly-lang";
+/// Ancien cookie : avant le partage entre sous-domaines, chaque sous-domaine posait le sien. Le
+/// navigateur l'envoyait avant le cookie partagé, et la langue choisie ailleurs était ignorée.
+/// Encore lu (puis remplacé), et effacé quand on choisit une langue.
+pub const ANCIEN_COOKIE: &str = "misty-lang";
 
 /// Attribut `Domain` des cookies du site (langue, pseudo) : le domaine de `SITE_URL`, pour que
 /// shop., docs. et status. partagent les mêmes réglages. Vide en local (localhost, adresse IP).
@@ -629,21 +634,27 @@ pub fn domaine_cookie() -> &'static str {
 }
 
 /// Choisit la langue : paramètre `?lang=`, puis cookie, puis en-tête `Accept-Language`, sinon anglais.
-/// Renvoie aussi `true` si la langue vient du paramètre (il faut alors poser le cookie).
+/// Renvoie aussi `true` si la langue vient du paramètre ou de l'ancien cookie (il faut alors poser
+/// le cookie partagé).
 pub fn negotiate(query: Option<&str>, headers: &HeaderMap) -> (Lang, bool) {
     if let Some(l) = query.and_then(Lang::from_code) {
         return (l, true);
     }
-    let cookie = headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .filter_map(|c| c.trim().split_once('='))
-        .find(|(k, _)| *k == COOKIE)
-        .and_then(|(_, v)| Lang::from_code(v));
-    if let Some(l) = cookie {
+    let cookie = |nom: &str| {
+        headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|v| v.split(';'))
+            .filter_map(|c| c.trim().split_once('='))
+            .find(|(k, _)| *k == nom)
+            .and_then(|(_, v)| Lang::from_code(v))
+    };
+    if let Some(l) = cookie(COOKIE) {
         return (l, false);
+    }
+    if let Some(l) = cookie(ANCIEN_COOKIE) {
+        return (l, true);
     }
     let accept = headers
         .get(header::ACCEPT_LANGUAGE)
@@ -689,8 +700,12 @@ mod tests {
             "es-ES,es;q=0.9,en;q=0.8".parse().unwrap(),
         );
         assert_eq!(negotiate(None, &h), (Lang::Es, false));
+        // l'ancien cookie est lu, et remplacé par le cookie partagé
         h.insert(header::COOKIE, "a=b; misty-lang=ru".parse().unwrap());
-        assert_eq!(negotiate(None, &h), (Lang::Ru, false));
+        assert_eq!(negotiate(None, &h), (Lang::Ru, true));
+        // le cookie partagé passe avant un ancien cookie d'un sous-domaine
+        h.insert(header::COOKIE, "misty-lang=ru; mistly-lang=pl".parse().unwrap());
+        assert_eq!(negotiate(None, &h), (Lang::Pl, false));
         assert_eq!(negotiate(Some("it"), &h), (Lang::It, true));
         assert_eq!(negotiate(Some("xx"), &HeaderMap::new()), (Lang::En, false));
     }
