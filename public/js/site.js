@@ -22,6 +22,23 @@
   addEventListener("scroll", onScroll, { passive: true });
   onScroll();
 
+  // Barre trop étroite pour ses liens (langues aux mots longs : polonais, russe, ukrainien…) :
+  // menu burger, comme sous 1100 px, au lieu de pousser le drapeau hors de la barre
+  const navIn = nav && nav.querySelector(".nav-in");
+  if (navIn) {
+    const deborde = () => navIn.scrollWidth > navIn.clientWidth + 1;
+    // d'abord des liens plus serrés, puis le burger si ça ne tient toujours pas
+    const ajuster = () => {
+      nav.classList.remove("serre", "dense");
+      if (deborde()) nav.classList.add("dense");
+      if (deborde()) nav.classList.add("serre");
+    };
+    ajuster();
+    addEventListener("resize", ajuster, { passive: true });
+    // les polices arrivent après le premier calcul : les largeurs changent
+    document.fonts && document.fonts.ready.then(ajuster);
+  }
+
   // ---------- Saison : neige en décembre, lucioles orange en octobre (voir base.css) ----------
   const saison = document.documentElement.dataset.season;
   if ((saison === "xmas" || saison === "halloween") && !reduce) {

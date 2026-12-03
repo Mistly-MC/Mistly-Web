@@ -124,17 +124,7 @@ fn egal_constant(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-/// Adresse du client (derrière Cloudflare et le proxy), seulement pour limiter le débit.
-fn adresse(entetes: &HeaderMap) -> String {
-    for nom in ["cf-connecting-ip", "x-forwarded-for", "x-real-ip"] {
-        if let Some(v) = entetes.get(nom).and_then(|v| v.to_str().ok()) {
-            if let Some(premiere) = v.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
-                return premiere.to_string();
-            }
-        }
-    }
-    "?".into()
-}
+use crate::presence::adresse;
 
 fn texte(v: &Value, cle: &str, max: usize) -> Option<String> {
     v.get(cle)?
