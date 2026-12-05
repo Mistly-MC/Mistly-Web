@@ -41,6 +41,10 @@ pub enum Place {
     /// Cape ou élytres
     Dos,
     Tete,
+    /// Ailes, portées avec ou sans cape
+    Ailes,
+    /// Familier, assis sur une épaule
+    Familier,
 }
 
 pub struct Cosmetique {
@@ -57,6 +61,9 @@ pub const CATALOGUE: &[Cosmetique] = &[
     Cosmetique { id: "misty_elytra", nom: "Mistly Elytra", place: Place::Dos, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "early_cape", nom: "Early player cape", place: Place::Dos, regle_par_defaut: Regle::Early },
     Cosmetique { id: "cloudly", nom: "Cloudly (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
+    Cosmetique { id: "bunny", nom: "Bunny ears (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
+    Cosmetique { id: "mist_wings", nom: "Mist wings", place: Place::Ailes, regle_par_defaut: Regle::Everyone },
+    Cosmetique { id: "minime", nom: "Minime (pet)", place: Place::Familier, regle_par_defaut: Regle::Everyone },
 ];
 
 pub fn cosmetique(id: &str) -> Option<&'static Cosmetique> {
@@ -441,7 +448,7 @@ mod tests {
             b.players.get_mut(ALEX).unwrap().revoked.insert("misty_cape".into());
         });
         assert!(!r.peut_porter(ALEX, "misty_cape"));
-        assert_eq!(r.permis(ALEX), ["misty_elytra", "early_cape", "cloudly"]);
+        assert_eq!(r.permis(ALEX), ["misty_elytra", "early_cape", "cloudly", "bunny", "mist_wings", "minime"]);
         // sur attribution : seulement ceux à qui on l'a donné ; désactivé : personne
         r.modifier("règle", |b| {
             b.cosmetics.insert("cloudly".into(), Regle::Granted);
