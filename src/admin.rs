@@ -495,7 +495,7 @@ pub async fn fiche(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(
             donne: f.granted.contains(c.id),
             retire: f.revoked.contains(c.id),
             permis: state.registre.peut_porter(&uuid, c.id),
-            porte: en_ligne.as_ref().is_some_and(|j| j.cosmetique == c.id || j.chapeau == c.id),
+            porte: en_ligne.as_ref().is_some_and(|j| j.cosmetique == c.id || j.chapeau == c.id || j.extras.porte(c.id)),
         })
         .collect();
     let journal: Vec<_> = state
@@ -593,7 +593,7 @@ pub async fn cosmetiques(State(state): State<Arc<AppState>>, entetes: HeaderMap,
             regle: state.registre.regle(c.id),
             donnes: base.players.values().filter(|f| f.granted.contains(c.id)).count(),
             retires: base.players.values().filter(|f| f.revoked.contains(c.id)).count(),
-            portes: en_ligne.iter().filter(|j| j.cosmetique == c.id || j.chapeau == c.id).count(),
+            portes: en_ligne.iter().filter(|j| j.cosmetique == c.id || j.chapeau == c.id || j.extras.porte(c.id)).count(),
         })
         .collect();
     let early = vue::Early {

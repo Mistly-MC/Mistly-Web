@@ -19,7 +19,8 @@
 //!   le vérifie chez Mojang (`hasJoined`) et rend un jeton. Personne ne peut donc se faire passer
 //!   pour un autre, et le jeton Minecraft du joueur ne quitte jamais son jeu.
 //! - `POST /api/client/presence` (jeton) : signe de vie toutes les minutes, avec ce qui est porté
-//!   (dans le dos : cape ou élytres ; sur la tête : chapeau).
+//!   (dans le dos : cape ou élytres ; sur la tête : chapeau ; les ailes et leur couleur ; le
+//!   familier et son épaule).
 //! - `POST /api/client/players` (jeton) : parmi ces joueurs (ceux du serveur où l'on joue),
 //!   lesquels sont en ligne avec Mistly, et que portent-ils.
 //! - `GET /api/client/early/{uuid}` : ce compte a-t-il droit à la cape early player ?
@@ -60,6 +61,10 @@ const MAX_UUIDS: usize = 100;
 const MAX_JETONS: usize = 200_000;
 /// La cape des premiers joueurs.
 const EARLY_CAPE: &str = "early_cape";
+/// Couleurs des ailes de brume (la première, celle de Mistly, par défaut).
+const TEINTES: &[&str] = &["misty", "crimson", "amethyst", "jade", "gold", "shadow", "snow"];
+/// Épaules où s'assoit le familier.
+const EPAULES: &[&str] = &["left", "right"];
 /// Pages du launcher qu'un ami peut voir (« Dans le launcher · Serveurs »).
 const PAGES_LAUNCHER: &[&str] = &["home", "skin", "profiles", "discover", "servers", "friends", "notes", "settings"];
 
@@ -75,6 +80,53 @@ struct Joueur {
     depuis: Instant,
     cosmetique: &'static str,
     chapeau: &'static str,
+    extras: Extras,
+}
+
+/// Ce qui se porte en plus de la cape et du chapeau : les ailes (et leur couleur), le familier
+/// (et l'épaule où il s'assoit). Vide : rien.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub struct Extras {
+    pub ailes: &'static str,
+    pub teinte: &'static str,
+    pub familier: &'static str,
+    pub epaule: &'static str,
+}
+
+impl Extras {
+    /// Depuis le corps d'un signe de vie : seuls les cosmétiques et réglages connus sont gardés.
+    fn depuis(corps: &Value) -> Self {
+        let ailes = connu(corps["wings"].as_str(), Place::Ailes);
+        let familier = connu(corps["pet"].as_str(), Place::Familier);
+        Self {
+            ailes,
+            teinte: if ailes.is_empty() { "" } else { parmi(corps["wingsTint"].as_str(), TEINTES) },
+            familier,
+            epaule: if familier.is_empty() { "" } else { parmi(corps["petSide"].as_str(), EPAULES) },
+        }
+    }
+
+    /// Sans ce que ce compte n'a pas le droit de porter.
+    fn permis(self, registre: &Registre, uuid: &str) -> Self {
+        let ailes = registre.peut_porter(uuid, self.ailes);
+        let familier = registre.peut_porter(uuid, self.familier);
+        Self {
+            ailes: if ailes { self.ailes } else { "" },
+            teinte: if ailes { self.teinte } else { "" },
+            familier: if familier { self.familier } else { "" },
+            epaule: if familier { self.epaule } else { "" },
+        }
+    }
+
+    /// Porte-t-il ce cosmétique ?
+    pub fn porte(self, id: &str) -> bool {
+        !id.is_empty() && (self.ailes == id || self.familier == id)
+    }
+}
+
+/// Une valeur de cette liste (sinon : la première).
+fn parmi(texte: Option<&str>, liste: &[&'static str]) -> &'static str {
+    liste.iter().find(|v| Some(**v) == texte).copied().unwrap_or(liste[0])
 }
 
 /// Un joueur en ligne, pour le tableau de bord.
@@ -82,6 +134,7 @@ pub struct EnLigne {
     pub uuid: String,
     pub cosmetique: &'static str,
     pub chapeau: &'static str,
+    pub extras: Extras,
     /// Secondes depuis le début de la session
     pub depuis: u64,
 }
@@ -160,8 +213,15 @@ impl Client {
         Some(j.uuid.clone())
     }
 
-    /// Signe de vie : seuls les cosmétiques que ce compte a le droit de porter sont relayés.
+    /// Signe de vie sans ailes ni familier.
+    #[cfg(test)]
     fn signe(&self, registre: &Registre, uuid: String, cosmetique: &'static str, chapeau: &'static str) {
+        self.signe_tenue(registre, uuid, cosmetique, chapeau, Extras::default());
+    }
+
+    /// Signe de vie : seuls les cosmétiques que ce compte a le droit de porter sont relayés.
+    fn signe_tenue(&self, registre: &Registre, uuid: String, cosmetique: &'static str, chapeau: &'static str, extras: Extras) {
+        let extras = extras.permis(registre, &uuid);
         let cosmetique = if registre.peut_porter(&uuid, cosmetique) { cosmetique } else { "" };
         let chapeau = if registre.peut_porter(&uuid, chapeau) { chapeau } else { "" };
         registre.vu(&uuid);
@@ -170,7 +230,7 @@ impl Client {
             joueurs.retain(|_, j| j.vu.elapsed() < EN_LIGNE);
         }
         let depuis = joueurs.get(&uuid).filter(|j| j.vu.elapsed() < EN_LIGNE).map_or_else(Instant::now, |j| j.depuis);
-        joueurs.insert(uuid, Joueur { vu: Instant::now(), depuis, cosmetique, chapeau });
+        joueurs.insert(uuid, Joueur { vu: Instant::now(), depuis, cosmetique, chapeau, extras });
     }
 
     /// Déconnecte ce compte du réseau Mistly : son jeton ne sert plus et il n'est plus en ligne.
@@ -190,6 +250,7 @@ impl Client {
             if !registre.peut_porter(uuid, j.chapeau) {
                 j.chapeau = "";
             }
+            j.extras = j.extras.permis(registre, uuid);
         }
     }
 
@@ -199,7 +260,7 @@ impl Client {
         let mut liste: Vec<EnLigne> = joueurs
             .iter()
             .filter(|(_, j)| j.vu.elapsed() < EN_LIGNE)
-            .map(|(u, j)| EnLigne { uuid: u.clone(), cosmetique: j.cosmetique, chapeau: j.chapeau, depuis: j.depuis.elapsed().as_secs() })
+            .map(|(u, j)| EnLigne { uuid: u.clone(), cosmetique: j.cosmetique, chapeau: j.chapeau, extras: j.extras, depuis: j.depuis.elapsed().as_secs() })
             .collect();
         liste.sort_by_key(|j| j.depuis);
         liste
@@ -236,14 +297,19 @@ impl Client {
             .collect()
     }
 
-    /// Parmi ces UUID, ceux qui sont en ligne avec Mistly : `{ "<uuid avec tirets>": { "cosmetic": "…", "hat": "…" } }`.
+    /// Parmi ces UUID, ceux qui sont en ligne avec Mistly :
+    /// `{ "<uuid avec tirets>": { "cosmetic": "…", "hat": "…", "wings": "…", "wingsTint": "…", "pet": "…", "petSide": "…" } }`.
     fn en_ligne(&self, uuids: &[String]) -> Map<String, Value> {
         let joueurs = self.joueurs.lock().unwrap();
         uuids
             .iter()
             .filter_map(|u| {
                 let j = joueurs.get(u).filter(|j| j.vu.elapsed() < EN_LIGNE)?;
-                Some((avec_tirets(u), json!({ "cosmetic": j.cosmetique, "hat": j.chapeau })))
+                let e = j.extras;
+                Some((
+                    avec_tirets(u),
+                    json!({ "cosmetic": j.cosmetique, "hat": j.chapeau, "wings": e.ailes, "wingsTint": e.teinte, "pet": e.familier, "petSide": e.epaule }),
+                ))
             })
             .collect()
     }
@@ -318,7 +384,8 @@ pub async fn login(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(
     }
 }
 
-/// `POST /api/client/presence` (jeton) : `{ "cosmetic": "misty_cape", "hat": "cloudly" }`, ou `{ "bye": true }`
+/// `POST /api/client/presence` (jeton) : `{ "cosmetic": "misty_cape", "hat": "cloudly", "wings": "mist_wings",
+/// "wingsTint": "jade", "pet": "minime", "petSide": "left" }`, ou `{ "bye": true }`
 /// quand le jeu se ferme. 401 si le jeton n'est plus connu : le jeu se reconnecte.
 /// Le launcher envoie `{ "page": "servers" }` (page ouverte), et `{ "page": "…", "bye": true }` à sa fermeture.
 pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
@@ -340,7 +407,8 @@ pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Js
     } else if corps["bye"].as_bool() == Some(true) {
         c.quitte(&uuid);
     } else {
-        c.signe(&state.registre, uuid, cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()));
+        let extras = Extras::depuis(&corps);
+        c.signe_tenue(&state.registre, uuid, cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()), extras);
     }
     StatusCode::NO_CONTENT.into_response()
 }
@@ -443,6 +511,32 @@ mod tests {
 
         c.quitte(ALEX);
         assert!(c.en_ligne(&[ALEX.to_string()]).is_empty());
+    }
+
+    #[test]
+    fn ailes_et_familier() {
+        let c = Client::new();
+        let r = registre();
+        let corps = json!({ "cosmetic": "misty_cape", "hat": "bunny", "wings": "mist_wings", "wingsTint": "jade", "pet": "minime", "petSide": "right" });
+        c.signe_tenue(&r, ALEX.to_string(), cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()), Extras::depuis(&corps));
+        let j = &c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"];
+        assert_eq!(j["hat"], "bunny");
+        assert_eq!(j["wings"], "mist_wings");
+        assert_eq!(j["wingsTint"], "jade");
+        assert_eq!(j["pet"], "minime");
+        assert_eq!(j["petSide"], "right");
+        // couleur ou épaule inconnues : celles par défaut ; cosmétique inconnu : rien
+        let e = Extras::depuis(&json!({ "wings": "mist_wings", "wingsTint": "<b>", "pet": "minime", "petSide": "up" }));
+        assert_eq!((e.teinte, e.epaule), ("misty", "left"));
+        let e = Extras::depuis(&json!({ "wings": "cloudly", "wingsTint": "jade", "pet": "dragon" }));
+        assert_eq!(e, Extras::default());
+        // retirées depuis le tableau de bord : enlevées tout de suite
+        r.modifier("test", |b| {
+            b.players.entry(ALEX.into()).or_default().revoked.insert("mist_wings".into());
+        });
+        c.reverifier(&r, ALEX);
+        let j = &c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"];
+        assert_eq!((j["wings"].as_str(), j["wingsTint"].as_str(), j["pet"].as_str()), (Some(""), Some(""), Some("minime")));
     }
 
     #[test]
