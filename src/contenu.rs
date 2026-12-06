@@ -14,7 +14,7 @@
 //!
 //! - `content/roadmap.toml` : une entrée `[[item]]` par chantier (`status` = `done`, `progress` ou
 //!   `planned`, `project`, `title_fr`, `title_en`, `desc_fr`, `desc_en`, `version` facultative).
-//!   `next = true` le met aussi en avant en haut de la page, avec `icon` et `points_fr` / `points_en`.
+//!   `icon` (facultative) met l'étape en avant dans la frise, avec son icône.
 //! - `content/articles/<fr|en>/<slug>.md` : un article, avec un en-tête TOML entre `+++`
 //!   (`title`, `description`, `date` au format AAAA-MM-JJ, `tag` facultatif). Le même nom de
 //!   fichier dans les deux dossiers, c'est le même article traduit ; s'il manque dans une langue,
@@ -109,15 +109,8 @@ pub struct Chantier {
     desc_fr: String,
     desc_en: String,
     pub version: Option<String>,
-    /// Mis en avant en haut de la page (« À venir »), en plus de sa colonne
-    #[serde(default)]
-    pub next: bool,
+    /// Étape mise en avant dans la frise, avec cette icône
     pub icon: Option<Icone>,
-    /// Points clés, montrés sur la carte mise en avant
-    #[serde(default)]
-    points_fr: Vec<String>,
-    #[serde(default)]
-    points_en: Vec<String>,
 }
 
 impl Chantier {
@@ -126,9 +119,6 @@ impl Chantier {
     }
     pub fn description(&self, lang: Lang) -> &str {
         if lang == Lang::Fr { &self.desc_fr } else { &self.desc_en }
-    }
-    pub fn points(&self, lang: Lang) -> &[String] {
-        if lang == Lang::Fr { &self.points_fr } else { &self.points_en }
     }
 }
 
@@ -251,12 +241,6 @@ mod tests {
         assert!(!roadmap().is_empty());
         for s in [Avancement::Done, Avancement::Progress, Avancement::Planned] {
             assert!(roadmap().iter().any(|c| c.status == s), "aucun chantier {s:?}");
-        }
-        // les chantiers mis en avant ont une icône et autant de points dans les deux langues
-        assert!(roadmap().iter().any(|c| c.next));
-        for c in roadmap().iter().filter(|c| c.next) {
-            assert!(c.icon.is_some(), "{} : icon manquante", c.titre(Lang::En));
-            assert_eq!(c.points(Lang::Fr).len(), c.points(Lang::En).len(), "{}", c.titre(Lang::En));
         }
         let fr = articles(Lang::Fr);
         assert!(!fr.is_empty());

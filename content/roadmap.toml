@@ -1,140 +1,42 @@
-# Roadmap de Mistly, affichée sur /roadmap.
+# Roadmap de Mistly, affichée sur /roadmap comme une frise, étape par étape.
 #
-# Une entrée [[item]] par chantier :
+# Une entrée [[item]] par étape :
 #   status  = "done" (terminé), "progress" (en cours) ou "planned" (prévu)
 #   project = "launcher", "client", "site", "horizon", "android" ou "account" (Mist ID)
 #   title_fr, title_en, desc_fr, desc_en : le titre et une phrase, en français et en anglais
 #   version = "0.5.0" (facultatif) : la version qui l'apporte
-#   next = true (facultatif) : mis en avant en haut de la page (« À venir »), en plus de sa colonne,
-#     avec icon ("android", "apple", "id", "bag", "sparkles" ou "globe") et des points clés
-#     (points_fr, points_en : autant dans les deux langues)
-# Dans chaque colonne, et dans « À venir », les chantiers gardent l'ordre de ce fichier.
+#   icon = "android", "apple", "id", "bag", "sparkles" ou "globe" (facultatif) : met l'étape en
+#     avant dans la frise, avec cette icône
+# La frise montre les étapes terminées, puis en cours, puis prévues ; dans chaque partie, elles
+# gardent l'ordre de ce fichier (du plus ancien au plus lointain) et sont numérotées à la suite.
 
-# ---------- À venir (mis en avant) ----------
-
-[[item]]
-status = "planned"
-project = "account"
-next = true
-icon = "id"
-title_fr = "Mist ID"
-title_en = "Mist ID"
-desc_fr = "Un seul compte Mistly pour se connecter à tous les services Mistly."
-desc_en = "One Mistly account to sign in to every Mistly service."
-points_fr = [
-  "Une connexion pour le launcher, Mistly Client, le site, la boutique et le bug tracker",
-  "Tes amis, tes messages et tes cosmétiques te suivent partout",
-  "La même identité sur PC et sur l'app Android",
-]
-points_en = [
-  "One sign-in for the launcher, Mistly Client, the website, the shop and the bug tracker",
-  "Your friends, messages and cosmetics follow you everywhere",
-  "The same identity on PC and in the Android app",
-]
-
-[[item]]
-status = "planned"
-project = "android"
-next = true
-icon = "android"
-title_fr = "L'app Mistly sur Android"
-title_en = "The Mistly app on Android"
-desc_fr = "Mistly dans ta poche : reste en lien avec tes amis même loin de ton PC."
-desc_en = "Mistly in your pocket: stay in touch with your friends even away from your PC."
-points_fr = [
-  "Tes amis, qui est en ligne et à quoi ils jouent",
-  "Tes messages privés, avec les notifications",
-  "Les nouveautés et les patch notes de Mistly",
-]
-points_en = [
-  "Your friends, who is online and what they're playing",
-  "Your private messages, with notifications",
-  "Mistly's news and patch notes",
-]
-
-[[item]]
-status = "planned"
-project = "launcher"
-next = true
-icon = "apple"
-title_fr = "Mistly sur macOS"
-title_en = "Mistly on macOS"
-desc_fr = "Le launcher sur Mac, après Windows et Linux."
-desc_en = "The launcher on Mac, after Windows and Linux."
-points_fr = [
-  "Pour les Mac Apple Silicon et Intel",
-  "Mistly Client et les mises à jour automatiques, comme sur PC",
-  "Tes profils, tes mods et tes amis, comme sur les autres systèmes",
-]
-points_en = [
-  "For Apple Silicon and Intel Macs",
-  "Mistly Client and automatic updates, like on PC",
-  "Your profiles, mods and friends, like on the other systems",
-]
-
-# ---------- En cours ----------
-
-[[item]]
-status = "progress"
-project = "site"
-title_fr = "Ouverture de la boutique"
-title_en = "The shop opens"
-desc_fr = "Capes, chapeaux, émotes et compagnons à porter dans Mistly Client."
-desc_en = "Capes, hats, emotes and pets to wear in Mistly Client."
-
-# ---------- Prévu ----------
-
-[[item]]
-status = "planned"
-project = "client"
-title_fr = "Émotes en jeu"
-title_en = "Emotes in game"
-desc_fr = "Faire un câlin, saluer ou porter un ami sur son dos, vu par tous les joueurs Mistly."
-desc_en = "Hug, wave or give a friend a piggyback, seen by every Mistly player."
-
-[[item]]
-status = "planned"
-project = "client"
-title_fr = "Mistly Client pour Bedrock"
-title_en = "Mistly Client for Bedrock"
-desc_fr = "Les cosmétiques de Mistly sur Minecraft Bedrock Edition."
-desc_en = "Mistly's cosmetics on Minecraft Bedrock Edition."
-
-# ---------- Terminé (du plus récent au plus ancien) ----------
+# ---------- Déjà sorti (du plus ancien au plus récent) ----------
 
 [[item]]
 status = "done"
 project = "launcher"
-version = "0.5.2"
-title_fr = "Mistly Client sur NeoForge"
-title_en = "Mistly Client on NeoForge"
-desc_fr = "Coche Mistly Client dans un profil NeoForge : le launcher l'ajoute avec Sinytra Connector."
-desc_en = "Tick Mistly Client in a NeoForge profile: the launcher adds it with Sinytra Connector."
+version = "0.4.0"
+title_fr = "Mises à jour signées"
+title_en = "Signed updates"
+desc_fr = "Chaque mise à jour est vérifiée (somme SHA-256 et signature de l'équipe) avant d'être installée."
+desc_en = "Every update is checked (SHA-256 checksum and the team's signature) before it installs."
 
 [[item]]
 status = "done"
 project = "launcher"
-version = "0.5.2"
-title_fr = "Messages privés entre amis"
-title_en = "Private messages between friends"
-desc_fr = "Discute avec tes amis depuis le launcher, avec les messages non lus dans la liste."
-desc_en = "Chat with your friends from the launcher, with unread counts in the list."
-
-[[item]]
-status = "done"
-project = "client"
-title_fr = "Cosmétiques partagés"
-title_en = "Shared cosmetics"
-desc_fr = "Les oreilles de lapin, les ailes de brume et le Minime sont vus par les autres joueurs Mistly."
-desc_en = "The bunny ears, the mist wings and the Minime are seen by the other Mistly players."
+version = "0.4.0"
+title_fr = "Mistly sur Linux"
+title_en = "Mistly on Linux"
+desc_fr = "Le launcher sur Linux x86_64, avec les mises à jour automatiques comme sous Windows."
+desc_en = "The launcher on Linux x86_64, with automatic updates like on Windows."
 
 [[item]]
 status = "done"
 project = "site"
-title_fr = "Bug tracker"
-title_en = "Bug tracker"
-desc_fr = "Signale un bug avec des captures et suis son avancement sur le site."
-desc_en = "Report a bug with screenshots and follow its progress on the website."
+title_fr = "Page de statut et déploiements"
+title_en = "Status page and deployments"
+desc_fr = "L'état des services dont Mistly a besoin, vérifiés chaque minute, et les derniers déploiements du launcher, du client et du site."
+desc_en = "The state of every service Mistly needs, checked every minute, and the latest deployments of the launcher, the client and the site."
 
 [[item]]
 status = "done"
@@ -166,25 +68,89 @@ desc_en = "Your favourite servers with live ping, a list of big public servers, 
 [[item]]
 status = "done"
 project = "site"
-title_fr = "Page de statut et déploiements"
-title_en = "Status page and deployments"
-desc_fr = "L'état des services dont Mistly a besoin, vérifiés chaque minute, et les derniers déploiements du launcher, du client et du site."
-desc_en = "The state of every service Mistly needs, checked every minute, and the latest deployments of the launcher, the client and the site."
+title_fr = "Bug tracker"
+title_en = "Bug tracker"
+desc_fr = "Signale un bug avec des captures et suis son avancement sur le site."
+desc_en = "Report a bug with screenshots and follow its progress on the website."
+
+[[item]]
+status = "done"
+project = "client"
+title_fr = "Cosmétiques partagés"
+title_en = "Shared cosmetics"
+desc_fr = "Les oreilles de lapin, les ailes de brume et le Minime sont vus par les autres joueurs Mistly."
+desc_en = "The bunny ears, the mist wings and the Minime are seen by the other Mistly players."
 
 [[item]]
 status = "done"
 project = "launcher"
-version = "0.4.0"
-title_fr = "Mistly sur Linux"
-title_en = "Mistly on Linux"
-desc_fr = "Le launcher sur Linux x86_64, avec les mises à jour automatiques comme sous Windows."
-desc_en = "The launcher on Linux x86_64, with automatic updates like on Windows."
+version = "0.5.2"
+title_fr = "Messages privés entre amis"
+title_en = "Private messages between friends"
+desc_fr = "Discute avec tes amis depuis le launcher, avec les messages non lus dans la liste."
+desc_en = "Chat with your friends from the launcher, with unread counts in the list."
 
 [[item]]
 status = "done"
 project = "launcher"
-version = "0.4.0"
-title_fr = "Mises à jour signées"
-title_en = "Signed updates"
-desc_fr = "Chaque mise à jour est vérifiée (somme SHA-256 et signature de l'équipe) avant d'être installée."
-desc_en = "Every update is checked (SHA-256 checksum and the team's signature) before it installs."
+version = "0.5.2"
+title_fr = "Mistly Client sur NeoForge"
+title_en = "Mistly Client on NeoForge"
+desc_fr = "Coche Mistly Client dans un profil NeoForge : le launcher l'ajoute avec Sinytra Connector."
+desc_en = "Tick Mistly Client in a NeoForge profile: the launcher adds it with Sinytra Connector."
+
+# ---------- Maintenant ----------
+
+[[item]]
+status = "progress"
+project = "site"
+icon = "bag"
+title_fr = "Ouverture de la boutique"
+title_en = "The shop opens"
+desc_fr = "Capes, chapeaux, émotes et compagnons à porter dans Mistly Client."
+desc_en = "Capes, hats, emotes and pets to wear in Mistly Client."
+
+# ---------- Ensuite ----------
+
+[[item]]
+status = "planned"
+project = "account"
+icon = "id"
+title_fr = "Mist ID"
+title_en = "Mist ID"
+desc_fr = "Un seul compte Mistly pour se connecter à tous les services Mistly : le launcher, Mistly Client, le site, la boutique et le bug tracker. Tes amis, tes messages et tes cosmétiques te suivent partout."
+desc_en = "One Mistly account to sign in to every Mistly service: the launcher, Mistly Client, the website, the shop and the bug tracker. Your friends, messages and cosmetics follow you everywhere."
+
+[[item]]
+status = "planned"
+project = "android"
+icon = "android"
+title_fr = "L'app Mistly sur Android"
+title_en = "The Mistly app on Android"
+desc_fr = "Mistly dans ta poche, avec ton Mist ID : tes amis, tes messages et les nouveautés de Mistly, même loin de ton PC."
+desc_en = "Mistly in your pocket, with your Mist ID: your friends, your messages and Mistly's news, even away from your PC."
+
+[[item]]
+status = "planned"
+project = "launcher"
+icon = "apple"
+title_fr = "Mistly sur macOS"
+title_en = "Mistly on macOS"
+desc_fr = "Le launcher sur Mac, après Windows et Linux, avec Mistly Client et les mises à jour automatiques."
+desc_en = "The launcher on Mac, after Windows and Linux, with Mistly Client and automatic updates."
+
+[[item]]
+status = "planned"
+project = "client"
+title_fr = "Émotes en jeu"
+title_en = "Emotes in game"
+desc_fr = "Faire un câlin, saluer ou porter un ami sur son dos, vu par tous les joueurs Mistly."
+desc_en = "Hug, wave or give a friend a piggyback, seen by every Mistly player."
+
+[[item]]
+status = "planned"
+project = "client"
+title_fr = "Mistly Client pour Bedrock"
+title_en = "Mistly Client for Bedrock"
+desc_fr = "Les cosmétiques de Mistly sur Minecraft Bedrock Edition."
+desc_en = "Mistly's cosmetics on Minecraft Bedrock Edition."

@@ -42,12 +42,30 @@ fn icone(i: Option<Icone>) -> Markup {
 }
 
 pub fn roadmap(p: &Page) -> Markup {
-    let colonnes = [
-        (Avancement::Progress, t(p, "En cours", "In progress"), t(p, "Ce sur quoi on travaille en ce moment.", "What we're working on right now.")),
-        (Avancement::Planned, t(p, "Prévu", "Planned"), t(p, "La suite, sans date promise.", "What comes next, with no promised date.")),
-        (Avancement::Done, t(p, "Terminé", "Shipped"), t(p, "Déjà entre vos mains.", "Already in your hands.")),
+    // la frise, du plus ancien au plus lointain : ce qui est sorti, ce qui est en cours, la suite
+    let phases = [
+        (Avancement::Done, t(p, "Déjà sorti", "Shipped"), t(p, "Déjà entre vos mains.", "Already in your hands.")),
+        (Avancement::Progress, t(p, "Maintenant", "Now"), t(p, "Ce sur quoi on travaille en ce moment.", "What we're working on right now.")),
+        (Avancement::Planned, t(p, "Ensuite", "Next"), t(p, "La suite, étape par étape, sans date promise.", "What comes next, step by step, with no promised date.")),
     ];
     let chantiers = contenu::roadmap();
+    // chaque étape garde son numéro dans toute la frise
+    let mut numero = 0usize;
+    let phases: Vec<_> = phases
+        .into_iter()
+        .map(|(statut, titre, sous)| {
+            let etapes: Vec<_> = chantiers
+                .iter()
+                .filter(|c| c.status == statut)
+                .map(|c| {
+                    numero += 1;
+                    (numero, c)
+                })
+                .collect();
+            (statut, titre, sous, etapes)
+        })
+        .filter(|(_, _, _, etapes)| !etapes.is_empty())
+        .collect();
     let main = html! {
         section.hero.ct-hero {
             div.col.ct-head {
@@ -60,55 +78,25 @@ pub fn roadmap(p: &Page) -> Markup {
                 }
             }
         }
-        @let a_venir: Vec<_> = chantiers.iter().filter(|c| c.next).collect();
-        @if !a_venir.is_empty() {
-            section.blk {
-                div.col {
-                    h2.blk-title { (t(p, "À venir", "Coming next")) sup { "(" (a_venir.len()) ")" } }
-                    div.cells.c3.rm-next {
-                        @for c in &a_venir {
-                            article.rm-hl.(c.project.slug()) {
-                                span.rm-hl-ic { (icone(c.icon)) }
-                                div.rm-tags {
-                                    span.rm-proj.(c.project.slug()) { (c.project.nom()) }
-                                    span.rm-state.(c.status.slug()) {
-                                        (match c.status {
-                                            Avancement::Progress => t(p, "En cours", "In progress"),
-                                            Avancement::Planned => t(p, "Prévu", "Planned"),
-                                            Avancement::Done => t(p, "Terminé", "Shipped"),
-                                        })
-                                    }
-                                }
-                                h3 { (c.titre(p.lang)) }
-                                p { (c.description(p.lang)) }
-                                @if !c.points(p.lang).is_empty() {
-                                    ul {
-                                        @for pt in c.points(p.lang) { li { (icons::check()) span { (pt) } } }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
         section.blk {
             div.col {
-                h2.blk-title { (t(p, "Le tableau", "The board")) }
-                div.cells.c3.rm-board {
-                    @for (statut, titre, sous) in colonnes {
-                        @let items: Vec<_> = chantiers.iter().filter(|c| c.status == statut).collect();
-                        div.rm-col.(statut.slug()) {
-                            header {
+                div.rm-tl {
+                    @for (statut, titre, sous, etapes) in &phases {
+                        div.rm-phase.(statut.slug()) {
+                            div.rm-phase-head {
                                 span.rm-dot {}
                                 h2 { (titre) }
-                                span.rm-n { (items.len()) }
+                                span.rm-sub { (sous) }
                             }
-                            p.rm-sub { (sous) }
-                            ul {
-                                @for c in items {
-                                    li.rm-card {
+                            @for (n, c) in etapes {
+                                div.rm-step.(statut.slug()).(c.project.slug()).big[c.icon.is_some()] {
+                                    span.rm-node {
+                                        @if let Some(i) = c.icon { (icone(Some(i))) }
+                                        @else if *statut == Avancement::Done { (icons::check()) }
+                                    }
+                                    div.rm-body {
                                         div.rm-tags {
+                                            span.rm-num { (t(p, "Étape ", "Step ")) (format!("{n:02}")) }
                                             span.rm-proj.(c.project.slug()) { (c.project.nom()) }
                                             @if let Some(v) = &c.version { span.rm-ver { "v" (v) } }
                                         }
