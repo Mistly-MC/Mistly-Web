@@ -45,10 +45,30 @@
 .rm-proj.client{color:#c4b5fd;border-color:rgb(196 181 253 / .35)}
 .rm-proj.site{color:#93c5fd;border-color:rgb(147 197 253 / .35)}
 .rm-proj.horizon{color:#fdba74;border-color:rgb(253 186 116 / .35)}
+.rm-proj.android{color:#86efac;border-color:rgb(134 239 172 / .35)}
+.rm-proj.account{color:#f9a8d4;border-color:rgb(249 168 212 / .35)}
 .rm-ver{color:var(--text-2)}
 .rm-card h3{font-size:14.5px;font-weight:600;letter-spacing:-.01em;margin-bottom:4px}
 .rm-card p{font-size:13.5px;color:var(--muted);line-height:1.55}
 .rm-col.done .rm-card h3{color:var(--text-2)}
+
+/* ---------- Roadmap : à venir ---------- */
+.rm-next{align-items:stretch}
+.rm-hl{--c:var(--accent);position:relative;display:flex;flex-direction:column;gap:10px;padding:26px 22px 28px;overflow:hidden}
+.rm-hl.android{--c:#86efac}
+.rm-hl.account{--c:#f9a8d4}
+.rm-hl.launcher{--c:#8eaaf0}
+.rm-hl::before{content:"";position:absolute;inset:-40% -30% auto auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--c) 18%,transparent),transparent 70%);pointer-events:none}
+.rm-hl-ic{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
+.rm-hl-ic .ic{width:24px;height:24px}
+.rm-hl .rm-tags{margin:4px 0 0}
+.rm-state{font-family:var(--mono);font-size:11px;padding:1px 8px;border-radius:6px;color:var(--dim);background:rgb(var(--fg-rgb) / .06)}
+.rm-state.progress{color:#8eaaf0}
+.rm-hl h3{font-size:20px;font-weight:600;letter-spacing:-.02em}
+.rm-hl>p{font-size:14px;color:var(--text-2);line-height:1.55}
+.rm-hl ul{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.rm-hl li{display:flex;gap:9px;font-size:13.5px;color:var(--muted);line-height:1.5}
+.rm-hl li .ic{flex:none;width:15px;height:15px;margin-top:3px;color:var(--c)}
 
 /* ---------- Articles ---------- */
 .ar-grid{border-top:1px solid var(--line)}
@@ -71,7 +91,7 @@
 .ar-next a .ic{width:14px;height:14px}
 
 @media (max-width:860px){
-  .rm-board{grid-template-columns:minmax(0,1fr)}
+  .rm-board,.rm-next{grid-template-columns:minmax(0,1fr)}
   .ar-grid{grid-template-columns:minmax(0,1fr)}
 }
 @media (prefers-reduced-motion:reduce){.rm-col.progress .rm-dot{animation:none}}

@@ -48,6 +48,10 @@
 //! - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` (facultatifs) : connexion Discord du bug tracker
 //!   (`/report-bug`) ; `DISCORD_REDIRECT_URI` si l'adresse de retour n'est pas
 //!   `<SITE_URL>/bugs/auth/callback`. Sans elles, on voit les bugs mais on ne peut pas en signaler
+//! - `GITHUB_ISSUES_TOKEN` (facultatif, sinon `GITHUB_TOKEN`) : jeton qui peut écrire les issues des
+//!   dépôts ; chaque bug signalé ouvre une issue dans le dépôt de sa partie
+//! - Sous-domaines raccourcis : `donate.<domaine>` redirige vers `DONATE_URL`, `discord.<domaine>`
+//!   vers le serveur Discord
 //! - `TELEMETRY_TOKEN` (facultatif, 16 caractères ou plus) : ouvre la lecture de la télémétrie
 //!   (`/api/telemetry/summary`, `/api/telemetry/report/{code}`) avec `Authorization: Bearer …`
 

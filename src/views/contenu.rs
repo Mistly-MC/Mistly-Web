@@ -15,7 +15,7 @@
 
 use super::icons;
 use super::layout::{self, DISCORD_URL, Head, Page};
-use crate::contenu::{self, Article, Avancement};
+use crate::contenu::{self, Article, Avancement, Icone};
 use crate::format;
 use crate::i18n::Lang;
 use maud::{Markup, PreEscaped, html};
@@ -30,6 +30,17 @@ fn t<'a>(p: &Page, fr: &'a str, en: &'a str) -> &'a str {
 
 // ---------- Roadmap ----------
 
+fn icone(i: Option<Icone>) -> Markup {
+    match i {
+        Some(Icone::Android) => icons::android(),
+        Some(Icone::Apple) => icons::apple(),
+        Some(Icone::Id) => icons::id_card(),
+        Some(Icone::Bag) => icons::bag(),
+        Some(Icone::Globe) => icons::globe(),
+        Some(Icone::Sparkles) | None => icons::sparkles(),
+    }
+}
+
 pub fn roadmap(p: &Page) -> Markup {
     let colonnes = [
         (Avancement::Progress, t(p, "En cours", "In progress"), t(p, "Ce sur quoi on travaille en ce moment.", "What we're working on right now.")),
@@ -42,15 +53,48 @@ pub fn roadmap(p: &Page) -> Markup {
             div.col.ct-head {
                 span.label { (p.tr.nav_roadmap) }
                 h1 { (t(p, "Où va", "Where Mistly")) " " span.soft { (t(p, "Mistly.", "is heading.")) } }
-                p.sub { (t(p, "Ce qui est en cours, ce qui arrive et ce qui est déjà sorti, pour le launcher, Mistly Client et le site.", "What's in progress, what's coming and what has shipped, for the launcher, Mistly Client and the site.")) }
+                p.sub { (t(p, "Ce qui est en cours, ce qui arrive et ce qui est déjà sorti : le launcher, Mistly Client, le site, l'app Android et Mist ID.", "What's in progress, what's coming and what has shipped: the launcher, Mistly Client, the website, the Android app and Mist ID.")) }
                 div.ct-ctas {
                     a.btn.play href="/patch-notes" { (icons::notes()) span { (p.tr.nav_patch_notes) } }
                     a.btn href=(DISCORD_URL) target="_blank" rel="noopener" { (icons::discord()) span { (t(p, "Proposer une idée", "Suggest an idea")) } }
                 }
             }
         }
+        @let a_venir: Vec<_> = chantiers.iter().filter(|c| c.next).collect();
+        @if !a_venir.is_empty() {
+            section.blk {
+                div.col {
+                    h2.blk-title { (t(p, "À venir", "Coming next")) sup { "(" (a_venir.len()) ")" } }
+                    div.cells.c3.rm-next {
+                        @for c in &a_venir {
+                            article.rm-hl.(c.project.slug()) {
+                                span.rm-hl-ic { (icone(c.icon)) }
+                                div.rm-tags {
+                                    span.rm-proj.(c.project.slug()) { (c.project.nom()) }
+                                    span.rm-state.(c.status.slug()) {
+                                        (match c.status {
+                                            Avancement::Progress => t(p, "En cours", "In progress"),
+                                            Avancement::Planned => t(p, "Prévu", "Planned"),
+                                            Avancement::Done => t(p, "Terminé", "Shipped"),
+                                        })
+                                    }
+                                }
+                                h3 { (c.titre(p.lang)) }
+                                p { (c.description(p.lang)) }
+                                @if !c.points(p.lang).is_empty() {
+                                    ul {
+                                        @for pt in c.points(p.lang) { li { (icons::check()) span { (pt) } } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         section.blk {
             div.col {
+                h2.blk-title { (t(p, "Le tableau", "The board")) }
                 div.cells.c3.rm-board {
                     @for (statut, titre, sous) in colonnes {
                         @let items: Vec<_> = chantiers.iter().filter(|c| c.status == statut).collect();

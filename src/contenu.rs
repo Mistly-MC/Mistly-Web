@@ -14,6 +14,7 @@
 //!
 //! - `content/roadmap.toml` : une entrée `[[item]]` par chantier (`status` = `done`, `progress` ou
 //!   `planned`, `project`, `title_fr`, `title_en`, `desc_fr`, `desc_en`, `version` facultative).
+//!   `next = true` le met aussi en avant en haut de la page, avec `icon` et `points_fr` / `points_en`.
 //! - `content/articles/<fr|en>/<slug>.md` : un article, avec un en-tête TOML entre `+++`
 //!   (`title`, `description`, `date` au format AAAA-MM-JJ, `tag` facultatif). Le même nom de
 //!   fichier dans les deux dossiers, c'est le même article traduit ; s'il manque dans une langue,
@@ -57,6 +58,10 @@ pub enum Projet {
     Client,
     Site,
     Horizon,
+    /// L'application Android
+    Android,
+    /// Mist ID, le compte commun à tous les services Mistly
+    Account,
 }
 
 impl Projet {
@@ -66,6 +71,8 @@ impl Projet {
             Projet::Client => "Mistly Client",
             Projet::Site => "mistly.cc",
             Projet::Horizon => "Horizon",
+            Projet::Android => "Android",
+            Projet::Account => "Mist ID",
         }
     }
     pub fn slug(self) -> &'static str {
@@ -74,8 +81,22 @@ impl Projet {
             Projet::Client => "client",
             Projet::Site => "site",
             Projet::Horizon => "horizon",
+            Projet::Android => "android",
+            Projet::Account => "account",
         }
     }
+}
+
+/// Icône d'un chantier mis en avant (`icon` dans `roadmap.toml`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Icone {
+    Android,
+    Apple,
+    Id,
+    Bag,
+    Sparkles,
+    Globe,
 }
 
 #[derive(Deserialize)]
@@ -88,6 +109,15 @@ pub struct Chantier {
     desc_fr: String,
     desc_en: String,
     pub version: Option<String>,
+    /// Mis en avant en haut de la page (« À venir »), en plus de sa colonne
+    #[serde(default)]
+    pub next: bool,
+    pub icon: Option<Icone>,
+    /// Points clés, montrés sur la carte mise en avant
+    #[serde(default)]
+    points_fr: Vec<String>,
+    #[serde(default)]
+    points_en: Vec<String>,
 }
 
 impl Chantier {
@@ -96,6 +126,9 @@ impl Chantier {
     }
     pub fn description(&self, lang: Lang) -> &str {
         if lang == Lang::Fr { &self.desc_fr } else { &self.desc_en }
+    }
+    pub fn points(&self, lang: Lang) -> &[String] {
+        if lang == Lang::Fr { &self.points_fr } else { &self.points_en }
     }
 }
 
@@ -218,6 +251,12 @@ mod tests {
         assert!(!roadmap().is_empty());
         for s in [Avancement::Done, Avancement::Progress, Avancement::Planned] {
             assert!(roadmap().iter().any(|c| c.status == s), "aucun chantier {s:?}");
+        }
+        // les chantiers mis en avant ont une icône et autant de points dans les deux langues
+        assert!(roadmap().iter().any(|c| c.next));
+        for c in roadmap().iter().filter(|c| c.next) {
+            assert!(c.icon.is_some(), "{} : icon manquante", c.titre(Lang::En));
+            assert_eq!(c.points(Lang::Fr).len(), c.points(Lang::En).len(), "{}", c.titre(Lang::En));
         }
         let fr = articles(Lang::Fr);
         assert!(!fr.is_empty());
