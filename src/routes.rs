@@ -777,6 +777,19 @@ fn sous_domaine_statut(entetes: &HeaderMap) -> bool {
         .is_some_and(|h| h.to_ascii_lowercase().starts_with("status."))
 }
 
+/// Adresse vers laquelle renvoie un sous-domaine raccourci (`donate.`, `discord.`), sinon None.
+/// Sans page de dons (`DONATE_URL` vide), `donate.` mène à l'accueil.
+fn raccourci(hote: &str) -> Option<String> {
+    if hote.starts_with("donate.") {
+        let accueil = format!("https://{}", hote.trim_start_matches("donate."));
+        return Some(crate::views::layout::DONATE_URL.clone().unwrap_or(accueil));
+    }
+    if hote.starts_with("discord.") {
+        return Some(crate::views::layout::DISCORD_URL.to_string());
+    }
+    None
+}
+
 /// Anciennes adresses (misty-launcher.online, www.) : les pages redirigent pour de bon vers le
 /// domaine principal, pour que les moteurs de recherche n'en gardent qu'une. L'API, les
 /// téléchargements restent servis sur toutes les adresses (le launcher les appelle).
@@ -800,6 +813,16 @@ pub async fn domaine_principal(
         && !["/api/", "/download/", "/skin/", "/cape/", "/player/", "/admin", "/status.json", "/indexnow"]
             .iter()
             .any(|p| chemin.starts_with(p));
+    // Raccourcis : donate.<domaine> → la page de dons, discord.<domaine> → le serveur Discord
+    // (redirection temporaire : la cible peut changer sans rester dans le cache des navigateurs)
+    if let Some(cible) = hote.as_deref().and_then(raccourci) {
+        let mut res = StatusCode::FOUND.into_response();
+        if let Ok(v) = HeaderValue::from_str(&cible) {
+            res.headers_mut().insert(header::LOCATION, v);
+        }
+        res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        return res;
+    }
     if let Some(h) = &hote
         && h.starts_with("docs.")
         && req.method() == axum::http::Method::GET
@@ -967,5 +990,18 @@ mod tests_systeme {
         assert!(visiteur_linux(&avec("sec-ch-ua-platform", "\"Linux\"")));
         assert!(!visiteur_linux(&avec("sec-ch-ua-platform", "\"Android\"")));
         assert!(!visiteur_linux(&avec("sec-ch-ua-platform", "\"Chrome OS\"")));
+    }
+}
+
+#[cfg(test)]
+mod tests_raccourcis {
+    use super::*;
+
+    #[test]
+    fn sous_domaines_raccourcis() {
+        assert_eq!(raccourci("discord.mistly.cc").as_deref(), Some(crate::views::layout::DISCORD_URL));
+        assert!(raccourci("donate.mistly.cc").is_some_and(|u| u.starts_with("https://")));
+        assert_eq!(raccourci("mistly.cc"), None);
+        assert_eq!(raccourci("docs.mistly.cc"), None);
     }
 }
