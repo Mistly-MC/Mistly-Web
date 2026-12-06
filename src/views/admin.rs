@@ -1344,6 +1344,7 @@ pub fn bug(flash: &Flash, b: &crate::bugs::Bug, banni: bool) -> Markup {
                     div { span { "Sent" } strong { (date(b.cree)) } }
                     div { span { "Updated" } strong { (date(b.maj)) } }
                     div { span { "Visible" } strong { @if b.masque { "Hidden" } @else { "Yes" } } }
+                    div { span { "GitHub" } strong { @if let Some(u) = &b.issue { a href=(u) target="_blank" rel="noopener" { "Issue #" (u.rsplit('/').next().unwrap_or("")) } } @else { "—" } } }
                 }
                 pre.logview.bug-text { (b.description) }
                 @if !b.images.is_empty() {

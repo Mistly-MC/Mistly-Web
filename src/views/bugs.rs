@@ -180,6 +180,11 @@ pub fn detail(p: &Page, b: &Bug, msg: Option<&str>) -> Markup {
                     @if let Some(v) = &b.version { span.bg-ver { (v) } }
                     span.bg-who { img src=(b.auteur.avatar_url()) alt="" width="20" height="20" referrerpolicy="no-referrer"; (b.auteur.nom) }
                     span.bg-when { (il_y_a(p, b.cree)) }
+                    @if let Some(url) = &b.issue {
+                        a.bg-issue href=(url) target="_blank" rel="noopener" title=(t(p, "Suivre ce bug sur GitHub", "Follow this bug on GitHub")) {
+                            (icons::github()) "Issue #" (url.rsplit('/').next().unwrap_or(""))
+                        }
+                    }
                 }
             }
         }

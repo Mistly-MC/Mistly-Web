@@ -34,6 +34,12 @@
 //!   jeton Discord n'est jamais gardé. Le paramètre `state` d'OAuth2 empêche une connexion forcée ;
 //!   les formulaires vérifient l'en-tête `Origin` ;
 //! - débit : 3 rapports par 10 minutes et 10 par jour pour un compte, 20 par jour pour une adresse.
+//!
+//! Issues GitHub : chaque nouveau rapport ouvre une issue dans le dépôt de sa partie (launcher,
+//! client, site ; « Autre » va au launcher), avec un lien vers le rapport. Il faut un jeton qui peut
+//! écrire les issues de ces dépôts : `GITHUB_ISSUES_TOKEN` (sinon `GITHUB_TOKEN`). Sans jeton, ou
+//! si GitHub refuse, le rapport reste sur le site comme avant. Les mentions (`@nom`) du texte sont
+//! neutralisées : un rapport ne peut notifier personne sur GitHub.
 
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -190,6 +196,9 @@ pub struct Bug {
     /// Masqué par l'équipe : n'apparaît plus sur le site
     #[serde(default)]
     pub masque: bool,
+    /// Issue GitHub ouverte pour ce rapport (`https://github.com/<dépôt>/issues/<n>`)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -208,6 +217,67 @@ struct Donnees {
     bannis: BTreeMap<String, Banni>,
 }
 
+/// Ouverture des issues GitHub : jeton et dépôt de chaque partie.
+struct Issues {
+    api: String,
+    jeton: String,
+    launcher: String,
+    client: String,
+    site: String,
+}
+
+impl Issues {
+    fn depuis_env() -> Option<Self> {
+        let lire = |cle: &str| std::env::var(cle).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+        let jeton = lire("GITHUB_ISSUES_TOKEN").or_else(|| lire("GITHUB_TOKEN"))?;
+        Some(Self {
+            api: lire("GITHUB_API").unwrap_or_else(|| "https://api.github.com".into()).trim_end_matches('/').to_string(),
+            jeton,
+            launcher: lire("MISTY_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-Launcher".into()),
+            client: lire("CLIENT_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-Client".into()),
+            site: lire("WEB_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-Web".into()),
+        })
+    }
+
+    fn depot(&self, c: Categorie) -> &str {
+        match c {
+            Categorie::Client => &self.client,
+            Categorie::Web => &self.site,
+            Categorie::Launcher | Categorie::Other => &self.launcher,
+        }
+    }
+}
+
+/// Texte d'un joueur dans une issue : les mentions (`@nom`) ne notifient personne.
+fn sans_mentions(texte: &str) -> String {
+    texte.replace('@', "@\u{2060}")
+}
+
+/// Titre et corps (Markdown) de l'issue d'un rapport.
+fn contenu_issue(b: &Bug, site: &str) -> (String, String) {
+    let titre = format!("[Bug #{}] {}", b.id, sans_mentions(&b.titre));
+    let auteur: String = sans_mentions(&b.auteur.nom).chars().filter(|c| !"|*_[]<>`\\".contains(*c)).collect();
+    let version = b.version.as_deref().map(|v| format!("`{}`", v.replace(['`', '|'], ""))).unwrap_or_else(|| "—".into());
+    let mut corps = format!(
+        "Reported on the [Mistly bug tracker]({site}/bugs/{id}) by **{auteur}**.\n\n| Area | Version |\n|---|---|\n| {cat} | {version} |\n\n### Description\n\n",
+        id = b.id,
+        cat = b.categorie.nom().1,
+    );
+    for ligne in sans_mentions(&b.description).lines() {
+        corps.push_str("> ");
+        corps.push_str(ligne);
+        corps.push('\n');
+    }
+    if !b.images.is_empty() {
+        corps.push_str("\n### Screenshots\n\n");
+        for n in &b.images {
+            corps.push_str(&format!("![screenshot]({site}/bugs/img/{n})\n"));
+        }
+    }
+    corps.push_str(&format!("\n---\n<sub>Opened automatically by mistly.cc from bug #{}.</sub>\n", b.id));
+    (titre, corps)
+}
+
 /// Application Discord pour la connexion.
 struct OAuth {
     client_id: String,
@@ -220,6 +290,8 @@ pub struct Bugs {
     /// `bugs/` dans le dossier des données (None : rien n'est écrit, pour les tests)
     dossier: Option<PathBuf>,
     oauth: Option<OAuth>,
+    /// Ouverture des issues GitHub (None : pas de jeton)
+    issues: Option<Issues>,
     /// Clé des cookies de session
     cle: Vec<u8>,
     http: reqwest::Client,
@@ -252,7 +324,9 @@ impl Bugs {
             }
             _ => None,
         };
-        Self::avec(dossier, oauth)
+        let mut bugs = Self::avec(dossier, oauth);
+        bugs.issues = Issues::depuis_env();
+        bugs
     }
 
     fn avec(dossier: Option<PathBuf>, oauth: Option<OAuth>) -> Self {
@@ -277,7 +351,7 @@ impl Bugs {
             .timeout(Duration::from_secs(15))
             .build()
             .expect("client HTTP");
-        Self { donnees: RwLock::new(donnees), dossier, oauth, cle, http, debit: Mutex::default() }
+        Self { donnees: RwLock::new(donnees), dossier, oauth, issues: None, cle, http, debit: Mutex::default() }
     }
 
     /// La connexion Discord est réglée : on peut signaler.
@@ -409,6 +483,41 @@ impl Bugs {
 
     pub fn debannir(&self, id: &str) -> Option<String> {
         self.modifier(|d| d.bannis.remove(id).map(|b| b.nom))
+    }
+
+    /// Ouvre l'issue GitHub d'un rapport et garde son adresse. Une erreur est seulement notée.
+    pub async fn ouvrir_issue(&self, b: &Bug, site: &str) {
+        let Some(gh) = &self.issues else { return };
+        let depot = gh.depot(b.categorie);
+        let (titre, corps) = contenu_issue(b, site);
+        let reponse = self
+            .http
+            .post(format!("{}/repos/{depot}/issues", gh.api))
+            .bearer_auth(&gh.jeton)
+            .header(header::ACCEPT, "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+            .json(&serde_json::json!({ "title": titre, "body": corps, "labels": ["bug"] }))
+            .send()
+            .await;
+        let url = match reponse {
+            Ok(r) if r.status().is_success() => r.json::<serde_json::Value>().await.ok().and_then(|v| v["html_url"].as_str().map(str::to_string)),
+            Ok(r) => {
+                eprintln!("Issue GitHub du bug #{} ({depot}) : réponse {}", b.id, r.status());
+                None
+            }
+            Err(e) => {
+                eprintln!("Issue GitHub du bug #{} ({depot}) : {e}", b.id);
+                None
+            }
+        };
+        // seulement une adresse d'issue GitHub (elle est affichée en lien)
+        if let Some(url) = url.filter(|u| u.starts_with("https://github.com/") && u.len() < 200) {
+            self.modifier(|d| {
+                if let Some(bug) = d.bugs.iter_mut().find(|x| x.id == b.id) {
+                    bug.issue = Some(url);
+                }
+            });
+        }
     }
 
     // ---------- Session ----------
@@ -809,11 +918,16 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, mut
         maj: t,
         reponse: None,
         masque: false,
+        issue: None,
     };
     let Some(id) = state.bugs.ajouter(bug.clone()) else { return erreur("server") };
-    let discord = state.discord.clone();
-    let site = state.site_url.clone();
-    tokio::spawn(async move { discord.bug(&Bug { id, ..bug }, &site).await });
+    // l'issue GitHub d'abord, pour que le message Discord donne son lien
+    let etat = state.clone();
+    tokio::spawn(async move {
+        let bug = Bug { id, ..bug };
+        etat.bugs.ouvrir_issue(&bug, &etat.site_url).await;
+        etat.discord.bug(&etat.bugs.bug(id).unwrap_or(bug), &etat.site_url).await;
+    });
     redirection(&format!("/bugs/{id}?msg=sent"))
 }
 
@@ -1040,10 +1154,25 @@ mod tests {
     }
 
     #[test]
+    fn issue_sans_mentions() {
+        let a = Auteur { id: "1".into(), nom: "@everyone".into(), avatar: None };
+        let bug = Bug { id: 7, titre: "Crash @someone".into(), description: "ligne 1\nping @team".into(), categorie: Categorie::Client, version: Some("1.0.34".into()), statut: Statut::Open, auteur: a, images: vec!["0123456789abcdef0123456789abcdef.png".into()], cree: 1, maj: 1, reponse: None, masque: false, issue: None };
+        let (titre, corps) = contenu_issue(&bug, "https://mistly.cc");
+        assert_eq!(titre, "[Bug #7] Crash @\u{2060}someone");
+        assert!(!corps.replace("@\u{2060}", "").contains('@'));
+        assert!(corps.contains("> ping @\u{2060}team"));
+        assert!(corps.contains("https://mistly.cc/bugs/7"));
+        assert!(corps.contains("https://mistly.cc/bugs/img/0123456789abcdef0123456789abcdef.png"));
+        let issues = Issues { api: String::new(), jeton: String::new(), launcher: "l".into(), client: "c".into(), site: "s".into() };
+        assert_eq!(issues.depot(Categorie::Client), "c");
+        assert_eq!(issues.depot(Categorie::Other), "l");
+    }
+
+    #[test]
     fn bannir_et_debit() {
         let b = bugs();
         let a = Auteur { id: "42".into(), nom: "Abus".into(), avatar: None };
-        let bug = Bug { id: 0, titre: "Titre".into(), description: "x".repeat(30), categorie: Categorie::Launcher, version: None, statut: Statut::Open, auteur: a.clone(), images: vec![], cree: 1, maj: 1, reponse: None, masque: false };
+        let bug = Bug { id: 0, titre: "Titre".into(), description: "x".repeat(30), categorie: Categorie::Launcher, version: None, statut: Statut::Open, auteur: a.clone(), images: vec![], cree: 1, maj: 1, reponse: None, masque: false, issue: None };
         assert_eq!(b.ajouter(bug.clone()), Some(1));
         assert_eq!(b.ajouter(bug), Some(2));
         assert_eq!(b.liste(false, None, None).len(), 2);

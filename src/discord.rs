@@ -138,6 +138,7 @@ impl Discord {
                 { "name": "Partie", "value": b.categorie.nom().0, "inline": true },
                 { "name": "Version", "value": b.version.as_deref().unwrap_or("—"), "inline": true },
                 { "name": "Images", "value": b.images.len().to_string(), "inline": true },
+                { "name": "GitHub", "value": b.issue.as_deref().map_or("—".to_string(), |u| format!("[Issue #{}]({u})", u.rsplit('/').next().unwrap_or(""))), "inline": true },
             ],
             "footer": { "text": "Bug tracker · à trier dans le tableau de bord (Bugs)" },
             "timestamp": maintenant_rfc3339(),
