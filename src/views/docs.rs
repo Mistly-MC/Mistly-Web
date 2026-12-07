@@ -109,10 +109,11 @@ pub fn page(p: &Page, set: &DocSet, idx: usize) -> Markup {
                 h1 { (d.title) }
                 p.lead { (d.description) }
                 div.md-doc { (PreEscaped(&d.html)) }
-                nav.pager {
+                // une seule page voisine (première ou dernière page) : elle prend toute la largeur
+                nav.pager.seul[prev.is_none() || next.is_none()] {
                     @if let Some(pv) = prev {
                         a.prev href=(p.lien(&format!("/docs/{}", pv.slug))) { span.small { "← " (tr.docs_prev) } strong { (pv.title) } }
-                    } @else { span {} }
+                    }
                     @if let Some(nx) = next {
                         a.next href=(p.lien(&format!("/docs/{}", nx.slug))) { span.small { (tr.docs_next) " →" } strong { (nx.title) } }
                     }

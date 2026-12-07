@@ -13,7 +13,7 @@ Au démarrage, Mistly vérifie si une version plus récente est sortie. Si oui, 
 - **Mettre à jour** ouvre une fenêtre avec une barre de progression (pourcentage, mégaoctets téléchargés et source), puis décompresse la nouvelle version et redémarre Mistly.
 - **Plus tard** garde la version actuelle ; la question sera reposée la prochaine fois.
 
-Le fichier téléchargé est vérifié (complet, et de la bonne version) avant d'être installé. Après le redémarrage, Mistly affiche **Mise à jour terminée** et supprime l'ancienne version.
+Le fichier téléchargé est vérifié avant d'être installé : son empreinte SHA-256 et sa signature doivent correspondre à celles publiées avec la release, sinon il est supprimé et rien ne change. Après le redémarrage, Mistly affiche **Mise à jour terminée** et supprime l'ancienne version.
 
 Tes données (profils, mondes, comptes, réglages) ne sont pas touchées par une mise à jour.
 
@@ -29,9 +29,17 @@ Les raccourcis (menu Démarrer, bureau, épingles de la barre des tâches) point
 
 **Paramètres → Dépannage → Mises à jour** affiche la version installée et un bouton **Rechercher les mises à jour**. Il t'indique si tu es déjà à jour.
 
-## Versions bêta
+## Canaux de mise à jour
 
-**Paramètres → Dépannage → Mises à jour pré-release** propose aussi les versions bêta et pré-release publiées sur GitHub. Elles apportent les nouveautés en premier, mais peuvent avoir des bugs. Désactive le réglage pour revenir aux seules versions stables.
+**Paramètres → Dépannage → Mises à jour du launcher** choisit les versions que Mistly installe quand il se met à jour :
+
+| Canal | Ce que tu reçois |
+|---|---|
+| **Version principale** | Seulement les versions stables. Conseillé. |
+| **Bêta** | Aussi les versions bêta : les nouveautés en premier, mais elles peuvent avoir des bugs. |
+| **Build de dev** | Chaque changement dès qu'il est fait, compilé automatiquement. Pour les testeurs : peut être instable. |
+
+L'[installeur Windows](/docs/installation) demande aussi le canal, et enregistre ton choix ici. Reviens à **Version principale** quand tu veux : Mistly attend alors la prochaine version stable, il n'installe jamais une version plus ancienne.
 
 ## Mistly Client
 

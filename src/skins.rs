@@ -18,21 +18,29 @@
 //!
 //! Source principale : l'API officielle de Mojang (pseudo → UUID → textures). Si Mojang ne
 //! répond pas (limite de requêtes, panne…), on se rabat sur `SKIN_API` (mc-heads.net par
-//! défaut), qui ne donne que le skin. Les réponses sont gardées en cache quelques minutes.
+//! défaut), qui ne donne que le skin. Les profils sont gardés 12 h (6 jours pour les pseudos de
+//! l'équipe, affichés en bas de chaque page), en mémoire et sur le disque (`MISTY_CACHE_DIR/skins`,
+//! pour survivre à un redéploiement). Quand Mojang refuse (limite, panne), on sert la dernière
+//! copie connue, même ancienne, plutôt qu'une erreur.
 
 use axum::body::Bytes;
 use base64::Engine;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::Mutex;
 
-const TTL: Duration = Duration::from_secs(600);
-const TTL_MISSING: Duration = Duration::from_secs(120);
+/// Durée de vie d'un profil trouvé.
+pub const TTL: Duration = Duration::from_secs(12 * 3600);
+/// Durée de vie des profils de l'équipe (`Skins::longs`), en bas de chaque page.
+pub const TTL_LONG: Duration = Duration::from_secs(6 * 24 * 3600);
+/// Skin du service de secours (Mojang n'a pas répondu) : on redemande Mojang plus tôt.
+const TTL_SECOURS: Duration = Duration::from_secs(3600);
+const TTL_MISSING: Duration = Duration::from_secs(600);
 /// Délai minimal entre deux rechargements forcés d'un même joueur (bouton « Actualiser »).
 const MIN_REFRESH: Duration = Duration::from_secs(20);
-const MAX_ENTRIES: usize = 256;
+const MAX_ENTRIES: usize = 4096;
 /// Un skin ou une cape fait quelques Ko ; au-delà, ce n'est pas une texture.
 const MAX_BYTES: usize = 512 * 1024;
 
@@ -63,17 +71,44 @@ pub enum Lookup {
 
 pub struct Skins {
     fallback: String,
-    cache: Mutex<HashMap<String, (Instant, Lookup)>>,
+    /// Pseudos (en minuscules) gardés `TTL_LONG`.
+    longs: Vec<String>,
+    /// Copie sur le disque (un .json et un .png par joueur), None sans dossier utilisable.
+    dossier: Option<std::path::PathBuf>,
+    /// Profil, date de la recherche (horloge système : relue depuis le disque) et durée de vie.
+    cache: Mutex<HashMap<String, Entree>>,
     /// Recherches chez Mojang (hors cache) : par adresse, pour tout le site, et pause après un 429
     quota: std::sync::Mutex<Quota>,
 }
 
 /// Une adresse ne lance pas plus de recherches nouvelles par minute (le cache, lui, est libre).
-const MAX_PAR_ADRESSE: u32 = 20;
+const MAX_PAR_ADRESSE: u32 = 40;
 /// Tout le site ne demande pas plus de profils à Mojang par minute (Mojang limite à ~600 / 10 min).
 const MAX_GLOBAL: u32 = 50;
 /// Pause après un 429 de Mojang : on ne réessaie pas en boucle.
 const PAUSE_429: Duration = Duration::from_secs(120);
+
+#[derive(Clone)]
+struct Entree {
+    at: SystemTime,
+    ttl: Duration,
+    lookup: Lookup,
+}
+
+impl Entree {
+    fn frais(&self, ttl: Duration) -> bool {
+        self.at.elapsed().map(|d| d < ttl).unwrap_or(true)
+    }
+}
+
+/// Pourquoi une recherche est refusée.
+#[derive(Debug, PartialEq)]
+enum Refus {
+    /// Cette adresse a trop cherché : anti-abus, pas de secours.
+    Adresse,
+    /// Le site entier ou Mojang : on passe par le service de secours.
+    Site,
+}
 
 #[derive(Default)]
 struct Quota {
@@ -84,9 +119,9 @@ struct Quota {
 
 impl Quota {
     /// Compte une recherche nouvelle ; false si une limite est atteinte.
-    fn prendre(&mut self, adresse: Option<&str>) -> bool {
+    fn prendre(&mut self, adresse: Option<&str>) -> Result<(), Refus> {
         if self.pause.is_some_and(|p| p.elapsed() < PAUSE_429) {
-            return false;
+            return Err(Refus::Site);
         }
         let minute = Duration::from_secs(60);
         let g = self.global.get_or_insert((Instant::now(), 0));
@@ -94,7 +129,7 @@ impl Quota {
             *g = (Instant::now(), 0);
         }
         if g.1 >= MAX_GLOBAL {
-            return false;
+            return Err(Refus::Site);
         }
         if let Some(adresse) = adresse {
             if self.adresses.len() > 20_000 {
@@ -105,13 +140,24 @@ impl Quota {
                 *e = (Instant::now(), 0);
             }
             if e.1 >= MAX_PAR_ADRESSE {
-                return false;
+                return Err(Refus::Adresse);
             }
             e.1 += 1;
         }
         self.global.get_or_insert((Instant::now(), 0)).1 += 1;
-        true
+        Ok(())
     }
+}
+
+/// Ce qui est gardé sur le disque à côté des textures.
+#[derive(serde::Serialize, Deserialize)]
+struct Disque {
+    name: String,
+    uuid: Option<String>,
+    slim: bool,
+    /// Date de la recherche (secondes Unix) et durée de vie.
+    at: u64,
+    ttl: u64,
 }
 
 #[derive(Deserialize)]
@@ -170,11 +216,28 @@ async fn png(http: &reqwest::Client, url: &str) -> Option<Bytes> {
 }
 
 impl Skins {
-    pub fn new(fallback: String) -> Self {
+    /// `longs` : pseudos gardés `TTL_LONG` (ceux de l'équipe).
+    pub fn new(fallback: String, longs: &[&str]) -> Self {
+        let dossier = std::env::var_os("MISTY_CACHE_DIR")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("skins");
         Self {
             fallback: fallback.trim_end_matches('/').to_string(),
+            longs: longs.iter().map(|n| n.to_ascii_lowercase()).collect(),
+            dossier: std::fs::create_dir_all(&dossier).is_ok().then_some(dossier),
             cache: Mutex::new(HashMap::new()),
             quota: std::sync::Mutex::new(Quota::default()),
+        }
+    }
+
+    /// Durée de cache (serveur et navigateur) du skin de `name`.
+    pub fn ttl(&self, name: &str) -> Duration {
+        let name = name.strip_suffix(".png").unwrap_or(name);
+        if self.longs.iter().any(|n| n.eq_ignore_ascii_case(name)) {
+            TTL_LONG
+        } else {
+            TTL
         }
     }
 
@@ -184,37 +247,86 @@ impl Skins {
     /// `adresse` : celle du visiteur, pour limiter ses recherches (None : l'équipe, dans l'admin).
     pub async fn lookup(&self, http: &reqwest::Client, name: &str, fresh: bool, adresse: Option<&str>) -> Lookup {
         let key = name.to_ascii_lowercase();
-        if let Some((at, found)) = self.cache.lock().await.get(&key) {
-            let ttl = if matches!(found, Lookup::Found(_)) {
-                TTL
-            } else {
-                TTL_MISSING
-            };
-            let ttl = if fresh { MIN_REFRESH } else { ttl };
-            if at.elapsed() < ttl {
-                return found.clone();
+        let mut connu = self.cache.lock().await.get(&key).cloned();
+        if connu.is_none() {
+            connu = self.lire_disque(&key);
+            if let Some(e) = &connu {
+                self.cache.lock().await.insert(key.clone(), e.clone());
             }
         }
-        if !self.quota.lock().unwrap().prendre(adresse) {
-            return Lookup::Limited;
+        if let Some(e) = &connu {
+            let ttl = if fresh { MIN_REFRESH.min(e.ttl) } else { e.ttl };
+            if e.frais(ttl) {
+                return e.lookup.clone();
+            }
         }
-        let result = match self.fetch_mojang(http, name).await {
-            Ok(p) => Lookup::Found(Arc::new(p)),
-            Err(Fetch::NotFound) => Lookup::NotFound,
-            Err(Fetch::Failed) => match self.fetch_fallback(http, name).await {
-                Some(p) => Lookup::Found(Arc::new(p)),
-                None => Lookup::Unavailable,
+        // la dernière copie connue, même ancienne, vaut mieux qu'une erreur
+        let ancien = connu.filter(|e| matches!(e.lookup, Lookup::Found(_))).map(|e| e.lookup);
+        let refus = self.quota.lock().unwrap().prendre(adresse);
+        let (result, ttl) = match refus {
+            Err(Refus::Adresse) => return ancien.unwrap_or(Lookup::Limited),
+            Err(Refus::Site) => match ancien {
+                Some(l) => return l,
+                None => match self.fetch_fallback(http, name).await {
+                    Some(p) => (Lookup::Found(Arc::new(p)), TTL_SECOURS),
+                    None => return Lookup::Limited,
+                },
+            },
+            Ok(()) => match self.fetch_mojang(http, name).await {
+                Ok(p) => (Lookup::Found(Arc::new(p)), self.ttl(name)),
+                Err(Fetch::NotFound) => (Lookup::NotFound, TTL_MISSING),
+                Err(Fetch::Failed) => match ancien {
+                    Some(l) => return l,
+                    None => match self.fetch_fallback(http, name).await {
+                        Some(p) => (Lookup::Found(Arc::new(p)), TTL_SECOURS),
+                        None => return Lookup::Unavailable,
+                    },
+                },
             },
         };
+        let entree = Entree { at: SystemTime::now(), ttl, lookup: result.clone() };
+        self.ecrire_disque(&key, &entree);
         let mut cache = self.cache.lock().await;
         if cache.len() >= MAX_ENTRIES {
-            cache.retain(|_, (at, _)| at.elapsed() < TTL);
+            cache.retain(|_, e| e.frais(e.ttl));
             if cache.len() >= MAX_ENTRIES {
                 cache.clear();
             }
         }
-        cache.insert(key, (Instant::now(), result.clone()));
+        cache.insert(key, entree);
         result
+    }
+
+    /// Profil gardé sur le disque (seulement les profils trouvés).
+    fn lire_disque(&self, key: &str) -> Option<Entree> {
+        let dossier = self.dossier.as_ref()?;
+        let meta: Disque = serde_json::from_slice(&std::fs::read(dossier.join(format!("{key}.json"))).ok()?).ok()?;
+        let skin = Bytes::from(std::fs::read(dossier.join(format!("{key}.png"))).ok()?);
+        let cape = std::fs::read(dossier.join(format!("{key}.cape.png"))).ok().map(Bytes::from);
+        let at = SystemTime::UNIX_EPOCH + Duration::from_secs(meta.at);
+        let profil = Profile { name: meta.name, uuid: meta.uuid, slim: meta.slim, skin, cape };
+        Some(Entree { at, ttl: Duration::from_secs(meta.ttl), lookup: Lookup::Found(Arc::new(profil)) })
+    }
+
+    fn ecrire_disque(&self, key: &str, e: &Entree) {
+        let (Some(dossier), Lookup::Found(p)) = (&self.dossier, &e.lookup) else { return };
+        let meta = Disque {
+            name: p.name.clone(),
+            uuid: p.uuid.clone(),
+            slim: p.slim,
+            at: e.at.duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+            ttl: e.ttl.as_secs(),
+        };
+        let _ = std::fs::write(dossier.join(format!("{key}.png")), &p.skin);
+        let cape = dossier.join(format!("{key}.cape.png"));
+        match &p.cape {
+            Some(c) => drop(std::fs::write(&cape, c)),
+            None => drop(std::fs::remove_file(&cape)),
+        }
+        // le .json en dernier : il n'existe qu'avec ses textures
+        if let Ok(json) = serde_json::to_vec(&meta) {
+            let _ = std::fs::write(dossier.join(format!("{key}.json")), json);
+        }
     }
 
     async fn fetch_mojang(&self, http: &reqwest::Client, name: &str) -> Result<Profile, Fetch> {
@@ -293,6 +405,39 @@ impl Skins {
     }
 }
 
+/// Tête du skin (visage et calque du chapeau), agrandie à `taille` px, en PNG : pour l'image du
+/// Rich Presence Discord du launcher, et partout où une tête suffit.
+pub fn tete_png(skin: &[u8], taille: u32) -> Option<Vec<u8>> {
+    use resvg::tiny_skia::{Pixmap, PremultipliedColorU8};
+    let source = Pixmap::decode_png(skin).ok()?;
+    if source.width() < 64 || source.height() < 32 || taille == 0 {
+        return None;
+    }
+    let pixel = |x: u32, y: u32| source.pixel(x, y).unwrap_or(PremultipliedColorU8::TRANSPARENT);
+    let mut tete = Pixmap::new(taille, taille)?;
+    let largeur = taille as usize;
+    let pixels = tete.pixels_mut();
+    for py in 0..taille {
+        for px in 0..taille {
+            let (x, y) = (px * 8 / taille, py * 8 / taille);
+            let fond = pixel(8 + x, 8 + y);
+            let dessus = pixel(40 + x, 8 + y);
+            // calque du chapeau par-dessus (couleurs prémultipliées : dessus + fond × (1 − alpha))
+            let reste = 255 - dessus.alpha() as u32;
+            let melange = |d: u8, f: u8| (d as u32 + f as u32 * reste / 255).min(255) as u8;
+            let a = melange(dessus.alpha(), 255);
+            let c = PremultipliedColorU8::from_rgba(
+                melange(dessus.red(), fond.red()).min(a),
+                melange(dessus.green(), fond.green()).min(a),
+                melange(dessus.blue(), fond.blue()).min(a),
+                a,
+            )?;
+            pixels[py as usize * largeur + px as usize] = c;
+        }
+    }
+    tete.encode_png().ok()
+}
+
 /// UUID au format affiché (avec tirets).
 pub fn dashed_uuid(id: &str) -> String {
     if id.len() != 32 {
@@ -313,6 +458,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn tete_du_skin() {
+        use resvg::tiny_skia::{Color, Pixmap};
+        let mut skin = Pixmap::new(64, 64).unwrap();
+        skin.fill(Color::from_rgba8(255, 0, 0, 255));
+        let png = tete_png(&skin.encode_png().unwrap(), 128).unwrap();
+        let tete = Pixmap::decode_png(&png).unwrap();
+        assert_eq!((tete.width(), tete.height()), (128, 128));
+        let p = tete.pixel(64, 64).unwrap();
+        assert_eq!((p.red(), p.green(), p.alpha()), (255, 0, 255));
+        assert!(tete_png(b"pas un png", 128).is_none());
+    }
+
+    #[test]
     fn uuid_dashes() {
         assert_eq!(
             dashed_uuid("1439f2f7a58a4b338949faa4710911c1"),
@@ -330,20 +488,20 @@ mod tests_quota {
     fn limites_par_adresse_et_globale() {
         let mut q = Quota::default();
         for _ in 0..MAX_PAR_ADRESSE {
-            assert!(q.prendre(Some("1.2.3.4")));
+            assert!(q.prendre(Some("1.2.3.4")).is_ok());
         }
-        assert!(!q.prendre(Some("1.2.3.4")));
+        assert_eq!(q.prendre(Some("1.2.3.4")), Err(Refus::Adresse));
         // une autre adresse a encore droit à ses recherches, jusqu'à la limite du site
         let mut n = MAX_PAR_ADRESSE;
         let mut i = 0;
         while n < MAX_GLOBAL {
-            assert!(q.prendre(Some(&format!("10.0.0.{}", i / MAX_PAR_ADRESSE))));
+            assert!(q.prendre(Some(&format!("10.0.0.{}", i / MAX_PAR_ADRESSE))).is_ok());
             n += 1;
             i += 1;
         }
-        assert!(!q.prendre(None));
+        assert_eq!(q.prendre(None), Err(Refus::Site));
         // après un 429 de Mojang, plus rien pendant la pause
         let mut q = Quota { pause: Some(Instant::now()), ..Quota::default() };
-        assert!(!q.prendre(None));
+        assert_eq!(q.prendre(None), Err(Refus::Site));
     }
 }

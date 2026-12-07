@@ -1,26 +1,37 @@
 +++
 title = "Amis"
-description = "Ajoute des amis par leur pseudo Minecraft et vois qui joue avec Mistly Client en ce moment."
+description = "Ajoute des amis, vois qui est en ligne dans le launcher ou en jeu, et discute avec eux depuis Mistly."
 section = "play"
 +++
 
-L'onglet **Amis** garde la liste de tes amis et montre qui est en train de jouer.
+L'onglet **Amis** garde tes amis, montre ce qu'ils font et te permet de discuter avec eux. Il marche directement depuis le launcher, pas besoin de lancer le jeu d'abord.
+
+> [!NOTE]
+> Les amis demandent un **compte Microsoft** : le réseau Mistly vérifie ton compte auprès de Mojang pour protéger les amis et les messages. Avec un compte hors ligne, la page Amis propose de te connecter. Voir [Comptes](/docs/accounts).
 
 ## Ajouter un ami
 
-Tape un **pseudo Minecraft** et clique sur **Ajouter**. Mistly vérifie auprès de Mojang que le compte existe, puis l'ami apparaît sur une carte avec sa tête.
+Tape un **pseudo Minecraft** et envoie une demande. Ton ami la voit dans son onglet **Demandes** et l'accepte (ou non). Le bouton en haut de la liste passe de **Amis** à **Demandes**, où tu trouves aussi les demandes que tu as envoyées.
 
-La liste est gardée sur ton PC : rien n'est envoyé à ton ami, et il n'y a pas de demande à accepter.
+Ta liste suit le serveur Mistly : quelqu'un qui t'a retiré, ou qui n'a jamais accepté, n'apparaît plus comme ami.
 
 ## Qui est en ligne
 
-Un ami s'affiche **Joue avec Mistly Client** quand il est en jeu avec [Mistly Client](/docs/mistly-client) et que son option *Réseau Mistly* est active. La liste se rafraîchit chaque minute tant que la page est ouverte, et **Actualiser** la met à jour tout de suite.
+Chaque ami affiche où il est :
+
+- **Dans le launcher**, avec la page où il se trouve (Serveurs, Profils, Skin, Paramètres…) ;
+- **Joue avec Mistly Client**, en jeu ;
+- **Hors ligne**.
+
+Quand la [télémétrie](/docs/settings) est active, Mistly rejoint le réseau Mistly dès son ouverture : tes amis te voient en ligne tout de suite ; la liste se rafraîchit ensuite chaque minute. La page **Jouer** affiche aussi tes amis en ligne.
 
 > [!NOTE]
-> Pour voir qui est en ligne, joue une fois avec Mistly Client et un compte Microsoft : Mistly retient ta connexion au réseau Mistly. En attendant, le statut de tes amis s'affiche comme inconnu.
+> Un ami qui joue sans Mistly (avec un autre launcher) apparaît hors ligne : Mistly ne peut pas le voir.
 
-Un ami qui joue sans Mistly Client apparaît toujours hors ligne : Mistly ne peut pas le voir.
+## Discuter
 
-## Pas encore là
+Clique sur un ami pour ouvrir une discussion privée à côté de son profil. Les messages non lus sont comptés dans la liste, et une notification Windows s'affiche quand un ami t'écrit pendant que Mistly est en arrière-plan ou sur une autre page.
 
-Le chat, et rejoindre la partie d'un ami en un clic, sont annoncés dans le launcher mais pas encore disponibles.
+Une fois tes messages lus par ton ami, deux coches bleues s'affichent dessous. Les deux se désactivent dans **Paramètres → Confidentialité** (sans confirmations de lecture, tu ne vois pas non plus celles de tes amis).
+
+Les membres de l'équipe Mistly ont une coche bleue à côté de leur nom.

@@ -199,7 +199,7 @@ async fn main() {
         admin: admin::Admin::new(),
         discord: Arc::new(discord::Discord::new()),
         bugs: bugs::Bugs::new(env_or("SITE_URL", "https://mistly.cc").trim_end_matches('/')),
-        skins: skins::Skins::new(env_or("SKIN_API", "https://mc-heads.net")),
+        skins: skins::Skins::new(env_or("SKIN_API", "https://mc-heads.net"), &views::layout::AUTEURS),
         scene: scene::render(&scene::SceneOptions {
             seed: 7,
             moon_x: 0.7,
@@ -256,6 +256,7 @@ async fn main() {
         .route("/shop/wishlist", get(routes::shop_wishlist))
         .route("/skin/{name}", get(routes::skin))
         .route("/cape/{name}", get(routes::cape))
+        .route("/head/{name}", get(routes::head))
         .route("/player/{name}", get(routes::player))
         .route("/robots.txt", get(routes::robots))
         .route("/install.sh", get(routes::installer_linux))
@@ -288,6 +289,7 @@ async fn main() {
         .route("/bugs/logout", post(bugs::deconnexion))
         .route("/report-bug", get(bugs::formulaire).post(bugs::envoyer).layer(DefaultBodyLimit::max(bugs::MAX_CORPS)))
         .route("/api/latest", get(routes::api_latest))
+        .route("/api/launcher/channels", get(routes::api_canaux))
         .route("/download/{kind}", get(routes::download))
         .route(
             "/api/presence",

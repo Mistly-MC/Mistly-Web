@@ -392,14 +392,14 @@ pub async fn shop_item(
     reponse_boutique(shop::render_objet(&p, &o, joueur, valeur, refuse), lang, remember, nouveau)
 }
 
-fn texture_response(png: axum::body::Bytes) -> Response {
+/// Texture PNG, gardée par le navigateur (et Cloudflare) aussi longtemps que par le site.
+fn texture_response(png: axum::body::Bytes, ttl: std::time::Duration) -> Response {
     let mut res = Body::from(png).into_response();
     let h = res.headers_mut();
     h.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
-    h.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("public, max-age=600"),
-    );
+    if let Ok(v) = HeaderValue::from_str(&format!("public, max-age={}", ttl.as_secs())) {
+        h.insert(header::CACHE_CONTROL, v);
+    }
     res
 }
 
@@ -432,7 +432,19 @@ async fn lookup_player(
 /// pour que l'aperçu 3D puisse le lire.
 pub async fn skin(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(name): Path<String>) -> Response {
     match lookup_player(&state, &name, false, &entetes).await {
-        Ok(p) => texture_response(p.skin.clone()),
+        Ok(p) => texture_response(p.skin.clone(), state.skins.ttl(&name)),
+        Err(res) => res,
+    }
+}
+
+/// `/head/<pseudo>` (ou `.png`) : la tête du joueur (visage et chapeau), 128 px, opaque. Utilisée
+/// par le Rich Presence Discord du launcher (Discord télécharge l'image lui-même).
+pub async fn head(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(name): Path<String>) -> Response {
+    match lookup_player(&state, &name, false, &entetes).await {
+        Ok(p) => match skins::tete_png(&p.skin, 128) {
+            Some(png) => texture_response(png.into(), state.skins.ttl(&name)),
+            None => (StatusCode::BAD_GATEWAY, "Skin illisible").into_response(),
+        },
         Err(res) => res,
     }
 }
@@ -441,7 +453,7 @@ pub async fn skin(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(n
 pub async fn cape(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(name): Path<String>) -> Response {
     match lookup_player(&state, &name, false, &entetes).await {
         Ok(p) => match &p.cape {
-            Some(cape) => texture_response(cape.clone()),
+            Some(cape) => texture_response(cape.clone(), state.skins.ttl(&name)),
             None => (StatusCode::NOT_FOUND, "Pas de cape").into_response(),
         },
         Err(res) => res,
@@ -601,6 +613,80 @@ pub async fn api_latest(State(state): State<Arc<AppState>>) -> Response {
         HeaderValue::from_static("public, max-age=120"),
     );
     res
+}
+
+/// `/api/launcher/channels` : la dernière version de chaque canal du launcher, pour l'installateur
+/// Windows (Mistly-Setup) qui la télécharge. Les URL sont celles des fichiers de la release ; leur
+/// empreinte et leur signature sont à côté (`<url>.sha256`, `<url>.minisig`).
+/// `{ "release": { "version", "tag", "windows": { "url", "size" }, "linux": … }, "beta": …, "dev": … }`
+/// (le canal bêta reprend la version principale si elle est plus récente, le canal dev la bêta s'il
+/// n'y a pas de build de développement).
+pub async fn api_canaux(State(state): State<Arc<AppState>>) -> Response {
+    let releases = state.github.releases().await;
+    let corps = canaux(releases.as_deref().map(Vec::as_slice).unwrap_or_default());
+    let disponible = !corps["release"].is_null();
+    let mut res = Json(corps).into_response();
+    if !disponible {
+        *res.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+        res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
+    }
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=120"));
+    res
+}
+
+/// Tag des builds de développement du launcher (`.github/workflows/dev-build.yml`).
+const TAG_DEV: &str = "dev-latest";
+
+fn canaux(liste: &[github::Release]) -> serde_json::Value {
+    // version d'une release : son tag, ou pour « dev-latest » celle de son archive Windows
+    let version = |r: &github::Release| -> Option<String> {
+        if r.tag_name != TAG_DEV {
+            return Some(r.tag_name.trim_start_matches('v').to_string());
+        }
+        let nom = &r.asset(Kind::Portable)?.name;
+        Some(nom.strip_prefix("Misty-")?.strip_suffix(".zip")?.to_string())
+    };
+    let decrire = |r: &github::Release| -> Option<serde_json::Value> {
+        let fichier = |k: Kind| r.asset(k).map(|a| serde_json::json!({ "url": a.browser_download_url, "size": a.size }));
+        Some(serde_json::json!({
+            "version": version(r)?,
+            "tag": r.tag_name,
+            "date": r.published_at,
+            "windows": fichier(Kind::Portable),
+            "linux": fichier(Kind::Linux),
+        }))
+    };
+    let publiees = || liste.iter().filter(|r| !r.draft);
+    let principale = publiees().find(|r| !r.prerelease);
+    let beta = publiees()
+        .filter(|r| r.prerelease && r.tag_name != TAG_DEV)
+        .filter(|r| match (version(r), principale.and_then(version)) {
+            (Some(b), Some(p)) => version_plus_recente(&b, &p),
+            _ => true,
+        })
+        .max_by(|a, b| {
+            let (va, vb) = (version(a).unwrap_or_default(), version(b).unwrap_or_default());
+            if version_plus_recente(&va, &vb) { std::cmp::Ordering::Greater } else { std::cmp::Ordering::Less }
+        })
+        .or(principale);
+    let dev = publiees().find(|r| r.tag_name == TAG_DEV).or(beta);
+    serde_json::json!({
+        "release": principale.and_then(decrire),
+        "beta": beta.and_then(decrire),
+        "dev": dev.and_then(decrire),
+    })
+}
+
+/// « 0.5.2-beta.1 » plus récente que « 0.5.1 » ? (une pré-release passe avant sa version finale)
+fn version_plus_recente(a: &str, b: &str) -> bool {
+    fn cle(v: &str) -> (Vec<u64>, bool, Vec<u64>) {
+        let (base, pre) = v.split_once('-').unwrap_or((v, ""));
+        let nombres = |t: &str| -> Vec<u64> {
+            t.split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).filter_map(|x| x.parse().ok()).collect()
+        };
+        (nombres(base), pre.is_empty(), nombres(pre))
+    }
+    cle(a) > cle(b)
 }
 
 /// `/download/setup`, `/download/portable` et `/download/linux` : le fichier de la dernière version, dans l'ordre
@@ -1036,6 +1122,45 @@ mod tests_systeme {
         assert!(visiteur_linux(&avec("sec-ch-ua-platform", "\"Linux\"")));
         assert!(!visiteur_linux(&avec("sec-ch-ua-platform", "\"Android\"")));
         assert!(!visiteur_linux(&avec("sec-ch-ua-platform", "\"Chrome OS\"")));
+    }
+}
+
+#[cfg(test)]
+mod tests_canaux {
+    use super::canaux;
+    use crate::github::{Asset, Release};
+
+    fn release(tag: &str, pre: bool, zip: &str) -> Release {
+        Release {
+            tag_name: tag.into(),
+            name: None,
+            body: None,
+            html_url: String::new(),
+            published_at: None,
+            prerelease: pre,
+            draft: false,
+            assets: vec![Asset { name: zip.into(), size: 1, browser_download_url: format!("https://x/{zip}"), content_type: None, download_count: 0 }],
+        }
+    }
+
+    #[test]
+    fn un_canal_par_version() {
+        let liste = vec![
+            release("dev-latest", true, "Misty-0.5.2-dev.7.zip"),
+            release("0.5.2-beta.1", true, "Misty-0.5.2-beta.1.zip"),
+            release("0.5.1", false, "Misty-0.5.1.zip"),
+            release("0.5.1-beta.2", true, "Misty-0.5.1-beta.2.zip"),
+        ];
+        let c = canaux(&liste);
+        assert_eq!(c["release"]["version"], "0.5.1");
+        assert_eq!(c["beta"]["version"], "0.5.2-beta.1");
+        assert_eq!(c["dev"]["version"], "0.5.2-dev.7");
+        assert_eq!(c["dev"]["windows"]["url"], "https://x/Misty-0.5.2-dev.7.zip");
+        // une bêta plus ancienne que la version principale : le canal bêta prend la principale
+        let c = canaux(&liste[2..]);
+        assert_eq!(c["beta"]["version"], "0.5.1");
+        assert_eq!(c["dev"]["version"], "0.5.1");
+        assert!(canaux(&[])["release"].is_null());
     }
 }
 

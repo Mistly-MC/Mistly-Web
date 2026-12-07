@@ -19,7 +19,7 @@ Un aperçu du launcher, en haut de l'onglet, change en direct avec ces réglages
 
 ## Langue
 
-Anglais, français, espagnol, italien, portugais ou russe. L'interface change immédiatement. Certaines parties peuvent rester en anglais quand une traduction manque.
+Anglais, français, espagnol, italien, portugais, russe, allemand, néerlandais, polonais, turc, ukrainien, coréen, indonésien, chinois (simplifié) et japonais, chacune avec son drapeau. L'interface change immédiatement. Certaines parties peuvent rester en anglais quand une traduction manque.
 
 ## Comptes
 

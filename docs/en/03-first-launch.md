@@ -4,36 +4,33 @@ description = "Choosing how you play, a tour of the window, and how to start you
 section = "start"
 +++
 
-## How do you want to play?
+## Welcome
 
-The first time Mistly starts, the screen is split in two:
+The first time Mistly starts, a short welcome takes you through four steps:
 
-- **Premium**: sign in with the Microsoft account that owns Minecraft. You get every online server, your skin and capes, Realms and your Minecraft friends.
-- **Offline**: just type a username. Good for single player, LAN worlds and servers that accept offline players.
-
-You can switch at any time from your account, at the bottom right of the window. See [Accounts](/docs/accounts).
+1. **Language**: pick one of the 15 languages (already chosen if you used the [Windows installer](/docs/installation)).
+2. **Terms**: read and accept the Misty License, the privacy policy and the terms of use.
+3. **Telemetry**: share anonymous data (crashes and usage, never your account) or not. You can change it at any time in **Settings → Privacy**.
+4. **Sign in**: with the Microsoft account that owns Minecraft (every online server, your skin and capes, [friends](/docs/friends)), or with an offline username for single player and servers that accept it. See [Accounts](/docs/accounts).
 
 ## The window
 
-The window is a grid of tiles.
-
 | Where | What it holds |
 |---|---|
-| Top bar | The tabs: **Play**, **Skin**, **Profiles**, **Release notes**, **Texture packs** and **Friends**. Next to them, the **Logs** tile opens the [console](/docs/console) |
-| Left column | **Quick play**, then one tile per [profile](/docs/profiles): one click picks it |
-| Middle | The page of the selected tab. On **Play**: the Mistly landscape, the latest news and the number of Mistly players online |
-| Bottom bar | **Settings**, the version (or the profile) you are about to play, the **PLAY** tile, your account and your avatar |
+| Top bar | The tabs: **Play**, **Discover**, **Profiles**, **Skin**, **Servers** and **Friends**. On the right: the release notes, **Settings** (the gear) and your account |
+| Edition selector | On **Play**: **Mistly Client** (recommended), **Java Edition** (vanilla), **Bedrock Edition** (Windows) and **Horizon** |
+| Play page | The big **Play** card with the account, profile and version you are about to start, the news, your friends online, and three places for your [profiles](/docs/profiles) at the bottom (pinned profiles first) |
 
 You can hide the tabs you never use in [Settings](/docs/settings#appearance).
 
 ## Start a game
 
-1. **Account.** Check the account shown at the bottom right. Click it to pick another one or add one.
-2. **Profile.** *Quick play* uses the shared game folder. Click one of your [profiles](/docs/profiles) in the left column to play with its own mods and worlds.
-3. **Version.** Click the version tile to open the version picker: choose an update, a version and a mod loader, then confirm with the **Choose …** button. See [Versions and mod loaders](/docs/versions-and-loaders).
-4. Click **PLAY**.
+1. **Edition.** On **Play**, pick **Mistly Client** (Minecraft with the Mistly menu, HUD and cosmetics) or **Java Edition** for the vanilla game.
+2. **Account and profile.** Check the account and the profile on the **Play** card, and click them to change. *Quick play* uses the shared game folder; a [profile](/docs/profiles) has its own mods and worlds. The three profile cards at the bottom start a profile in one click.
+3. **Version.** Click the version to open the version picker: choose an update, a version and a mod loader, then confirm with the **Choose …** button. See [Versions and mod loaders](/docs/versions-and-loaders).
+4. Click **Play**.
 
-The first time, Mistly downloads the game, its libraries, its assets and the right Java version. The progress shows in the PLAY tile, and a **Cancel** tile lets you stop a download started by mistake.
+The first time, Mistly downloads the game, its libraries, its assets and the right Java version. A launch screen shows each step, the files and the speed, and **Cancel** stops a download started by mistake.
 
 > [!NOTE]
 > Each version is downloaded only once. The next launches start right away.

@@ -13,7 +13,7 @@ When Mistly starts, it checks whether a newer version was released. If so, it sh
 - **Update** opens a window with a progress bar (percentage, megabytes downloaded and the source), then unpacks the new version and restarts Mistly.
 - **Later** keeps the current version; you will be asked again next time.
 
-The downloaded file is checked (complete, and the right version) before it is installed. After the restart, Mistly shows **Update complete** and removes the old version.
+The downloaded file is checked before it is installed: its SHA-256 fingerprint and its signature must match the ones published with the release, otherwise it is deleted and nothing changes. After the restart, Mistly shows **Update complete** and removes the old version.
 
 Your data (profiles, worlds, accounts, settings) is not touched by an update.
 
@@ -29,9 +29,17 @@ Shortcuts (Start menu, desktop, taskbar pins) point to a `Misty.exe` whose path 
 
 **Settings → Troubleshooting → Updates** shows the installed version and a **Check for updates** button. It tells you whether you are already up to date.
 
-## Beta versions
+## Update channels
 
-**Settings → Troubleshooting → Pre-release updates** also offers the beta and pre-release versions published on GitHub. They bring new features first, but can have bugs. Turn the setting off to go back to stable versions only.
+**Settings → Troubleshooting → Launcher updates** chooses which versions Mistly installs when it updates itself:
+
+| Channel | What you get |
+|---|---|
+| **Main release** | Only the stable versions. Recommended. |
+| **Beta** | Also the beta versions: new features first, but they can have bugs. |
+| **Dev build** | Every change as soon as it is made, built automatically. For testers: can be unstable. |
+
+The [Windows installer](/docs/installation) asks for the channel too, and saves your choice here. Go back to **Main release** at any time: Mistly then waits for the next stable version, it never installs an older one.
 
 ## Mistly Client
 

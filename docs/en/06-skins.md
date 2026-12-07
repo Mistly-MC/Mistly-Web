@@ -34,7 +34,7 @@ One slot per cosmetic shows what you wear:
 
 | Slot | What goes there |
 |---|---|
-| Cape | The Mistly cape, or the early player cape kept for the first Mistly players |
+| Cape | The Mistly cape, or the Early player cape (the night sky of Mistly's first days, now free for everyone) |
 | Wings | The Mistly elytra |
 | Hat | Cloudly, a little cloud floating over your head |
 | Tag | The style of your name above your head: **Classic** or **Cloud** |

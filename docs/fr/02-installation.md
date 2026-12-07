@@ -8,22 +8,32 @@ Mistly existe sous trois formes : un installeur et une version portable pour Win
 
 ## Installeur (recommandé)
 
-1. Télécharge `Misty-Setup-<version>.exe`.
-2. Lance-le et suis les étapes. Tu peux choisir d'ajouter un raccourci sur le bureau.
-3. Démarre Mistly depuis le menu Démarrer.
+1. Télécharge `Mistly-Setup-<version>.exe` (ou, dans PowerShell : `irm https://mistly.cc/install.ps1 | iex`).
+2. Lance-le. Il te demande trois choses, un écran chacune :
+   - ta **langue** (Mistly Launcher l'utilisera aussi) ;
+   - la **version** : **Release** (stable, conseillée), **Bêta** (les nouveautés un peu en avance) ou **Dev build** (chaque changement dès qu'il est fait). La dernière version de chacune vient de mistly.cc ;
+   - le **dossier**, et si tu veux un raccourci sur le **bureau** et dans le **menu Démarrer**.
+3. Accepte les conditions et clique sur **Installer**. L'installeur télécharge la version choisie, vérifie sa signature, puis l'installe.
+4. Clique sur **Lancer Mistly**, ou démarre-le plus tard depuis le menu Démarrer.
 
 Ce que fait l'installeur :
 
 - il installe Mistly dans `%LOCALAPPDATA%\Programs\Misty`, **sans droits administrateur** ;
-- il ajoute un raccourci dans le menu Démarrer (et sur le bureau si tu l'as demandé) ;
-- il inscrit Mistly dans les **Applications installées** de Windows, pour une désinstallation propre.
+- il ajoute les raccourcis demandés ;
+- il inscrit Mistly dans les **Applications installées** de Windows, pour une désinstallation propre ;
+- il enregistre ta langue et ton canal : le launcher démarre dans ta langue et se [met à jour](/docs/updates) sur le canal choisi.
+
+Comme il télécharge toujours la version la plus récente, une ancienne copie de l'installeur installe quand même le dernier Mistly. Relance-le sur un PC où Mistly est installé pour **mettre à jour**, **réparer**, changer de canal ou **désinstaller**.
+
+> [!TIP]
+> Windows ne laisse pas un programme s'épingler tout seul à la barre des tâches. Pour épingler Mistly, fais un clic droit dessus dans le menu Démarrer, puis **Épingler à la barre des tâches**.
 
 > [!NOTE]
 > `Misty.exe` et l'installeur sont signés, mais avec un certificat auto-signé pour l'instant : Windows SmartScreen peut encore afficher un avertissement la première fois.
 
 ## Version portable
 
-1. Télécharge `Misty-<version>.zip`.
+1. Télécharge `Misty-<version>.zip` (la version portable n'a pas d'installeur : elle démarre sur la version téléchargée).
 2. Extrais-le où tu veux, par exemple sur une clé USB.
 3. Lance `Misty-<version>\Misty.exe`.
 
@@ -47,8 +57,14 @@ Ce qu'il lui faut :
 - **GTK 3**, pour les fenêtres de choix de fichier (déjà installé sur la plupart des bureaux) ;
 - **un trousseau** (GNOME Keyring ou KWallet) pour garder ta connexion Microsoft d'une session à l'autre.
 
+Ou installe-le en une commande, qui télécharge la dernière archive dans `~/.local/share/Mistly-Launcher` et démarre Mistly (il s'ajoute ensuite à ton menu) :
+
+```sh
+curl -fsSL https://mistly.cc/install.sh | sh
+```
+
 > [!NOTE]
-> Sous Linux, la connexion Microsoft s'ouvre dans ton navigateur. Une fois connecté, la page devient blanche : copie son adresse complète (elle commence par `https://login.live.com/oauth20_desktop.srf?code=`) et colle-la dans Mistly.
+> La connexion Microsoft est la même sous Linux et sous Windows : Mistly affiche un code, que tu saisis sur microsoft.com/link dans ton navigateur. Voir [Comptes](/docs/accounts).
 
 ## Rien d'autre à installer
 

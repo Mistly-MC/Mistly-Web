@@ -20,6 +20,10 @@ Versions, libraries and assets stay **shared** between profiles: nothing is down
 
 To start from a ready-made set of mods, use **Install a modpack** or **Import a modpack** instead. See [Modpacks](/docs/modpacks).
 
+
+## Pin a profile to Home
+
+The **Play** page has three places for profiles at the bottom. To keep one there for good, click the **pin** button on its line in **Profiles** (*Pin to Home*). Pinned profiles come first and show a pin; the other places show your other profiles. Click the pin again to unpin it.
 ## The profile cards
 
 The Profiles tab shows your profiles as cards with the picture of their Minecraft version, their version, their mod loader and a **Modpack** label when they come from one. Filters at the top keep only one mod loader.

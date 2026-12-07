@@ -66,4 +66,4 @@ cargo test -- --ignored --nocapture
 
 ## Contribute
 
-Bug reports and pull requests are welcome on [GitHub](https://github.com/Mistly-MC/Mistly-Launcher). To improve this documentation, use the **Edit this page on GitHub** link at the bottom of each page: the docs live in the [Misty-Web](https://github.com/Mistly-MC/Mistly-Web) repository, in `docs/<language>/`.
+Bug reports and pull requests are welcome on [GitHub](https://github.com/Mistly-MC/Mistly-Launcher). To improve this documentation, use the **Edit this page on GitHub** link at the bottom of each page: the docs live in the [Mistly-Web](https://github.com/Mistly-MC/Mistly-Web) repository, in `docs/<language>/`.

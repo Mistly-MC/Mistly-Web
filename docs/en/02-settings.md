@@ -19,7 +19,7 @@ A live preview of the launcher at the top of the tab changes with these settings
 
 ## Language
 
-English, French, Spanish, Italian, Portuguese or Russian. The interface changes immediately. Some parts may stay in English when a translation is missing.
+English, French, Spanish, Italian, Portuguese, Russian, German, Dutch, Polish, Turkish, Ukrainian, Korean, Indonesian, Chinese (Simplified) and Japanese, each with its flag. The interface changes immediately. Some parts may stay in English when a translation is missing.
 
 ## Accounts
 
