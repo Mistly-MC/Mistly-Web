@@ -127,6 +127,8 @@ pub struct Fiche {
     pub revoked: BTreeSet<String>,
     /// Banni du réseau Mistly : connexion refusée, plus aucun cosmétique
     pub banned: bool,
+    /// Équipe Mistly : une coche bleue à côté de son nom dans le launcher (amis, recherche)
+    pub staff: bool,
     pub note: String,
 }
 

@@ -545,7 +545,7 @@ fn telemetrie_bloc(t: &Value) -> Markup {
 // ---------- Joueurs ----------
 
 pub fn joueurs(flash: &Flash, q: &str, filtre: &str, lignes: &[Fiche], total: usize, page: usize, pages: usize) -> Markup {
-    let filtres = [("all", "All"), ("online", "Online"), ("granted", "Changed cosmetics"), ("banned", "Banned"), ("notes", "With a note"), ("manual", "Added by hand")];
+    let filtres = [("all", "All"), ("online", "Online"), ("granted", "Changed cosmetics"), ("banned", "Banned"), ("staff", "Staff"), ("notes", "With a note"), ("manual", "Added by hand")];
     let lien_page = |p: usize| format!("/admin/players?q={}&filter={filtre}&page={p}", encoder(q));
     shell(
         "Players",
@@ -589,6 +589,7 @@ pub fn joueurs(flash: &Flash, q: &str, filtre: &str, lignes: &[Fiche], total: us
                                         }
                                         @if l.en_ligne { span.tag.on { "online" } }
                                         @if f.banned { span.tag.bad { "banni" } }
+                                        @if f.staff { span.tag.on { "staff" } }
                                         @if !f.note.is_empty() { span.tag title=(f.note) { "note" } }
                                     }
                                     td.muted {
@@ -660,6 +661,7 @@ pub fn fiche(flash: &Flash, uuid: &str, f: &FicheBase, en_ligne: Option<&EnLigne
                         (nom.unwrap_or("Unknown username"))
                         @if en_ligne.is_some() { span.tag.on { "online" } }
                         @if f.banned { span.tag.bad { "banni" } }
+                        @if f.staff { span.tag.on { "staff" } }
                     }
                     button.uuid type="button" data-copy=(avec_tirets(uuid)) title="Copy the UUID" { code { (avec_tirets(uuid)) } (icons::copy()) }
                     div.facts {
@@ -679,6 +681,13 @@ pub fn fiche(flash: &Flash, uuid: &str, f: &FicheBase, en_ligne: Option<&EnLigne
                 div.actions {
                     @if en_ligne.is_some() {
                         form method="post" action=(action) { input type="hidden" name="action" value="kick"; button.btn.sm type="submit" { "Kick from the network" } }
+                    }
+                    @if f.staff {
+                        form method="post" action=(action) { input type="hidden" name="action" value="unstaff"; button.btn.sm type="submit" { "Remove the staff badge" } }
+                    } @else {
+                        form method="post" action=(action) data-confirm="Show a blue staff check next to this player in the launcher?" {
+                            input type="hidden" name="action" value="staff"; button.btn.sm type="submit" { "Make staff" }
+                        }
                     }
                     @if f.banned {
                         form method="post" action=(action) { input type="hidden" name="action" value="unban"; button.btn.sm type="submit" { "Lift the ban" } }

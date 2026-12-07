@@ -422,6 +422,7 @@ pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
         .filter(|(u, f)| match filtre {
             "online" => en_ligne.contains(*u),
             "banned" => f.banned,
+            "staff" => f.staff,
             "granted" => !f.granted.is_empty() || !f.revoked.is_empty(),
             "notes" => !f.note.is_empty(),
             "manual" => f.first_seen.is_none(),
@@ -564,6 +565,14 @@ pub async fn agir(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(u
             r.modifier_par(Some(&ip), &format!("Kicked: {qui}"), |_| ());
             state.client.expulser(&uuid);
             "Player disconnected from the Mistly network (their game reconnects by itself).".into()
+        }
+        ("staff", _) => {
+            r.modifier_par(Some(&ip), &format!("Staff badge given: {qui}"), |b| b.players.get_mut(&uuid).map(|f| f.staff = true));
+            "Staff badge given: the launcher shows a blue check next to this player.".into()
+        }
+        ("unstaff", _) => {
+            r.modifier_par(Some(&ip), &format!("Staff badge removed: {qui}"), |b| b.players.get_mut(&uuid).map(|f| f.staff = false));
+            "Staff badge removed.".into()
         }
         ("note", _) => {
             let note: String = a.note.unwrap_or_default().trim().chars().take(registre::MAX_NOTE).collect();

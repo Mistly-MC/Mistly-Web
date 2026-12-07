@@ -23,7 +23,9 @@
 //!   refuser une demande reçue.
 //! - `POST /api/client/friends/remove` (jeton) `{ "uuid": "…" }` : retirer un ami ou annuler une
 //!   demande envoyée (et effacer la conversation, voir `messages.rs`).
-//! - `GET /api/client/friends` donne aussi les messages non lus : `"unread": { uuid: n }`.
+//! - `GET /api/client/friends` donne aussi les messages non lus : `"unread": { uuid: n }`, et le
+//!   dernier non lu de chaque ami : `"latest": { uuid: { "id", "text" } }` (notification du launcher).
+//! - Chaque joueur a `"staff": true` s'il fait partie de l'équipe Mistly (tableau de bord).
 //!
 //! Tout est gardé dans `amis.json` (dans `MISTY_CACHE_DIR`) : seulement des UUID et des dates.
 
@@ -196,8 +198,14 @@ fn joueurs(state: &AppState, uuids: Vec<String>) -> Vec<Value> {
     uuids
         .into_iter()
         .map(|u| {
-            let nom = state.registre.fiche(&u).and_then(|f| f.name).unwrap_or_default();
-            json!({ "uuid": avec_tirets(&u), "name": nom })
+            let fiche = state.registre.fiche(&u);
+            let staff = fiche.as_ref().is_some_and(|f| f.staff);
+            let nom = fiche.and_then(|f| f.name).unwrap_or_default();
+            let mut j = json!({ "uuid": avec_tirets(&u), "name": nom });
+            if staff {
+                j["staff"] = json!(true);
+            }
+            j
         })
         .collect()
 }
@@ -210,11 +218,18 @@ pub async fn liste(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Re
     let (recues, envoyees, amis) = state.amis.liste(&moi);
     let non_lus: serde_json::Map<String, Value> =
         state.messages.non_lus(&moi, &amis).into_iter().map(|(u, n)| (avec_tirets(&u), json!(n))).collect();
+    let derniers: serde_json::Map<String, Value> = state
+        .messages
+        .derniers_non_lus(&moi, &amis)
+        .into_iter()
+        .map(|(u, (id, texte))| (avec_tirets(&u), json!({ "id": id, "text": texte })))
+        .collect();
     Json(json!({
         "incoming": joueurs(&state, recues),
         "outgoing": joueurs(&state, envoyees),
         "friends": joueurs(&state, amis),
         "unread": non_lus,
+        "latest": derniers,
     }))
     .into_response()
 }
