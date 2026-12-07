@@ -8,22 +8,32 @@ Mistly comes in three forms: an installer and a portable version for Windows, an
 
 ## Installer (recommended)
 
-1. Download `Misty-Setup-<version>.exe`.
-2. Run it and follow the steps. You can choose to add a desktop shortcut.
-3. Start Mistly from the Start menu.
+1. Download `Mistly-Setup-<version>.exe` (or, in PowerShell: `irm https://mistly.cc/install.ps1 | iex`).
+2. Run it. It asks three things, one screen each:
+   - your **language** (Mistly Launcher will use it too);
+   - the **version**: **Release** (stable, recommended), **Beta** (new features a little earlier) or **Dev build** (every change as soon as it is made). The latest version of each comes from mistly.cc;
+   - the **folder**, and whether you want a **desktop** shortcut and a **Start menu** entry.
+3. Accept the terms and click **Install**. The installer downloads the chosen version, checks its signature, and installs it.
+4. Click **Launch Mistly**, or start it later from the Start menu.
 
 What the installer does:
 
 - installs Mistly in `%LOCALAPPDATA%\Programs\Misty`, **without administrator rights**;
-- adds a Start menu shortcut (and a desktop one if you asked for it);
-- registers Mistly in Windows' **Installed apps**, so you can uninstall it cleanly.
+- adds the shortcuts you asked for;
+- registers Mistly in Windows' **Installed apps**, so you can uninstall it cleanly;
+- saves your language and channel, so the launcher starts in your language and [updates](/docs/updates) on the channel you chose.
+
+Since it always downloads the newest version, an old copy of the installer still installs the latest Mistly. Run it again on a PC where Mistly is installed to **update**, **repair**, switch channel or **uninstall**.
+
+> [!TIP]
+> Windows does not let programs pin themselves to the taskbar. To pin Mistly, right-click it in the Start menu and choose **Pin to taskbar**.
 
 > [!NOTE]
 > `Misty.exe` and the installer are signed, but with a self-signed certificate for now: Windows SmartScreen may still show a warning the first time.
 
 ## Portable version
 
-1. Download `Misty-<version>.zip`.
+1. Download `Misty-<version>.zip` (the portable version has no installer: it starts on the version you downloaded).
 2. Extract it wherever you like, for example on a USB drive.
 3. Run `Misty-<version>\Misty.exe`.
 
@@ -47,8 +57,14 @@ What it needs:
 - **GTK 3**, for the file dialogs (installed on most desktops);
 - **a keyring** (GNOME Keyring or KWallet) to keep your Microsoft sign-in between sessions.
 
+Or install it in one command, which downloads the latest archive into `~/.local/share/Mistly-Launcher` and starts Mistly (it then adds itself to your menu):
+
+```sh
+curl -fsSL https://mistly.cc/install.sh | sh
+```
+
 > [!NOTE]
-> On Linux, Microsoft sign-in opens in your web browser. Once you are signed in, the page turns blank: copy its full address (it starts with `https://login.live.com/oauth20_desktop.srf?code=`) and paste it into Mistly.
+> Microsoft sign-in works the same on Linux and Windows: Mistly shows a code, you type it on microsoft.com/link in your browser. See [Accounts](/docs/accounts).
 
 ## Nothing else to install
 

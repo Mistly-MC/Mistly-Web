@@ -127,6 +127,8 @@ kbd{font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:5px;bor
 .pager a:hover{background:var(--bg-2)}
 .pager .small{font-family:var(--mono);font-weight:500}
 .pager .next{text-align:right;grid-column:2}
+.pager.seul{grid-template-columns:1fr}
+.pager.seul .next{grid-column:auto}
 .pager strong{font-size:15px;font-weight:600}
 .doc-foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px 20px;margin-top:24px;font-size:13px}
 .doc-foot a{display:inline-flex;align-items:center;gap:7px;color:var(--muted)}

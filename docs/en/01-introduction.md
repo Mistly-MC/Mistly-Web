@@ -30,7 +30,7 @@ Java does not need to be installed: Mistly downloads the Java version each Minec
 
 ## Languages
 
-The interface is available in English, French, Spanish, Italian, Portuguese and Russian. English is the default; change it in [Settings](/docs/settings), the change applies immediately.
+The interface is available in 15 languages: English, French, Spanish, Italian, Portuguese, Russian, German, Dutch, Polish, Turkish, Ukrainian, Korean, Indonesian, Chinese (Simplified) and Japanese. English is the default; change it in [Settings](/docs/settings), the change applies immediately.
 
 ## What Mistly is not
 

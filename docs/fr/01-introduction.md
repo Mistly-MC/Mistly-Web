@@ -30,7 +30,7 @@ Pas besoin d'installer Java : Mistly télécharge auprès de Mojang la version d
 
 ## Langues
 
-L'interface existe en anglais, français, espagnol, italien, portugais et russe. L'anglais est la langue par défaut ; change-la dans les [Paramètres](/docs/settings), le changement s'applique tout de suite.
+L'interface existe en 15 langues : anglais, français, espagnol, italien, portugais, russe, allemand, néerlandais, polonais, turc, ukrainien, coréen, indonésien, chinois (simplifié) et japonais. L'anglais est la langue par défaut ; change-la dans les [Paramètres](/docs/settings), le changement s'applique tout de suite.
 
 ## Ce que Mistly n'est pas
 

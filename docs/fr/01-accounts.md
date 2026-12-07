@@ -11,7 +11,9 @@ Mistly gère deux sortes de comptes. Au [premier lancement](/docs/first-launch),
 Un compte Microsoft qui possède **Minecraft : Java Edition** est nécessaire pour rejoindre les serveurs en ligne, pour changer ton [skin et tes capes](/docs/skins) et pour être vu par les autres joueurs [Mistly Client](/docs/mistly-client).
 
 1. Ouvre la liste des comptes et choisis d'ajouter un compte Microsoft (ou passe par **Paramètres → Comptes**).
-2. Une fenêtre de connexion Microsoft s'ouvre. Connecte-toi comme sur le web.
+2. Mistly affiche un code court. Clique sur **Copier le code et ouvrir la page** : microsoft.com/link s'ouvre dans ton navigateur. Colle le code et connecte-toi comme sur le web (ton mot de passe se tape chez Microsoft, jamais dans Mistly). Mistly se connecte dès que tu es connecté.
+
+   Microsoft peut indiquer *Minecraft for Nintendo Switch* : c'est normal, c'est la connexion Minecraft qu'utilise Mistly ; c'est bien ton compte Java qui est connecté.
 3. Une fois connecté, le compte apparaît dans la liste avec la tête de ton skin.
 
 Tu peux ajouter **plusieurs comptes Microsoft** et passer de l'un à l'autre. **Oublier ce compte** en retire un sans toucher aux autres.

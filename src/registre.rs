@@ -60,7 +60,7 @@ pub struct Cosmetique {
 pub const CATALOGUE: &[Cosmetique] = &[
     Cosmetique { id: "misty_cape", nom: "Mistly Cape", place: Place::Dos, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "misty_elytra", nom: "Mistly Elytra", place: Place::Dos, regle_par_defaut: Regle::Everyone },
-    Cosmetique { id: "early_cape", nom: "Early player cape", place: Place::Dos, regle_par_defaut: Regle::Early },
+    Cosmetique { id: "early_cape", nom: "Early player cape", place: Place::Dos, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "cloudly", nom: "Cloudly (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "bunny", nom: "Bunny ears (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "mist_wings", nom: "Mist wings", place: Place::Ailes, regle_par_defaut: Regle::Everyone },
@@ -427,8 +427,20 @@ mod tests {
     }
 
     #[test]
+    fn cape_early_pour_tous() {
+        // la cape early est pour tout le monde, même avec une date des premiers joueurs
+        let r = registre(date_unix("2026-01-01"));
+        r.connexion(ALEX, "Alex");
+        assert!(r.peut_porter(ALEX, "early_cape"));
+    }
+
+    #[test]
     fn cape_early_selon_la_premiere_connexion() {
         let r = registre(date_unix("2026-01-01"));
+        // règle « premiers joueurs » choisie dans le tableau de bord
+        r.modifier("règle", |b| {
+            b.cosmetics.insert("early_cape".into(), Regle::Early);
+        });
         assert!(!r.peut_porter(ALEX, "early_cape"));
         r.connexion(ALEX, "Alex");
         // vu maintenant, donc après la date

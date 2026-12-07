@@ -486,7 +486,8 @@ fn lang_menu(p: &Page) -> Markup {
 
 /// Les auteurs du site, avec la tête de leur skin Minecraft (découpée par le CSS dans le skin
 /// servi par `/skin/<pseudo>`, donc toujours à jour).
-const AUTEURS: [&str; 2] = ["EnderMythex", "xtheox_x"];
+/// Les auteurs, dans les crédits en bas de chaque page (leurs skins sont gardés 6 jours).
+pub const AUTEURS: [&str; 2] = ["EnderMythex", "xtheox_x"];
 
 /// « 67343 » → « 67 343 ».
 fn milliers(n: u64) -> String {

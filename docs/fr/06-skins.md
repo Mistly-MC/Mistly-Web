@@ -34,7 +34,7 @@ Une case par cosmétique montre ce que tu portes :
 
 | Case | Ce qui s'y met |
 |---|---|
-| Cape | La cape Mistly, ou la cape early player réservée aux premiers joueurs de Mistly |
+| Cape | La cape Mistly, ou la cape Early player (le ciel de nuit des débuts de Mistly, désormais gratuite pour tout le monde) |
 | Ailes | Les élytres Mistly |
 | Chapeau | Cloudly, un petit nuage qui flotte au-dessus de ta tête |
 | Tag | Le style de ton pseudo au-dessus de ta tête : **Classique** ou **Nuage** |

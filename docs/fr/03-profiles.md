@@ -20,6 +20,10 @@ Les versions, les bibliothèques et les ressources restent **partagées** entre 
 
 Pour partir d'un ensemble de mods tout prêt, utilise plutôt **Installer un modpack** ou **Importer un modpack**. Voir [Modpacks](/docs/modpacks).
 
+
+## Épingler un profil sur l'accueil
+
+La page **Jouer** a trois places pour des profils, en bas. Pour en garder un là pour de bon, clique sur le bouton **épingle** de sa ligne dans **Profils** (*Épingler sur l'accueil*). Les profils épinglés passent en premier et portent une épingle ; les autres places montrent tes autres profils. Clique de nouveau sur l'épingle pour le retirer.
 ## Les cartes de profil
 
 L'onglet Profils affiche tes profils en cartes, avec l'image de leur version de Minecraft, leur version, leur mod loader et une étiquette **Modpack** quand ils viennent d'un modpack. Les filtres du haut ne gardent qu'un mod loader.

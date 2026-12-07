@@ -350,7 +350,7 @@ pub async fn accueil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
         launchers,
         en_partie,
         record,
-        client: en_ligne.len(),
+        client: en_ligne.iter().filter(|l| l.launcher.is_none()).count(),
         joueurs: base.players.len(),
         nouveaux_24h: depuis(86_400),
         nouveaux_7j: depuis(7 * 86_400),
@@ -363,23 +363,29 @@ pub async fn accueil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
     page(vue::accueil(&m.vue(), &chiffres, &en_ligne, telemetrie.as_ref(), &journal))
 }
 
+/// Les joueurs en ligne : en jeu avec Mistly Client d'abord, puis ceux dont seul le launcher est ouvert.
 fn joueurs_en_ligne(state: &AppState, base: &registre::Base) -> Vec<vue::Ligne> {
-    state
-        .client
-        .liste_en_ligne()
-        .into_iter()
-        .map(|j| {
-            let f = base.players.get(&j.uuid);
-            vue::Ligne {
-                nom: f.and_then(|f| f.name.clone()),
-                uuid: j.uuid,
-                cosmetique: j.cosmetique,
-                chapeau: j.chapeau,
-                depuis: j.depuis,
-                note: f.is_some_and(|f| !f.note.is_empty()),
-            }
-        })
-        .collect()
+    let nom = |u: &str| base.players.get(u).and_then(|f| f.name.clone());
+    let note = |u: &str| base.players.get(u).is_some_and(|f| !f.note.is_empty());
+    let en_jeu = state.client.liste_en_ligne().into_iter().map(|j| vue::Ligne {
+        nom: nom(&j.uuid),
+        note: note(&j.uuid),
+        uuid: j.uuid,
+        cosmetique: j.cosmetique,
+        chapeau: j.chapeau,
+        depuis: j.depuis,
+        launcher: None,
+    });
+    let launcher = state.client.liste_launchers().into_iter().map(|j| vue::Ligne {
+        nom: nom(&j.uuid),
+        note: note(&j.uuid),
+        uuid: j.uuid,
+        cosmetique: "",
+        chapeau: "",
+        depuis: j.depuis,
+        launcher: Some(j.page),
+    });
+    en_jeu.chain(launcher).collect()
 }
 
 /// `GET /admin/online.json` : chiffres en direct pour la vue d'ensemble.
@@ -389,7 +395,7 @@ pub async fn en_ligne_json(State(state): State<Arc<AppState>>, entetes: HeaderMa
     let base = state.registre.copie();
     let joueurs: Vec<_> = joueurs_en_ligne(&state, &base)
         .into_iter()
-        .map(|l| serde_json::json!({ "uuid": l.uuid, "name": l.nom, "cosmetic": l.cosmetique, "hat": l.chapeau, "since": l.depuis }))
+        .map(|l| serde_json::json!({ "uuid": l.uuid, "name": l.nom, "cosmetic": l.cosmetique, "hat": l.chapeau, "since": l.depuis, "launcher": l.launcher }))
         .collect();
     let mut res = axum::Json(serde_json::json!({ "launchers": launchers, "playing": en_partie, "players": joueurs })).into_response();
     entetes_prives(res.headers_mut());

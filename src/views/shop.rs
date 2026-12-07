@@ -684,7 +684,7 @@ const ARTICLES: [Article; 7] = [
     Article { thumb: "elytra", back: Some("elytra"), src: "misty", early: false, bientot: false },
     // Ailes de brume : portées en plus de la cape (public/models/mist_wings.bbmodel)
     Article { thumb: "wings", back: Some("wings"), src: "", early: false, bientot: true },
-    Article { thumb: "early", back: Some("cape"), src: "early", early: true, bientot: false },
+    Article { thumb: "early", back: Some("cape"), src: "early", early: false, bientot: false },
     Article { thumb: "cloudly", back: None, src: "", early: false, bientot: false },
     Article { thumb: "bunny", back: None, src: "", early: false, bientot: true },
     Article { thumb: "minime", back: Some("pet"), src: "", early: false, bientot: true },

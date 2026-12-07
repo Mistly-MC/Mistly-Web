@@ -4,36 +4,33 @@ description = "Choisir comment tu joues, le tour de la fenêtre, et comment lanc
 section = "start"
 +++
 
-## Comment veux-tu jouer ?
+## Bienvenue
 
-Au tout premier démarrage, l'écran est coupé en deux :
+Au premier démarrage, un court accueil te guide en quatre étapes :
 
-- **Premium** : connecte-toi avec le compte Microsoft qui possède Minecraft. Tu as accès à tous les serveurs en ligne, à ton skin et tes capes, aux Realms et à tes amis Minecraft.
-- **Hors ligne** : tape simplement un pseudo. Pour le solo, les mondes en LAN et les serveurs qui acceptent les joueurs hors ligne.
-
-Tu peux changer à tout moment depuis ton compte, en bas à droite de la fenêtre. Voir [Comptes](/docs/accounts).
+1. **Langue** : choisis l'une des 15 langues (déjà choisie si tu es passé par l'[installeur Windows](/docs/installation)).
+2. **Conditions** : lis et accepte la Misty License, la politique de confidentialité et les conditions d'utilisation.
+3. **Télémétrie** : partager ou non des données anonymes (plantages et utilisation, jamais ton compte). Modifiable à tout moment dans **Paramètres → Confidentialité**.
+4. **Connexion** : avec le compte Microsoft qui possède Minecraft (tous les serveurs en ligne, ton skin et tes capes, tes [amis](/docs/friends)), ou avec un pseudo hors ligne pour le solo et les serveurs qui l'acceptent. Voir [Comptes](/docs/accounts).
 
 ## La fenêtre
 
-La fenêtre est une grille de tuiles.
-
 | Où | Ce qu'on y trouve |
 |---|---|
-| Barre du haut | Les onglets : **Jouer**, **Skin**, **Profils**, **Notes de version**, **Packs de textures** et **Amis**. À côté, la tuile **Logs** ouvre la [console](/docs/console) |
-| Colonne de gauche | **Jeu rapide**, puis une tuile par [profil](/docs/profiles) : un clic le sélectionne |
-| Au milieu | La page de l'onglet choisi. Sur **Jouer** : le paysage de Mistly, la dernière actualité et le nombre de joueurs Mistly en ligne |
-| Barre du bas | Les **Paramètres**, la version (ou le profil) que tu vas lancer, la tuile **JOUER**, ton compte et ton avatar |
+| Barre du haut | Les onglets : **Jouer**, **Découvrir**, **Profils**, **Skin**, **Serveurs** et **Amis**. À droite : les notes de version, les **Paramètres** (la roue dentée) et ton compte |
+| Choix de l'édition | Sur **Jouer** : **Mistly Client** (conseillé), **Java Edition** (vanilla), **Bedrock Edition** (Windows) et **Horizon** |
+| Page Jouer | La grande carte **Jouer** avec le compte, le profil et la version que tu vas lancer, l'actualité, tes amis en ligne, et trois places pour tes [profils](/docs/profiles) en bas (les profils épinglés d'abord) |
 
 Tu peux masquer les onglets que tu n'utilises jamais dans les [Paramètres](/docs/settings#apparence).
 
 ## Lancer une partie
 
-1. **Compte.** Vérifie le compte affiché en bas à droite. Clique dessus pour en choisir un autre ou en ajouter un.
-2. **Profil.** *Jeu rapide* utilise le dossier de jeu commun. Clique sur un de tes [profils](/docs/profiles) dans la colonne de gauche pour jouer avec ses propres mods et mondes.
-3. **Version.** Clique sur la tuile de version pour ouvrir le sélecteur : choisis une mise à jour, une version et un mod loader, puis valide avec le bouton **Choisir …**. Voir [Versions et mod loaders](/docs/versions-and-loaders).
-4. Clique sur **JOUER**.
+1. **Édition.** Sur **Jouer**, choisis **Mistly Client** (Minecraft avec le menu, le HUD et les cosmétiques de Mistly) ou **Java Edition** pour le jeu vanilla.
+2. **Compte et profil.** Vérifie le compte et le profil sur la carte **Jouer**, et clique dessus pour en changer. *Jeu rapide* utilise le dossier de jeu commun ; un [profil](/docs/profiles) a ses propres mods et mondes. Les trois cartes de profil en bas lancent un profil en un clic.
+3. **Version.** Clique sur la version pour ouvrir le sélecteur : choisis une mise à jour, une version et un mod loader, puis valide avec le bouton **Choisir …**. Voir [Versions et mod loaders](/docs/versions-and-loaders).
+4. Clique sur **Jouer**.
 
-La première fois, Mistly télécharge le jeu, ses bibliothèques, ses ressources et la bonne version de Java. La progression s'affiche dans la tuile JOUER, et une tuile **Annuler** permet d'arrêter un téléchargement lancé par erreur.
+La première fois, Mistly télécharge le jeu, ses bibliothèques, ses ressources et la bonne version de Java. Un écran de lancement affiche chaque étape, les fichiers et la vitesse, et **Annuler** arrête un téléchargement lancé par erreur.
 
 > [!NOTE]
 > Chaque version n'est téléchargée qu'une fois. Les lancements suivants démarrent tout de suite.

@@ -153,6 +153,21 @@ pub struct EnLigne {
     pub depuis: u64,
 }
 
+/// Un launcher Mistly ouvert.
+struct Launcher {
+    vu: Instant,
+    page: &'static str,
+    debut: Instant,
+}
+
+/// Un joueur dont seul le launcher est ouvert, pour le tableau de bord.
+pub struct DansLauncher {
+    pub uuid: String,
+    pub page: &'static str,
+    /// Secondes depuis l'ouverture
+    pub depuis: u64,
+}
+
 pub struct Client {
     /// Service de session de Mojang (`MOJANG_SESSION` pour les tests).
     mojang: String,
@@ -162,7 +177,7 @@ pub struct Client {
     joueurs: Mutex<HashMap<String, Joueur>>,
     /// UUID → (dernier signe, page) des joueurs dont le launcher Mistly est ouvert. À part des
     /// joueurs en jeu : le mod n'y voit pas de joueur Mistly (badge, cosmétiques).
-    launchers: Mutex<HashMap<String, (Instant, &'static str)>>,
+    launchers: Mutex<HashMap<String, Launcher>>,
     /// UUID → (emote jouée en ce moment, début)
     emotes: Mutex<HashMap<String, (&'static str, Instant)>>,
     /// (adresse, sorte de requête) → (début de la minute, compte), seulement pour limiter le débit
@@ -287,6 +302,19 @@ impl Client {
         liste
     }
 
+    /// Les joueurs dont seul le launcher Mistly est ouvert (pas en jeu avec Mistly Client).
+    pub fn liste_launchers(&self) -> Vec<DansLauncher> {
+        let joueurs = self.joueurs.lock().unwrap();
+        let l = self.launchers.lock().unwrap();
+        let mut liste: Vec<DansLauncher> = l
+            .iter()
+            .filter(|(u, x)| x.vu.elapsed() < EN_LIGNE && !joueurs.get(*u).is_some_and(|j| j.vu.elapsed() < EN_LIGNE))
+            .map(|(u, x)| DansLauncher { uuid: u.clone(), page: x.page, depuis: x.debut.elapsed().as_secs() })
+            .collect();
+        liste.sort_by_key(|j| j.depuis);
+        liste
+    }
+
     fn quitte(&self, uuid: &str) {
         self.joueurs.lock().unwrap().remove(uuid);
         self.emotes.lock().unwrap().remove(uuid);
@@ -331,9 +359,15 @@ impl Client {
         registre.vu(&uuid);
         let mut l = self.launchers.lock().unwrap();
         if l.len() > MAX_JETONS {
-            l.retain(|_, (vu, _)| vu.elapsed() < EN_LIGNE);
+            l.retain(|_, x| x.vu.elapsed() < EN_LIGNE);
         }
-        l.insert(uuid, (Instant::now(), page));
+        let maintenant = Instant::now();
+        let e = l.entry(uuid).or_insert(Launcher { vu: maintenant, page, debut: maintenant });
+        if e.vu.elapsed() >= EN_LIGNE {
+            e.debut = maintenant;
+        }
+        e.vu = maintenant;
+        e.page = page;
     }
 
     fn launcher_ferme(&self, uuid: &str) {
@@ -346,9 +380,9 @@ impl Client {
         uuids
             .iter()
             .filter_map(|u| {
-                let (_, page) = l.get(u).filter(|(vu, _)| vu.elapsed() < EN_LIGNE)?;
+                let x = l.get(u).filter(|x| x.vu.elapsed() < EN_LIGNE)?;
                 let cle = avec_tirets(u);
-                (!en_jeu.contains_key(&cle)).then(|| (cle, json!(page)))
+                (!en_jeu.contains_key(&cle)).then(|| (cle, json!(x.page)))
             })
             .collect()
     }
@@ -670,7 +704,10 @@ mod tests {
     fn seuls_les_cosmetiques_permis_passent() {
         let c = Client::new();
         let r = Registre::avec(crate::registre::Base::default(), None, crate::registre::date_unix("2026-01-01"));
-        // cape early : pas vu avant la date, elle ne passe pas
+        // cape early réservée aux premiers joueurs (règle du tableau de bord) : pas vu avant la date
+        r.modifier("règle", |b| {
+            b.cosmetics.insert(EARLY_CAPE.into(), crate::registre::Regle::Early);
+        });
         c.signe(&r, ALEX.to_string(), EARLY_CAPE, "");
         assert_eq!(c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"]["cosmetic"], "");
         // donnée depuis le tableau de bord : elle passe

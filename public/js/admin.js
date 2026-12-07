@@ -228,18 +228,20 @@
         e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump");
       };
       set("n-launchers", d.launchers);
-      set("n-client", d.players.length);
+      const enJeu = d.players.filter((p) => !p.launcher).length;
+      set("n-client", enJeu);
       mesure("n-launchers", d.launchers);
-      mesure("n-client", d.players.length);
+      mesure("n-client", enJeu);
       if (!d.players.length) {
-        online.innerHTML = '<p class="empty">Nobody is playing with Mistly Client.</p>';
+        online.innerHTML = '<p class="empty">Nobody is online (game or launcher).</p>';
         return;
       }
       // le même gabarit que la page (liste_en_ligne dans views/admin.rs)
       const rows = d.players.map((p) => {
-        const wear = [p.cosmetic, p.hat].filter(Boolean).map((c) => names[c] || c).join(" + ") || "—";
+        const wear = p.launcher ? `Page: ${p.launcher}` : [p.cosmetic, p.hat].filter(Boolean).map((c) => names[c] || c).join(" + ") || "—";
         const label = p.name || p.uuid.slice(0, 8) + "…";
-        return `<li><canvas class="head" width="8" height="8" ${p.name ? `data-name="${esc(p.name)}"` : ""} style="width:34px;height:34px" aria-hidden="true"></canvas><a href="/admin/players/${esc(p.uuid)}"><strong>${esc(label)}</strong><span>${esc(wear)}</span></a><span class="since">${since(p.since)}</span></li>`;
+        const ou = p.launcher ? ' <span class="tag where-launcher">launcher</span>' : ' <span class="tag on">in-game</span>';
+        return `<li><canvas class="head" width="8" height="8" ${p.name ? `data-name="${esc(p.name)}"` : ""} style="width:34px;height:34px" aria-hidden="true"></canvas><a href="/admin/players/${esc(p.uuid)}"><strong>${esc(label)}${ou}</strong><span>${esc(wear)}</span></a><span class="since">${since(p.since)}</span></li>`;
       }).join("");
       online.innerHTML = `<ul class="msgs">${rows}</ul>`;
       heads(online);

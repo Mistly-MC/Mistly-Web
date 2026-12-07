@@ -48,6 +48,8 @@ pub struct Ligne {
     pub chapeau: &'static str,
     pub depuis: u64,
     pub note: bool,
+    /// Seulement le launcher ouvert (pas en jeu) : la page ouverte.
+    pub launcher: Option<&'static str>,
 }
 
 /// Une ligne de la liste des joueurs.
@@ -398,7 +400,7 @@ pub fn accueil(flash: &Flash, c: &Chiffres, en_ligne: &[Ligne], telemetrie: Opti
                 }
                 aside.ov-side {
                     div.side-sec {
-                        div.side-head { h2 { "Playing now" } span.live { i {} "live" } }
+                        div.side-head { h2 { "Online now" } span.live { i {} "live" } }
                         (liste_en_ligne(en_ligne))
                     }
                     div.side-sec {
@@ -436,17 +438,25 @@ fn liste_en_ligne(en_ligne: &[Ligne]) -> Markup {
     html! {
         div #online {
             @if en_ligne.is_empty() {
-                p.empty { "Nobody is playing with Mistly Client." }
+                p.empty { "Nobody is online (game or launcher)." }
             } @else {
                 ul.msgs {
                     @for l in en_ligne {
                         li {
                             (tete(l.nom.as_deref(), 34))
                             a href=(format!("/admin/players/{}", l.uuid)) {
-                                strong { (nom_ou_uuid(l.nom.as_deref(), &l.uuid)) @if l.note { " " span.tag title="Has a note" { "note" } } }
+                                strong {
+                                    (nom_ou_uuid(l.nom.as_deref(), &l.uuid))
+                                    @if l.launcher.is_some() { " " span.tag.where-launcher { "launcher" } } @else { " " span.tag.on { "in-game" } }
+                                    @if l.note { " " span.tag title="Has a note" { "note" } }
+                                }
                                 span {
-                                    @let porte: Vec<&str> = [l.cosmetique, l.chapeau].into_iter().filter(|c| !c.is_empty()).map(nom_cosmetique).collect();
-                                    @if porte.is_empty() { "—" } @else { (porte.join(" + ")) }
+                                    @if let Some(page) = l.launcher {
+                                        "Page: " (page)
+                                    } @else {
+                                        @let porte: Vec<&str> = [l.cosmetique, l.chapeau].into_iter().filter(|c| !c.is_empty()).map(nom_cosmetique).collect();
+                                        @if porte.is_empty() { "—" } @else { (porte.join(" + ")) }
+                                    }
                                 }
                             }
                             span.since { (duree(l.depuis)) }
@@ -915,7 +925,7 @@ const API: [(&str, &[Route]); 5] = [
         ("GET", "/status.json", "public", "Every checked service with its state, latency and 30-day uptime."),
         ("GET", "/api/online", "public", "Launchers open right now (seen in the last 3 minutes) and how many are in a game."),
         ("POST", "/api/presence", "launcher", "Heartbeat sent every 60 s by each open launcher: a random per-launch session id and whether a game is running. Kept in memory only."),
-        ("GET", "/skin/{name} · /cape/{name} · /player/{name}", "public", "Minecraft skin, cape and profile relayed from Mojang (fallback mc-heads.net), for the shop's 3D preview and player heads."),
+        ("GET", "/skin/{name} · /head/{name} · /cape/{name} · /player/{name}", "public", "Minecraft skin, cape and profile relayed from Mojang (fallback mc-heads.net), for the shop's 3D preview and player heads."),
     ]),
     ("Mistly Client (in game)", &[
         ("POST", "/api/client/login", "game", "The game proves its account like on a Minecraft server (joinServer / hasJoined at Mojang) and gets a token. The Minecraft token never leaves the game."),

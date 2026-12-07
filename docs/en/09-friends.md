@@ -1,26 +1,37 @@
 +++
 title = "Friends"
-description = "Add friends by their Minecraft username and see who is playing with Mistly Client right now."
+description = "Add friends, see who is online in the launcher or in game, and chat with them from Mistly."
 section = "play"
 +++
 
-The **Friends** tab keeps a list of your friends and shows who is playing.
+The **Friends** tab keeps your friends, shows what they are doing and lets you chat with them. It works straight from the launcher, no need to start the game first.
+
+> [!NOTE]
+> Friends need a **Microsoft account**: the Mistly network checks your account with Mojang to keep friends and messages safe. With an offline account, the Friends page offers to sign in. See [Accounts](/docs/accounts).
 
 ## Add a friend
 
-Type a **Minecraft username** and click **Add**. Mistly checks with Mojang that the account exists, then the friend shows on a card with their head.
+Type a **Minecraft username** and send a request. Your friend sees it in their **Requests** tab and accepts it (or not). The switch at the top of the list goes from **Friends** to **Requests**, where you also find the requests you sent.
 
-The list is kept on your PC: nothing is sent to your friend, and there is no request to accept.
+Your list follows the Mistly server: someone who removed you, or never accepted, no longer shows as a friend.
 
 ## Who is online
 
-A friend shows as **Playing with Mistly Client** when they are in game with [Mistly Client](/docs/mistly-client) and its *Mistly network* option on. The list refreshes every minute while the page is open, and **Refresh** updates it at once.
+Each friend shows where they are:
+
+- **In the launcher**, with the page they are on (Servers, Profiles, Skin, Settings…);
+- **Playing with Mistly Client**, in game;
+- **Offline**.
+
+When [telemetry](/docs/settings) is on, Mistly joins the Mistly network as soon as it opens, so your friends see you online right away; the list then refreshes every minute. The **Play** page also shows your friends online.
 
 > [!NOTE]
-> To see who is online, play once with Mistly Client and a Microsoft account: Mistly remembers your sign-in to the Mistly network. Until then, the status of your friends shows as unknown.
+> A friend who plays without Mistly (another launcher) shows as offline: Mistly cannot see them.
 
-A friend who plays without Mistly Client always shows as offline: Mistly cannot see them.
+## Chat
 
-## Not there yet
+Click a friend to open a private chat next to their profile. Unread messages are counted in the list, and a Windows notification shows when a friend writes to you while Mistly is in the background or on another page.
 
-Chat, and joining a friend's game in one click, are announced in the launcher but not available yet.
+Once your friend has read your messages, two blue checks show under them. Both can be turned off in **Settings → Privacy** (without read receipts, you don't see your friends' either).
+
+Members of the Mistly team have a blue check next to their name.
