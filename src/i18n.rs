@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 //! Traductions : un fichier TOML par langue dans `locales/`, intégré au binaire à la compilation.
@@ -291,6 +292,10 @@ traductions! {
     pub dl_label: String,
     pub dl_title: String,
     pub dl_text: String,
+    pub cli_title: String,
+    pub cli_text: String,
+    pub cli_copy: String,
+    pub cli_copied: String,
     pub recommended: String,
     pub inst_t: String,
     pub inst_p: String,

@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 // Petites améliorations côté navigateur. Tout le contenu est rendu par le serveur Rust :
@@ -1633,4 +1634,18 @@
   addEventListener("scroll", () => { if (!raf) target = current = scrollY; }, { passive: true });
   ["mousedown", "keydown", "touchstart"].forEach(t =>
     addEventListener(t, () => { cancelAnimationFrame(raf); raf = 0; }, { passive: true }));
+})();
+
+// Commandes d'installation (#install) : le bouton copie la commande.
+(() => {
+  "use strict";
+  document.addEventListener("click", async e => {
+    const b = e.target.closest(".cli-copier");
+    if (!b) return;
+    try { await navigator.clipboard.writeText(b.dataset.copy); } catch { return; }
+    const titre = b.title;
+    b.classList.add("done");
+    b.title = b.dataset.copied;
+    setTimeout(() => { b.classList.remove("done"); b.title = titre; }, 1400);
+  });
 })();

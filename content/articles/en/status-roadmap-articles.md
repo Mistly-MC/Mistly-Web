@@ -27,4 +27,4 @@ Making a video or an article about Mistly? The [media kit](/brand) gathers the l
 
 ## And articles
 
-This page will host release announcements, behind-the-scenes posts and guides. To never miss one, join the [Discord](https://discord.gg/rdQJUgvUh3).
+This page will host release announcements, behind-the-scenes posts and guides. To never miss one, join the [Discord](https://discord.mistly.cc).

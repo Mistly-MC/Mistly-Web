@@ -8,7 +8,7 @@ Mistly n'a ni compte utilisateur, ni publicité, ni outil de mesure d'audience. 
 
 ## Responsable du traitement
 
-L'équipe Mistly, joignable sur [Discord](https://discord.gg/rdQJUgvUh3) ou sur [GitHub](https://github.com/Mistly-MC/Mistly-Launcher/issues). Voir les [mentions légales](/legal).
+L'équipe Mistly, joignable à [hi@mistly.cc](mailto:hi@mistly.cc), sur [Discord](https://discord.mistly.cc) ou sur [GitHub](https://github.com/Mistly-MC/Mistly-Launcher/issues). Voir les [mentions légales](/legal).
 
 ## En visitant le site
 
@@ -104,7 +104,7 @@ Nous ne vendons ni ne louons aucune donnée. Elles ne passent que par les servic
 
 ## Vos droits
 
-Vous pouvez demander l'accès à vos données, leur rectification ou leur suppression, et vous opposer à leur traitement, en nous écrivant sur [Discord](https://discord.gg/rdQJUgvUh3). Comme la télémétrie et les rapports ne sont reliés à aucun compte, donnez-nous l'identifiant d'installation ou le code du rapport pour que nous les retrouvions.
+Vous pouvez demander l'accès à vos données, leur rectification ou leur suppression, et vous opposer à leur traitement, en nous écrivant à [hi@mistly.cc](mailto:hi@mistly.cc) ou sur [Discord](https://discord.mistly.cc). Comme la télémétrie et les rapports ne sont reliés à aucun compte, donnez-nous l'identifiant d'installation ou le code du rapport pour que nous les retrouvions.
 
 Vous pouvez aussi adresser une réclamation à la [CNIL](https://www.cnil.fr/fr/plaintes) ou à l'autorité de protection des données de votre pays.
 

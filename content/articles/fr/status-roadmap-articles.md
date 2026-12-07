@@ -27,4 +27,4 @@ Vous faites une vidéo ou un article sur Mistly ? Le [kit média](/brand) rassem
 
 ## Et des articles
 
-Cette page accueillera les annonces des nouvelles versions, les coulisses du développement et les guides. Pour ne rien manquer, rejoignez le [Discord](https://discord.gg/rdQJUgvUh3).
+Cette page accueillera les annonces des nouvelles versions, les coulisses du développement et les guides. Pour ne rien manquer, rejoignez le [Discord](https://discord.mistly.cc).

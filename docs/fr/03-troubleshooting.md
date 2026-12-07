@@ -51,7 +51,7 @@ Mojang limite temporairement le nombre de demandes. Mistly affiche ton dernier s
 
 ## Te faire aider
 
-Le plus rapide : dans la [console](/docs/console), clique sur **Envoyer les logs** et donne le code de rapport sur le [serveur Discord](https://discord.gg/rdQJUgvUh3).
+Le plus rapide : dans la [console](/docs/console), clique sur **Envoyer les logs** et donne le code de rapport sur le [serveur Discord](https://discord.mistly.cc).
 
 ## Signaler un bug
 

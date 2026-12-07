@@ -51,4 +51,4 @@ Ces conditions peuvent évoluer avec Mistly. La date de dernière mise à jour f
 
 ## Contact
 
-Une question ? Écrivez-nous sur [Discord](https://discord.gg/rdQJUgvUh3). Voir aussi les [mentions légales](/legal).
+Une question ? Écrivez-nous à [hi@mistly.cc](mailto:hi@mistly.cc) ou sur [Discord](https://discord.mistly.cc). Voir aussi les [mentions légales](/legal).

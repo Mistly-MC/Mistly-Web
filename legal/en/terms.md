@@ -51,4 +51,4 @@ These terms may change along with Mistly. The date of the last update is shown a
 
 ## Contact
 
-A question? Write to us on [Discord](https://discord.gg/rdQJUgvUh3). See also the [legal notice](/legal).
+A question? Write to us at [hi@mistly.cc](mailto:hi@mistly.cc) or on [Discord](https://discord.mistly.cc). See also the [legal notice](/legal).

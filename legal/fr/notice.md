@@ -10,7 +10,8 @@ Le site **mistly.cc** et le launcher Mistly sont édités par l'équipe Mistly, 
 
 ## Contact
 
-- **Discord** : [le serveur de Mistly](https://discord.gg/rdQJUgvUh3), le moyen le plus rapide de nous joindre ;
+- **Discord** : [le serveur de Mistly](https://discord.mistly.cc), le moyen le plus rapide de nous joindre ;
+- **E-mail** : [hi@mistly.cc](mailto:hi@mistly.cc) ;
 - **GitHub** : [signaler un problème](https://github.com/Mistly-MC/Mistly-Launcher/issues) sur le dépôt du launcher.
 
 ## Hébergement

@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 //! Squelette commun : <head>, barre de navigation et pied de page.
@@ -35,7 +36,13 @@ static VERIFS: LazyLock<(Option<String>, Option<String>, Option<String>)> = Lazy
 });
 
 /// Serveur Discord de Mistly.
-pub const DISCORD_URL: &str = "https://discord.gg/rdQJUgvUh3";
+/// Lien Discord affiché partout (site, launcher, mod) : le sous-domaine `discord.` renvoie vers
+/// l'invitation du moment (`DISCORD_INVITE`), qu'on peut changer sans toucher aux liens.
+pub const DISCORD_URL: &str = "https://discord.mistly.cc";
+/// Adresse e-mail de contact de Mistly.
+pub const CONTACT_EMAIL: &str = "hi@mistly.cc";
+/// L'invitation Discord vers laquelle renvoie `discord.mistly.cc`.
+pub const DISCORD_INVITE: &str = "https://discord.gg/D2ZfcYMxUm";
 
 /// Page de dons (Buy Me a Coffee). `DONATE_URL` la remplace ; vide, le bouton disparaît.
 pub static DONATE_URL: LazyLock<Option<String>> = LazyLock::new(|| match std::env::var("DONATE_URL") {
@@ -636,6 +643,7 @@ fn footer(p: &Page) -> Markup {
                     span.made { (icons::rust()) (tr.ft_made) }
                     span.fb-right {
                         a href=(DISCORD_URL) target="_blank" rel="noopener" { (icons::discord()) "Discord" }
+                        a href=(format!("mailto:{CONTACT_EMAIL}")) { (icons::mail()) (CONTACT_EMAIL) }
                         a href=(GITHUB_ORG_URL) target="_blank" rel="noopener" { (icons::github()) "Mistly-MC" }
                         a.totop href="#top" { (tr.ft_top) (icons::arrow_up()) }
                     }

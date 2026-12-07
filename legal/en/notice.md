@@ -10,7 +10,8 @@ The **mistly.cc** website and the Mistly launcher are published by the Mistly te
 
 ## Contact
 
-- **Discord**: [the Mistly server](https://discord.gg/rdQJUgvUh3), the fastest way to reach us;
+- **Discord**: [the Mistly server](https://discord.mistly.cc), the fastest way to reach us;
+- **Email**: [hi@mistly.cc](mailto:hi@mistly.cc);
 - **GitHub**: [report an issue](https://github.com/Mistly-MC/Mistly-Launcher/issues) on the launcher's repository.
 
 ## Hosting

@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 //! Site de Mistly : serveur web en Rust (axum).
@@ -257,6 +258,8 @@ async fn main() {
         .route("/cape/{name}", get(routes::cape))
         .route("/player/{name}", get(routes::player))
         .route("/robots.txt", get(routes::robots))
+        .route("/install.sh", get(routes::installer_linux))
+        .route("/install.ps1", get(routes::installer_windows))
         .route("/site.webmanifest", get(routes::manifest))
         .route("/indexnow.txt", get(routes::indexnow_cle))
         .route("/sitemap.xml", get(routes::sitemap))

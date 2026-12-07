@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 //! Page d'accueil.
@@ -409,6 +410,33 @@ fn download(p: &Page, latest: Option<&Release>, linux: bool) -> Markup {
                         span.txt { (tr.github_p) }
                     }
                 }
+                (installation_cli(p, linux))
+            }
+        }
+    }
+}
+
+/// Installation en une commande : `/install.sh` (Linux) et `/install.ps1` (Windows, PowerShell).
+fn installation_cli(p: &Page, linux: bool) -> Markup {
+    let tr = p.tr;
+    let site = p.site_url.trim_end_matches('/');
+    let commande = |icone: Markup, os: &str, cmd: String| html! {
+        div.cli-cmd {
+            span.top { (icone) (os) }
+            div.cli-ligne {
+                code { (cmd) }
+                button.cli-copier type="button" data-copy=(cmd) data-copied=(tr.cli_copied) aria-label=(tr.cli_copy) title=(tr.cli_copy) { (icons::copy()) }
+            }
+        }
+    };
+    let linux_cmd = commande(icons::linux(), "Linux", format!("curl -fsSL {site}/install.sh | sh"));
+    let windows_cmd = commande(icons::windows(), "Windows (PowerShell)", format!("irm {site}/install.ps1 | iex"));
+    html! {
+        div.cli #install {
+            h3 { (tr.cli_title) }
+            p.muted { (tr.cli_text) }
+            div.cells.c2 {
+                @if linux { (linux_cmd) (windows_cmd) } @else { (windows_cmd) (linux_cmd) }
             }
         }
     }
