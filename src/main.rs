@@ -299,6 +299,8 @@ async fn main() {
         .route("/api/client/login", post(client::login).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/presence", post(client::presence).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/players", post(client::joueurs).layer(DefaultBodyLimit::max(8 * 1024)))
+        .route("/api/client/emote", post(client::emote).layer(DefaultBodyLimit::max(1024)))
+        .route("/api/client/emotes", post(client::emotes).layer(DefaultBodyLimit::max(8 * 1024)))
         .route("/api/client/early/{uuid}", get(client::early))
         .route("/api/client/cosmetics/{uuid}", get(client::cosmetiques))
         .route("/api/client/servers", get(serveurs::liste))
