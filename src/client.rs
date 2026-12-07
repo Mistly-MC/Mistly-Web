@@ -21,9 +21,11 @@
 //!   pour un autre, et le jeton Minecraft du joueur ne quitte jamais son jeu.
 //! - `POST /api/client/presence` (jeton) : signe de vie toutes les minutes, avec ce qui est porté
 //!   (dans le dos : cape ou élytres ; sur la tête : chapeau ; les ailes et leur couleur ; le
-//!   familier et son épaule).
+//!   familier, son épaule et le pseudo du joueur dont il porte le skin).
 //! - `POST /api/client/players` (jeton) : parmi ces joueurs (ceux du serveur où l'on joue),
 //!   lesquels sont en ligne avec Mistly, et que portent-ils.
+//! - `POST /api/client/emote` (jeton) : l'emote que le joueur lance (ou arrête) en jeu.
+//! - `POST /api/client/emotes` (jeton) : parmi ces joueurs, lesquels jouent une emote, et depuis quand.
 //! - `GET /api/client/early/{uuid}` : ce compte a-t-il droit à la cape early player ?
 //!
 //! - `GET /api/client/cosmetics/{uuid}` : les cosmétiques que ce compte peut porter.
@@ -66,6 +68,10 @@ const EARLY_CAPE: &str = "early_cape";
 const TEINTES: &[&str] = &["misty", "crimson", "amethyst", "jade", "gold", "shadow", "snow"];
 /// Épaules où s'assoit le familier.
 const EPAULES: &[&str] = &["left", "right"];
+/// Emotes de Mistly Client (celles de la roue).
+const EMOTES: &[&str] = &["wave", "clap", "dance", "cheer", "facepalm", "hug"];
+/// Une emote jouée plus longtemps est oubliée (elle tourne en boucle tant que le joueur ne bouge pas).
+const EMOTE_MAX: Duration = Duration::from_secs(600);
 /// Pages du launcher qu'un ami peut voir (« Dans le launcher · Serveurs »).
 const PAGES_LAUNCHER: &[&str] = &["home", "skin", "profiles", "discover", "servers", "friends", "notes", "settings"];
 
@@ -82,6 +88,13 @@ struct Joueur {
     cosmetique: &'static str,
     chapeau: &'static str,
     extras: Extras,
+    /// Pseudo Minecraft du joueur dont le familier porte le skin (vide : celui du joueur)
+    peau_familier: String,
+}
+
+/// Un pseudo Minecraft valide (1 à 16 lettres, chiffres ou `_`), sinon vide.
+fn pseudo(texte: Option<&str>) -> String {
+    texte.filter(|n| (1..=16).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')).unwrap_or("").to_string()
 }
 
 /// Ce qui se porte en plus de la cape et du chapeau : les ailes (et leur couleur), le familier
@@ -150,6 +163,8 @@ pub struct Client {
     /// UUID → (dernier signe, page) des joueurs dont le launcher Mistly est ouvert. À part des
     /// joueurs en jeu : le mod n'y voit pas de joueur Mistly (badge, cosmétiques).
     launchers: Mutex<HashMap<String, (Instant, &'static str)>>,
+    /// UUID → (emote jouée en ce moment, début)
+    emotes: Mutex<HashMap<String, (&'static str, Instant)>>,
     /// (adresse, sorte de requête) → (début de la minute, compte), seulement pour limiter le débit
     debits: Mutex<HashMap<(String, bool), (Instant, u32)>>,
 }
@@ -161,6 +176,7 @@ impl Client {
             jetons: Mutex::default(),
             joueurs: Mutex::default(),
             launchers: Mutex::default(),
+            emotes: Mutex::default(),
             debits: Mutex::default(),
         }
     }
@@ -217,12 +233,13 @@ impl Client {
     /// Signe de vie sans ailes ni familier.
     #[cfg(test)]
     fn signe(&self, registre: &Registre, uuid: String, cosmetique: &'static str, chapeau: &'static str) {
-        self.signe_tenue(registre, uuid, cosmetique, chapeau, Extras::default());
+        self.signe_tenue(registre, uuid, cosmetique, chapeau, Extras::default(), String::new());
     }
 
     /// Signe de vie : seuls les cosmétiques que ce compte a le droit de porter sont relayés.
-    fn signe_tenue(&self, registre: &Registre, uuid: String, cosmetique: &'static str, chapeau: &'static str, extras: Extras) {
+    fn signe_tenue(&self, registre: &Registre, uuid: String, cosmetique: &'static str, chapeau: &'static str, extras: Extras, peau_familier: String) {
         let extras = extras.permis(registre, &uuid);
+        let peau_familier = if extras.familier.is_empty() { String::new() } else { peau_familier };
         let cosmetique = if registre.peut_porter(&uuid, cosmetique) { cosmetique } else { "" };
         let chapeau = if registre.peut_porter(&uuid, chapeau) { chapeau } else { "" };
         registre.vu(&uuid);
@@ -231,7 +248,7 @@ impl Client {
             joueurs.retain(|_, j| j.vu.elapsed() < EN_LIGNE);
         }
         let depuis = joueurs.get(&uuid).filter(|j| j.vu.elapsed() < EN_LIGNE).map_or_else(Instant::now, |j| j.depuis);
-        joueurs.insert(uuid, Joueur { vu: Instant::now(), depuis, cosmetique, chapeau, extras });
+        joueurs.insert(uuid, Joueur { vu: Instant::now(), depuis, cosmetique, chapeau, extras, peau_familier });
     }
 
     /// Déconnecte ce compte du réseau Mistly : son jeton ne sert plus et il n'est plus en ligne.
@@ -252,6 +269,9 @@ impl Client {
                 j.chapeau = "";
             }
             j.extras = j.extras.permis(registre, uuid);
+            if j.extras.familier.is_empty() {
+                j.peau_familier.clear();
+            }
         }
     }
 
@@ -269,6 +289,41 @@ impl Client {
 
     fn quitte(&self, uuid: &str) {
         self.joueurs.lock().unwrap().remove(uuid);
+        self.emotes.lock().unwrap().remove(uuid);
+    }
+
+    /// Le joueur lance cette emote (vide : il l'arrête).
+    fn lance_emote(&self, uuid: String, emote: &str) {
+        let mut e = self.emotes.lock().unwrap();
+        if e.len() > MAX_JETONS {
+            e.retain(|_, (_, debut)| debut.elapsed() < EMOTE_MAX);
+        }
+        match EMOTES.iter().find(|id| **id == emote) {
+            Some(id) => {
+                // la même emote relancée garde son début
+                if e.get(&uuid).map(|(deja, _)| *deja) != Some(*id) {
+                    e.insert(uuid, (id, Instant::now()));
+                }
+            }
+            None => {
+                e.remove(&uuid);
+            }
+        }
+    }
+
+    /// Parmi ces UUID, ceux en ligne qui jouent une emote :
+    /// `{ "<uuid avec tirets>": { "emote": "wave", "age": <millisecondes depuis son début> } }`.
+    fn emotes_de(&self, uuids: &[String]) -> Map<String, Value> {
+        let joueurs = self.joueurs.lock().unwrap();
+        let emotes = self.emotes.lock().unwrap();
+        uuids
+            .iter()
+            .filter(|u| joueurs.get(*u).is_some_and(|j| j.vu.elapsed() < EN_LIGNE))
+            .filter_map(|u| {
+                let (emote, debut) = emotes.get(u).filter(|(_, debut)| debut.elapsed() < EMOTE_MAX)?;
+                Some((avec_tirets(u), json!({ "emote": emote, "age": debut.elapsed().as_millis() as u64 })))
+            })
+            .collect()
     }
 
     /// Signe de vie du launcher Mistly : la page ouverte.
@@ -299,7 +354,7 @@ impl Client {
     }
 
     /// Parmi ces UUID, ceux qui sont en ligne avec Mistly :
-    /// `{ "<uuid avec tirets>": { "cosmetic": "…", "hat": "…", "wings": "…", "wingsTint": "…", "pet": "…", "petSide": "…" } }`.
+    /// `{ "<uuid avec tirets>": { "cosmetic": "…", "hat": "…", "wings": "…", "wingsTint": "…", "pet": "…", "petSide": "…", "petSkin": "…" } }`.
     fn en_ligne(&self, uuids: &[String]) -> Map<String, Value> {
         let joueurs = self.joueurs.lock().unwrap();
         uuids
@@ -309,7 +364,7 @@ impl Client {
                 let e = j.extras;
                 Some((
                     avec_tirets(u),
-                    json!({ "cosmetic": j.cosmetique, "hat": j.chapeau, "wings": e.ailes, "wingsTint": e.teinte, "pet": e.familier, "petSide": e.epaule }),
+                    json!({ "cosmetic": j.cosmetique, "hat": j.chapeau, "wings": e.ailes, "wingsTint": e.teinte, "pet": e.familier, "petSide": e.epaule, "petSkin": j.peau_familier }),
                 ))
             })
             .collect()
@@ -386,7 +441,7 @@ pub async fn login(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(
 }
 
 /// `POST /api/client/presence` (jeton) : `{ "cosmetic": "misty_cape", "hat": "cloudly", "wings": "mist_wings",
-/// "wingsTint": "jade", "pet": "minime", "petSide": "left" }`, ou `{ "bye": true }`
+/// "wingsTint": "jade", "pet": "minime", "petSide": "left", "petSkin": "Notch" }`, ou `{ "bye": true }`
 /// quand le jeu se ferme. 401 si le jeton n'est plus connu : le jeu se reconnecte.
 /// Le launcher envoie `{ "page": "servers" }` (page ouverte), et `{ "page": "…", "bye": true }` à sa fermeture.
 pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
@@ -409,7 +464,7 @@ pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Js
         c.quitte(&uuid);
     } else {
         let extras = Extras::depuis(&corps);
-        c.signe_tenue(&state.registre, uuid, cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()), extras);
+        c.signe_tenue(&state.registre, uuid, cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()), extras, pseudo(corps["petSkin"].as_str()));
     }
     StatusCode::NO_CONTENT.into_response()
 }
@@ -432,6 +487,38 @@ pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Jso
     let en_jeu = c.en_ligne(&uuids);
     let launcher = c.dans_le_launcher(&uuids, &en_jeu);
     Json(json!({ "players": en_jeu, "launcher": launcher })).into_response()
+}
+
+/// `POST /api/client/emote` (jeton) : `{ "emote": "wave" }` quand le joueur lance une emote en jeu,
+/// `{ "emote": "" }` quand elle s'arrête. Une emote inconnue compte comme arrêtée.
+pub async fn emote(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
+    let c = &state.client;
+    if !c.autorise(&crate::presence::adresse(&entetes), false) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Some(uuid) = c.compte(&entetes) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    c.lance_emote(uuid, corps["emote"].as_str().unwrap_or(""));
+    StatusCode::NO_CONTENT.into_response()
+}
+
+/// `POST /api/client/emotes` (jeton) : `{ "uuids": ["…", …] }` (100 au plus)
+/// → `{ "emotes": { "<uuid>": { "emote": "wave", "age": 1200 } } }` : ceux qui jouent une emote, depuis
+/// combien de millisecondes (le jeu la cale sur ce temps).
+pub async fn emotes(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
+    let c = &state.client;
+    if !c.autorise(&crate::presence::adresse(&entetes), false) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    if c.compte(&entetes).is_none() {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let Some(liste) = corps["uuids"].as_array().filter(|l| l.len() <= MAX_UUIDS) else {
+        return erreur(StatusCode::BAD_REQUEST, "bad request");
+    };
+    let uuids: Vec<String> = liste.iter().filter_map(|u| u.as_str().and_then(uuid_normalise)).collect();
+    Json(json!({ "emotes": c.emotes_de(&uuids) })).into_response()
 }
 
 /// `GET /api/client/early/{uuid}` → `{ "early": true }` : ce compte a-t-il droit à la cape early
@@ -519,13 +606,17 @@ mod tests {
         let c = Client::new();
         let r = registre();
         let corps = json!({ "cosmetic": "misty_cape", "hat": "bunny", "wings": "mist_wings", "wingsTint": "jade", "pet": "minime", "petSide": "right" });
-        c.signe_tenue(&r, ALEX.to_string(), cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()), Extras::depuis(&corps));
+        c.signe_tenue(&r, ALEX.to_string(), cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()), Extras::depuis(&corps), pseudo(Some("Notch")));
         let j = &c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"];
         assert_eq!(j["hat"], "bunny");
         assert_eq!(j["wings"], "mist_wings");
         assert_eq!(j["wingsTint"], "jade");
         assert_eq!(j["pet"], "minime");
         assert_eq!(j["petSide"], "right");
+        assert_eq!(j["petSkin"], "Notch");
+        // un pseudo impossible n'est pas relayé
+        assert_eq!(pseudo(Some("<script>")), "");
+        assert_eq!(pseudo(Some("un_pseudo_beaucoup_trop_long")), "");
         // couleur ou épaule inconnues : celles par défaut ; cosmétique inconnu : rien
         let e = Extras::depuis(&json!({ "wings": "mist_wings", "wingsTint": "<b>", "pet": "minime", "petSide": "up" }));
         assert_eq!((e.teinte, e.epaule), ("misty", "left"));
@@ -538,6 +629,34 @@ mod tests {
         c.reverifier(&r, ALEX);
         let j = &c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"];
         assert_eq!((j["wings"].as_str(), j["wingsTint"].as_str(), j["pet"].as_str()), (Some(""), Some(""), Some("minime")));
+    }
+
+    #[test]
+    fn emotes_relayees() {
+        let c = Client::new();
+        let r = registre();
+        let cle = "ec561538-f3fd-461d-aff5-086b22154bce";
+        // pas en ligne : son emote n'est pas relayée
+        c.lance_emote(ALEX.to_string(), "wave");
+        assert!(c.emotes_de(&[ALEX.to_string()]).is_empty());
+        c.signe(&r, ALEX.to_string(), "", "");
+        assert_eq!(c.emotes_de(&[ALEX.to_string()])[cle]["emote"], "wave");
+        // la même relancée garde son début ; une autre la remplace
+        let avant = c.emotes.lock().unwrap()[ALEX].1;
+        c.lance_emote(ALEX.to_string(), "wave");
+        assert_eq!(c.emotes.lock().unwrap()[ALEX].1, avant);
+        c.lance_emote(ALEX.to_string(), "dance");
+        assert_eq!(c.emotes_de(&[ALEX.to_string()])[cle]["emote"], "dance");
+        // arrêtée, ou inconnue : plus d'emote
+        c.lance_emote(ALEX.to_string(), "");
+        assert!(c.emotes_de(&[ALEX.to_string()]).is_empty());
+        c.lance_emote(ALEX.to_string(), "dance");
+        c.lance_emote(ALEX.to_string(), "<b>");
+        assert!(c.emotes_de(&[ALEX.to_string()]).is_empty());
+        // le jeu fermé : oubliée
+        c.lance_emote(ALEX.to_string(), "hug");
+        c.quitte(ALEX);
+        assert!(c.emotes.lock().unwrap().is_empty());
     }
 
     #[test]
