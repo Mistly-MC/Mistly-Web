@@ -255,10 +255,18 @@
   // Vue d'ensemble : la courbe d'activité (installations et événements par jour). Des courbes
   // lisses avec un point par jour, une bulle au survol, et la période choisie (7, 14 ou 30 jours).
   const courbe = (racine) => {
-    const chart = racine.querySelector("#chart");
-    if (!chart || !chart.dataset.series) { redessiner = null; return; }
+    const fonctions = [];
+    racine.querySelectorAll(".chart-box[data-series]").forEach(chart => fonctions.push(uneCourbe(chart)));
+    redessiner = fonctions.length ? () => fonctions.forEach(f => f()) : null;
+  };
+  // Une courbe : `data-series` = { labels, a, b, na, nb } (na / nb : les noms dans la bulle). Les
+  // boutons de période (data-jours) sont ceux de son panneau.
+  const uneCourbe = (chart) => {
+    const panneau = chart.closest("section") || chart.parentElement;
     let data = null;
     try { data = JSON.parse(chart.dataset.series); } catch {}
+    const na = data?.na || "installs", nb = data?.nb || "events";
+    const id = Math.random().toString(36).slice(2, 8);
     const MOIS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const jour = (d) => { const [, m, j] = d.split("-"); return `${MOIS[+m - 1]} ${+j}`; };
     const NS = "http://www.w3.org/2000/svg";
@@ -287,7 +295,7 @@
       const yB = (v) => h + Hh - v / maxB * Hh * .92;
       const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
       const defs = el("defs", {});
-      const grad = el("linearGradient", { id: "g-a", x1: 0, y1: 0, x2: 0, y2: 1 });
+      const grad = el("linearGradient", { id: `g-a-${id}`, x1: 0, y1: 0, x2: 0, y2: 1 });
       grad.append(el("stop", { offset: 0, "stop-color": "#8eaaf0", "stop-opacity": .3 }), el("stop", { offset: 1, "stop-color": "#8eaaf0", "stop-opacity": 0 }));
       defs.append(grad); svg.append(defs);
       // la grille et ses valeurs (installations)
@@ -309,7 +317,9 @@
         svg.append(t);
       });
       const pa = A.map((v, i) => [x(i), yA(v)]), pb = B.map((v, i) => [x(i), yB(v)]);
-      svg.append(el("path", { d: `${lisse(pa)} L${x(A.length - 1)},${h + Hh} L${x(0)},${h + Hh} Z`, class: "f-a" }));
+      const aire = el("path", { d: `${lisse(pa)} L${x(A.length - 1)},${h + Hh} L${x(0)},${h + Hh} Z`, class: "f-a" });
+      aire.style.fill = `url(#g-a-${id})`;
+      svg.append(aire);
       for (const [pts, c] of [[pb, "c-b"], [pa, "c-a"]]) svg.append(el("path", { d: lisse(pts), class: `${c} curve` }));
       // un point par jour (un sur deux au-delà de 14 jours)
       const tous = labels.length <= 14 ? 1 : 2;
@@ -328,7 +338,7 @@
         const r = svg.getBoundingClientRect();
         const i = Math.max(0, Math.min(labels.length - 1, Math.round((e.clientX - r.left - g) / L * (labels.length - 1))));
         ligne.setAttribute("x1", x(i)); ligne.setAttribute("x2", x(i)); ligne.setAttribute("visibility", "visible");
-        bulle.innerHTML = `<b>${jour(labels[i])}</b><span><i style="background:#8eaaf0"></i>${A[i]} installs</span><span><i style="background:#5fd4e8"></i>${B[i]} events</span>`;
+        bulle.innerHTML = `<b>${jour(labels[i])}</b><span><i style="background:#8eaaf0"></i>${A[i]} ${na}</span><span><i style="background:#5fd4e8"></i>${B[i]} ${nb}</span>`;
         bulle.style.left = x(i) + "px";
         bulle.style.top = Math.min(yA(A[i]), yB(B[i])) + "px";
         bulle.hidden = false;
@@ -336,13 +346,13 @@
       svg.addEventListener("pointerleave", () => { bulle.hidden = true; ligne.setAttribute("visibility", "hidden"); });
     };
     let periode = 30;
-    racine.querySelectorAll("[data-jours]").forEach(b => b.addEventListener("click", () => {
+    panneau.querySelectorAll("[data-jours]").forEach(b => b.addEventListener("click", () => {
       periode = +b.dataset.jours;
-      racine.querySelectorAll("[data-jours]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      panneau.querySelectorAll("[data-jours]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
       dessinerCourbe(periode);
     }));
     dessinerCourbe(periode);
-    redessiner = () => dessinerCourbe(periode);
+    return () => dessinerCourbe(periode);
   };
 
   // ---------- Ce qui dépend de la page : branché au chargement et après chaque changement ----------

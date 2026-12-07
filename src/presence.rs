@@ -16,15 +16,21 @@
 //! Chaque launcher ouvert envoie un signe de vie toutes les 60 secondes (`POST /api/presence`)
 //! avec un identifiant tiré au hasard à chaque démarrage (rien qui reste d'une session à l'autre)
 //! et s'il a une partie en cours. `GET /api/online` compte les launchers vus ces 3 dernières
-//! minutes. Tout reste en mémoire : rien n'est écrit, aucune adresse IP n'est gardée.
+//! minutes. Aucune adresse IP n'est gardée.
+//!
+//! Historique par jour (`presence-jours.json` dans `MISTY_CACHE_DIR`, 400 jours) : le plus de
+//! launchers ouverts en même temps, le plus en partie en même temps, et le nombre de launchers
+//! différents vus dans la journée. Seulement des nombres : aucun identifiant n'est écrit.
+//! `GET /api/online/history` les donne, la vue d'ensemble de l'admin en fait une courbe.
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -36,6 +42,19 @@ const EN_LIGNE: Duration = Duration::from_secs(180);
 const MAX_PAR_MINUTE: u32 = 60;
 /// Au-delà, les sessions les plus anciennes sont oubliées (protection mémoire).
 const MAX_SESSIONS: usize = 200_000;
+/// Jours gardés dans l'historique.
+const GARDE_JOURS: usize = 400;
+
+/// Les chiffres d'un jour (UTC).
+#[derive(Clone, Copy, Default, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Jour {
+    /// le plus de launchers ouverts en même temps
+    pub pic: usize,
+    /// le plus de launchers en partie en même temps
+    pub pic_jeu: usize,
+    /// launchers différents vus dans la journée (un par démarrage du launcher)
+    pub vus: usize,
+}
 
 struct Session {
     vu: Instant,
@@ -49,11 +68,84 @@ pub struct Presence {
     debits: Mutex<HashMap<String, (Instant, u32)>>,
     /// Record du nombre de launchers en ligne depuis le démarrage du site
     record: Mutex<(usize, Option<time::OffsetDateTime>)>,
+    /// jour (AAAA-MM-JJ) → chiffres
+    jours: Mutex<BTreeMap<String, Jour>>,
+    /// Launchers vus aujourd'hui (le jour, puis les identifiants), en mémoire seulement
+    vus: Mutex<(String, HashSet<String>)>,
+    fichier: Option<PathBuf>,
+}
+
+fn aujourd_hui() -> String {
+    time::OffsetDateTime::now_utc().date().to_string()
 }
 
 impl Presence {
     pub fn new() -> Self {
-        Self::default()
+        let fichier = if cfg!(test) {
+            None
+        } else {
+            std::env::var_os("MISTY_CACHE_DIR").map(|d| PathBuf::from(d).join("presence-jours.json"))
+        };
+        let jours = fichier.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|o| serde_json::from_slice(&o).ok()).unwrap_or_default();
+        Self { jours: Mutex::new(jours), fichier, ..Self::default() }
+    }
+
+    /// Note les chiffres du moment dans le jour en cours (le plus haut de la journée).
+    fn noter_jour(&self, jour: &str, ouverts: usize, en_jeu: usize) {
+        let vus = {
+            let v = self.vus.lock().unwrap();
+            if v.0 == jour { v.1.len() } else { 0 }
+        };
+        let mut j = self.jours.lock().unwrap();
+        let e = j.entry(jour.to_string()).or_default();
+        e.pic = e.pic.max(ouverts);
+        e.pic_jeu = e.pic_jeu.max(en_jeu);
+        // après un redémarrage du site, la liste du jour repart de zéro : on garde le plus haut
+        e.vus = e.vus.max(vus);
+        while j.len() > GARDE_JOURS {
+            let premier = j.keys().next().cloned().unwrap_or_default();
+            j.remove(&premier);
+        }
+    }
+
+    /// Les derniers `n` jours (du plus ancien au plus récent), aujourd'hui compris, sans trou.
+    pub fn historique(&self, n: usize) -> Vec<(String, Jour)> {
+        let (ouverts, en_jeu) = self.compte();
+        let aujourd = time::OffsetDateTime::now_utc().date();
+        self.noter_jour(&aujourd.to_string(), ouverts, en_jeu);
+        let j = self.jours.lock().unwrap();
+        (0..n as i64)
+            .rev()
+            .filter_map(|i| aujourd.checked_sub(time::Duration::days(i)))
+            .map(|d| {
+                let cle = d.to_string();
+                let v = j.get(&cle).copied().unwrap_or_default();
+                (cle, v)
+            })
+            .collect()
+    }
+
+    /// Chaque minute : les chiffres du moment dans l'historique ; toutes les 5 minutes, sur le disque.
+    pub async fn historique_en_boucle(self: Arc<Self>) {
+        let mut tour = 0u32;
+        loop {
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            let (ouverts, en_jeu) = self.compte();
+            self.noter_jour(&aujourd_hui(), ouverts, en_jeu);
+            tour += 1;
+            if tour.is_multiple_of(5) {
+                self.enregistrer();
+            }
+        }
+    }
+
+    fn enregistrer(&self) {
+        let Some(f) = &self.fichier else { return };
+        let Ok(octets) = serde_json::to_vec(&*self.jours.lock().unwrap()) else { return };
+        let tmp = f.with_extension("json.tmp");
+        if std::fs::write(&tmp, octets).is_ok() {
+            let _ = std::fs::rename(&tmp, f);
+        }
     }
 
     fn autorise(&self, adresse: &str) -> bool {
@@ -75,6 +167,16 @@ impl Presence {
             s.retain(|_, x| x.vu.elapsed() < EN_LIGNE);
             if s.len() >= MAX_SESSIONS {
                 return;
+            }
+        }
+        if !s.contains_key(&session) {
+            let jour = aujourd_hui();
+            let mut v = self.vus.lock().unwrap();
+            if v.0 != jour {
+                *v = (jour, HashSet::new());
+            }
+            if v.1.len() < MAX_SESSIONS {
+                v.1.insert(session.clone());
             }
         }
         s.insert(session, Session { vu: Instant::now(), en_jeu });
@@ -194,6 +296,23 @@ pub async fn signe(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(
     StatusCode::NO_CONTENT.into_response()
 }
 
+/// `GET /api/online/history?days=30` (7 à 365) : `[{ "day": "2026-12-07", "peak": 40,
+/// "peakPlaying": 12, "launchers": 180 }, …]`, du plus ancien au plus récent. Ouvert à tous.
+pub async fn historique(State(state): State<Arc<AppState>>, axum::extract::Query(q): axum::extract::Query<HashMap<String, String>>) -> Response {
+    let n = q.get("days").and_then(|d| d.parse::<usize>().ok()).unwrap_or(30).clamp(7, 365);
+    let jours: Vec<Value> = state
+        .presence
+        .historique(n)
+        .into_iter()
+        .map(|(d, j)| json!({ "day": d, "peak": j.pic, "peakPlaying": j.pic_jeu, "launchers": j.vus }))
+        .collect();
+    let mut res = Json(jours).into_response();
+    let h = res.headers_mut();
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=300"));
+    h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+    res
+}
+
 /// `GET /api/online` : `{ "online": 42, "playing": 17, "record": 80, "recordAt": "…" }`.
 /// Ouvert à tous (bot Discord, widgets, site) ; mis en cache 15 secondes.
 pub async fn en_ligne(State(state): State<Arc<AppState>>) -> Response {
@@ -253,6 +372,23 @@ mod tests {
         p.quitte("aaaaaaaa-1");
         assert_eq!(p.compte(), (1, 1));
         assert_eq!(p.record.lock().unwrap().0, 2);
+    }
+
+    #[test]
+    fn historique_du_jour() {
+        let p = Presence::new();
+        p.signe("aaaaaaaa-1".into(), true);
+        p.signe("bbbbbbbb-2".into(), false);
+        p.quitte("aaaaaaaa-1");
+        p.signe("cccccccc-3".into(), false);
+        let h = p.historique(7);
+        assert_eq!(h.len(), 7);
+        let (jour, j) = h.last().unwrap();
+        assert_eq!(*jour, aujourd_hui());
+        // 3 launchers différents aujourd'hui ; 2 ouverts en même temps au moment du calcul
+        assert_eq!(j.vus, 3);
+        assert_eq!(j.pic, 2);
+        assert_eq!(h[0].1, Jour::default());
     }
 
     #[test]
