@@ -360,7 +360,8 @@ pub async fn accueil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
         dispo: state.status.dispo_globale(),
     };
     let journal: Vec<_> = base.log.iter().rev().take(8).cloned().collect();
-    page(vue::accueil(&m.vue(), &chiffres, &en_ligne, telemetrie.as_ref(), &journal))
+    let historique = state.presence.historique(30);
+    page(vue::accueil(&m.vue(), &chiffres, &en_ligne, &historique, telemetrie.as_ref(), &journal))
 }
 
 /// Les joueurs en ligne : en jeu avec Mistly Client d'abord, puis ceux dont seul le launcher est ouvert.

@@ -71,6 +71,7 @@ mod docs;
 mod format;
 mod github;
 mod miroir;
+mod packs;
 mod presence;
 mod registre;
 mod i18n;
@@ -112,7 +113,8 @@ pub struct AppState {
     /// Télémétrie du launcher et rapports de logs.
     pub telemetrie: Arc<telemetrie::Telemetrie>,
     /// Launchers ouverts en ce moment (/api/online).
-    pub presence: presence::Presence,
+    pub presence: Arc<presence::Presence>,
+    pub packs: Arc<packs::Packs>,
     /// Joueurs en jeu avec Mistly Client, et leurs cosmétiques Mistly (/api/client/…).
     pub client: client::Client,
     /// Demandes d'ami entre joueurs Mistly (amis.json).
@@ -146,6 +148,9 @@ async fn cache_statique(req: axum::extract::Request, next: axum::middleware::Nex
 pub fn http() -> reqwest::ClientBuilder {
     static TLS: std::sync::Once = std::sync::Once::new();
     TLS.call_once(|| {
+        // ring n'a pas les échanges de clés post-quantiques (rustls 0.23.48 le signale) : les
+        // appels sortants (GitHub, Mojang, Discord) restent en TLS 1.3 classique, sans risque connu
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
     reqwest::Client::builder()
@@ -191,7 +196,8 @@ async fn main() {
         )),
         status: Arc::new(status::Status::new()),
         telemetrie: Arc::new(telemetrie::Telemetrie::new()),
-        presence: presence::Presence::new(),
+        presence: Arc::new(presence::Presence::new()),
+        packs: Arc::new(packs::Packs::new()),
         client: client::Client::new(),
         amis: amis::Amis::new(),
         messages: messages::Messages::new(),
@@ -218,6 +224,8 @@ async fn main() {
     }
     tokio::spawn(state.registre.clone().ecrire_en_boucle());
     tokio::spawn(state.status.clone().verifier_en_boucle());
+    tokio::spawn(state.presence.clone().historique_en_boucle());
+    tokio::spawn(state.packs.clone().menage_en_boucle());
     tokio::spawn(state.deploiements.clone().rafraichir_en_boucle());
     tokio::spawn(contributeurs::rafraichir_en_boucle(
         env_or("GITHUB_API", "https://api.github.com"),
@@ -296,6 +304,9 @@ async fn main() {
             post(presence::signe).layer(DefaultBodyLimit::max(2 * 1024)),
         )
         .route("/api/online", get(presence::en_ligne))
+        .route("/api/online/history", get(presence::historique))
+        .route("/api/packs", post(packs::creer).layer(DefaultBodyLimit::max(packs::TAILLE_MAX)))
+        .route("/api/packs/{code}", get(packs::lire))
         .route("/api/client/login", post(client::login).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/presence", post(client::presence).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/players", post(client::joueurs).layer(DefaultBodyLimit::max(8 * 1024)))

@@ -353,7 +353,7 @@ pub fn connexion(erreur: Option<&str>, scene: &str) -> Markup {
 
 // ---------- Vue d'ensemble ----------
 
-pub fn accueil(flash: &Flash, c: &Chiffres, en_ligne: &[Ligne], telemetrie: Option<&Value>, journal: &[Entree]) -> Markup {
+pub fn accueil(flash: &Flash, c: &Chiffres, en_ligne: &[Ligne], historique: &[(String, crate::presence::Jour)], telemetrie: Option<&Value>, journal: &[Entree]) -> Markup {
     // Une grande carte pastel : l'icône dans un rond, le titre, le chiffre en direct, des détails
     let carte = |teinte: &str, icone: Markup, titre: &str, valeur: String, id: Option<&str>, details: Vec<(Markup, String)>| {
         html! {
@@ -394,6 +394,7 @@ pub fn accueil(flash: &Flash, c: &Chiffres, en_ligne: &[Ligne], telemetrie: Opti
                             (icons::check(), format!("Uptime: {}", c.dispo.map_or_else(|| "?".into(), |d| format!("{d:.1} %")))),
                         ]))
                     }
+                    (joueurs_par_jour(historique))
                     @if let Some(t) = telemetrie { (telemetrie_bloc(t)) } @else {
                         section.ov-panel { p.empty { "Telemetry is not available." } }
                     }
@@ -506,6 +507,48 @@ fn repartition(t: &Value) -> Markup {
     }
 }
 
+/// Joueurs par jour (tous les launchers, télémétrie ou non) : launchers différents ouverts dans la
+/// journée, et le plus ouverts en même temps.
+fn joueurs_par_jour(historique: &[(String, crate::presence::Jour)]) -> Markup {
+    let series = serde_json::json!({
+        "labels": historique.iter().map(|j| j.0.clone()).collect::<Vec<_>>(),
+        "a": historique.iter().map(|j| j.1.vus).collect::<Vec<_>>(),
+        "b": historique.iter().map(|j| j.1.pic).collect::<Vec<_>>(),
+        "na": "players",
+        "nb": "at once (peak)",
+    });
+    let jours_connus: Vec<_> = historique.iter().filter(|j| j.1.vus > 0 || j.1.pic > 0).collect();
+    let moyenne = if jours_connus.is_empty() { 0 } else { jours_connus.iter().map(|j| j.1.vus).sum::<usize>() / jours_connus.len() };
+    let meilleur = historique.iter().map(|j| j.1.vus).max().unwrap_or(0);
+    html! {
+        section.ov-panel.ov-chart {
+            div.chart-head {
+                div {
+                    h2 { "Players per day" }
+                    div.legend-line {
+                        span.k-a { i {} "Players (launchers opened that day)" }
+                        span.k-b { i {} "Peak at once" }
+                    }
+                }
+                div.tabs role="group" aria-label="Range" {
+                    button type="button" data-jours="7" { "7 days" }
+                    button type="button" data-jours="14" { "14 days" }
+                    button type="button" data-jours="30" aria-pressed="true" { "30 days" }
+                }
+            }
+            div.chart-box data-series=(series.to_string()) {
+                @if jours_connus.len() < 2 { p.empty { "Not enough days yet to draw a curve: the count started with this version of the site." } }
+            }
+            div.ov-mini {
+                div { span { "Today" } strong { (historique.last().map_or(0, |j| j.1.vus)) } }
+                div { span { "Daily average" } strong { (moyenne) } }
+                div { span { "Best day" } strong { (meilleur) } }
+                div { span { "Peak in game" } strong { (historique.iter().map(|j| j.1.pic_jeu).max().unwrap_or(0)) } }
+            }
+        }
+    }
+}
+
 fn telemetrie_bloc(t: &Value) -> Markup {
     let paires = |v: &Value| -> Vec<(String, u64)> {
         let mut l: Vec<(String, u64)> = v.as_object().map(|o| o.iter().map(|(k, v)| (k.clone(), v.as_u64().unwrap_or(0))).collect()).unwrap_or_default();
@@ -539,7 +582,7 @@ fn telemetrie_bloc(t: &Value) -> Markup {
                     button type="button" data-jours="30" aria-pressed="true" { "30 days" }
                 }
             }
-            div.chart-box #chart data-series=(series.to_string()) {
+            div.chart-box data-series=(series.to_string()) {
                 @if jours.len() < 2 { p.empty { "Not enough days yet to draw a curve." } }
             }
             div.ov-mini {
@@ -924,6 +967,9 @@ const API: [(&str, &[Route]); 5] = [
         ("GET", "/download/{setup|portable|linux}", "public", "Downloads the latest launcher file: server copy first, then relayed from GitHub, then a redirect to GitHub."),
         ("GET", "/status.json", "public", "Every checked service with its state, latency and 30-day uptime."),
         ("GET", "/api/online", "public", "Launchers open right now (seen in the last 3 minutes) and how many are in a game."),
+        ("GET", "/api/online/history?days=30", "public", "Players per day (7 to 365 days): launchers opened that day, peak at once and peak in game. Numbers only."),
+        ("POST", "/api/packs", "launcher", "Creates a modpack share code (8 characters, 24 h) from a profile description: a modrinth.index.json with Modrinth / CurseForge / GitHub downloads only. Mods themselves are never stored."),
+        ("GET", "/api/packs/{code}", "launcher", "The profile description behind a share code, for 24 hours."),
         ("POST", "/api/presence", "launcher", "Heartbeat sent every 60 s by each open launcher: a random per-launch session id and whether a game is running. Kept in memory only."),
         ("GET", "/skin/{name} · /head/{name} · /cape/{name} · /player/{name}", "public", "Minecraft skin, cape and profile relayed from Mojang (fallback mc-heads.net), for the shop's 3D preview and player heads."),
     ]),
