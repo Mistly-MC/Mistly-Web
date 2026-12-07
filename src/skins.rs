@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 //! Profils Minecraft pour le studio de la boutique : skin, cape, modèle de bras, UUID.

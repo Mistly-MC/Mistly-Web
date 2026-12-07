@@ -9,7 +9,7 @@ By taking part, you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 - **Report a bug** on the site: open an issue with the page address, what you expected, what happened, and your browser and device (a screenshot helps a lot).
 - **Fix a translation**: the site's texts are in `locales/<lang>.toml` (`en.toml` is the reference). The documentation is in `docs/<lang>/`.
 - **Improve the documentation**: `docs/en/NN-slug.md` is the reference, the other languages follow it.
-- **Fix or add a feature**: for anything bigger than a small fix, open an issue (or ask on [Discord](https://discord.gg/rdQJUgvUh3)) before you start, so that we can agree on the idea first.
+- **Fix or add a feature**: for anything bigger than a small fix, open an issue (or ask on [Discord](https://discord.mistly.cc)) before you start, so that we can agree on the idea first.
 
 Bugs in the launcher or in the game go to the [launcher's issues](https://github.com/Mistly-MC/Mistly-Launcher/issues), not here.
 

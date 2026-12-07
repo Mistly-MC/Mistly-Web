@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 //! Registre des joueurs de Mistly Client : la petite base de données du site, éditée depuis le

@@ -8,7 +8,7 @@ Mistly has no user accounts, no ads and no analytics tools. We collect as little
 
 ## Data controller
 
-The Mistly team, reachable on [Discord](https://discord.gg/rdQJUgvUh3) or on [GitHub](https://github.com/Mistly-MC/Mistly-Launcher/issues). See the [legal notice](/legal).
+The Mistly team, reachable at [hi@mistly.cc](mailto:hi@mistly.cc), on [Discord](https://discord.mistly.cc) or on [GitHub](https://github.com/Mistly-MC/Mistly-Launcher/issues). See the [legal notice](/legal).
 
 ## When you visit the website
 
@@ -104,7 +104,7 @@ We do not sell or rent any data. It only goes through the services needed to run
 
 ## Your rights
 
-You can ask to access, correct or delete your data, and object to its processing, by writing to us on [Discord](https://discord.gg/rdQJUgvUh3). Since telemetry and reports are not linked to any account, give us the installation identifier or the report code so we can find them.
+You can ask to access, correct or delete your data, and object to its processing, by writing to us at [hi@mistly.cc](mailto:hi@mistly.cc) or on [Discord](https://discord.mistly.cc). Since telemetry and reports are not linked to any account, give us the installation identifier or the report code so we can find them.
 
 You can also lodge a complaint with the [CNIL](https://www.cnil.fr/en/complaints) or with the data protection authority of your country.
 

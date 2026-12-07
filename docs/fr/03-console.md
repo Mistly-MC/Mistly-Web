@@ -35,4 +35,4 @@ Quand plusieurs parties tournent en même temps, la console partage l'écran : u
 
 ## Envoyer les logs
 
-**Envoyer les logs** envoie les dernières lignes du jeu à l'équipe de Mistly et te donne un **code de rapport**, copié pour toi. Donne ce code sur le [serveur Discord](https://discord.gg/rdQJUgvUh3) pour te faire aider : il permet à l'équipe de retrouver tes logs.
+**Envoyer les logs** envoie les dernières lignes du jeu à l'équipe de Mistly et te donne un **code de rapport**, copié pour toi. Donne ce code sur le [serveur Discord](https://discord.mistly.cc) pour te faire aider : il permet à l'équipe de retrouver tes logs.

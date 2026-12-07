@@ -35,4 +35,4 @@ When several games run at once, the console splits the screen: one panel per gam
 
 ## Send logs
 
-**Send logs** sends the last lines of the game to the Mistly team and gives you a **report code**, copied for you. Share that code on the [Discord server](https://discord.gg/rdQJUgvUh3) to get help: it lets the team find your logs.
+**Send logs** sends the last lines of the game to the Mistly team and gives you a **report code**, copied for you. Share that code on the [Discord server](https://discord.mistly.cc) to get help: it lets the team find your logs.

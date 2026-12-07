@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 //! Routes HTTP : pages, API JSON et téléchargements.
@@ -480,6 +481,50 @@ pub async fn player(
     }
 }
 
+/// `/install.sh` et `/install.ps1` : installation en une commande (`curl -fsSL …/install.sh | sh`,
+/// `irm …/install.ps1 | iex`). Le script est rempli avec la dernière release au moment de la demande.
+pub async fn installer_linux(State(state): State<Arc<AppState>>) -> Response {
+    script_installation(&state, include_str!("../content/install/install.sh"), Kind::Linux).await
+}
+
+pub async fn installer_windows(State(state): State<Arc<AppState>>) -> Response {
+    script_installation(&state, include_str!("../content/install/install.ps1"), Kind::Setup).await
+}
+
+async fn script_installation(state: &AppState, modele: &str, kind: Kind) -> Response {
+    let releases = state.github.releases().await;
+    let trouve = releases
+        .as_deref()
+        .and_then(|l| github::latest(l))
+        .and_then(|r| Some((r.tag_name.clone(), r.asset(kind)?.clone())));
+    let corps = match trouve {
+        Some((tag, asset)) => remplir_script(modele, &state.site_url, &tag, &asset.name, &asset.browser_download_url),
+        None => {
+            let page = format!("https://github.com/{}/releases/latest", state.github.repo());
+            if kind == Kind::Setup {
+                format!("Write-Host 'Mistly: the latest version is unavailable, download it from {page}' -ForegroundColor Red\n")
+            } else {
+                format!("#!/bin/sh\necho 'Mistly: the latest version is unavailable, download it from {page}' >&2\nexit 1\n")
+            }
+        }
+    };
+    let mut res = corps.into_response();
+    res.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("text/plain; charset=utf-8"));
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=300"));
+    res
+}
+
+/// Remplace les `{{…}}` du modèle. Les valeurs viennent de GitHub : on écarte tout ce qui pourrait
+/// sortir des guillemets simples du script.
+fn remplir_script(modele: &str, site: &str, tag: &str, archive: &str, url: &str) -> String {
+    let sur = |v: &str| v.chars().filter(|c| !matches!(c, '\'' | '"' | '`' | '$' | '\\' | '\n' | '\r')).collect::<String>();
+    modele
+        .replace("{{SITE}}", &sur(site))
+        .replace("{{TAG}}", &sur(tag))
+        .replace("{{ARCHIVE}}", &sur(archive))
+        .replace("{{URL}}", &sur(url))
+}
+
 pub async fn robots(State(state): State<Arc<AppState>>) -> Response {
     let mut res = crate::seo::robots_txt(&state.site_url).into_response();
     res.headers_mut().insert(
@@ -785,7 +830,8 @@ fn raccourci(hote: &str) -> Option<String> {
         return Some(crate::views::layout::DONATE_URL.clone().unwrap_or(accueil));
     }
     if hote.starts_with("discord.") {
-        return Some(crate::views::layout::DISCORD_URL.to_string());
+        // l'invitation elle-même (DISCORD_URL est ce sous-domaine : il bouclerait)
+        return Some(crate::views::layout::DISCORD_INVITE.to_string());
     }
     None
 }
@@ -994,12 +1040,26 @@ mod tests_systeme {
 }
 
 #[cfg(test)]
+mod tests_installation {
+    use super::remplir_script;
+
+    #[test]
+    fn scripts_remplis() {
+        for modele in [include_str!("../content/install/install.sh"), include_str!("../content/install/install.ps1")] {
+            let s = remplir_script(modele, "https://mistly.cc", "0.5.1", "a'b.tar.gz", "https://x/y");
+            assert!(!s.contains("{{"), "champ non rempli");
+            assert!(s.contains("0.5.1") && s.contains("ab.tar.gz") && !s.contains("a'b"));
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests_raccourcis {
     use super::*;
 
     #[test]
     fn sous_domaines_raccourcis() {
-        assert_eq!(raccourci("discord.mistly.cc").as_deref(), Some(crate::views::layout::DISCORD_URL));
+        assert_eq!(raccourci("discord.mistly.cc").as_deref(), Some(crate::views::layout::DISCORD_INVITE));
         assert!(raccourci("donate.mistly.cc").is_some_and(|u| u.starts_with("https://")));
         assert_eq!(raccourci("mistly.cc"), None);
         assert_eq!(raccourci("docs.mistly.cc"), None);

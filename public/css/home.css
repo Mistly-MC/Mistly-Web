@@ -8,7 +8,8 @@
 
   Mistly Web · https://mistly.cc
   Code : https://github.com/Mistly-MC/Mistly-Web
-  Discord : https://discord.gg/rdQJUgvUh3
+  Discord : https://discord.mistly.cc
+  Contact : hi@mistly.cc
   Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 */
 /* Page d'accueil. */
@@ -202,3 +203,17 @@ main>section:not(.hero):not(.shop-top),main>.hatch{background:var(--bg);position
 .sim-hot{z-index:3}
 :root[data-theme="light"] .hero-logo .beta{color:#3554a8;background:rgb(53 84 168 / .1);border-color:rgb(53 84 168 / .35);box-shadow:none}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .hero-logo .beta{color:#3554a8;background:rgb(53 84 168 / .1);border-color:rgb(53 84 168 / .35);box-shadow:none}}
+
+/* Installation en une commande (#install, sous les téléchargements) */
+.cli{border-top:1px solid var(--line)}
+.cli h3{padding:22px 22px 0;font-size:16px;font-weight:600}
+.cli>p{padding:6px 22px 18px;font-size:14px;max-width:640px}
+.cli-cmd{display:flex;flex-direction:column;gap:10px;padding:18px 22px}
+.cli-cmd .top{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+.cli-ligne{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg-2);padding:6px 6px 6px 12px}
+.cli-ligne code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-family:"Geist Mono",ui-monospace,monospace;font-size:13px;scrollbar-width:none}
+.cli-copier{flex:none;display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}
+.cli-copier:hover{background:var(--bg);color:var(--text)}
+.cli-copier.done{color:#3fb950}
+.cli-copier svg{width:16px;height:16px}
+@media (max-width:900px){.cli .cells.c2{grid-template-columns:minmax(0,1fr)}}

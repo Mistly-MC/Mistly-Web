@@ -51,7 +51,7 @@ Mojang temporarily limits the number of requests. Mistly shows your last known s
 
 ## Get help
 
-The quickest way: in the [console](/docs/console), click **Send logs** and share the report code on the [Discord server](https://discord.gg/rdQJUgvUh3).
+The quickest way: in the [console](/docs/console), click **Send logs** and share the report code on the [Discord server](https://discord.mistly.cc).
 
 ## Report a bug
 

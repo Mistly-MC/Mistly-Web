@@ -7,7 +7,8 @@
 //
 //  Mistly Web · https://mistly.cc
 //  Code : https://github.com/Mistly-MC/Mistly-Web
-//  Discord : https://discord.gg/rdQJUgvUh3
+//  Discord : https://discord.mistly.cc
+//  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
 //! Kit média et charte graphique (`/brand`) : logo, nom, couleurs, polices, captures et textes de
@@ -130,7 +131,7 @@ const FR: Textes = Textes {
     long: "Version longue",
     long_txt: "Mistly est un launcher Minecraft: Java Edition gratuit et open source, écrit en Rust. Il installe toutes les versions et tous les mod loaders (Forge, NeoForge, Fabric, Quilt, OptiFine), les mods et modpacks de Modrinth et CurseForge, et gère skins, profils et amis. Avec Mistly Client, les joueurs portent des capes, élytres et chapeaux visibles par tous. Téléchargement sur https://mistly.cc.",
     contact_t: "Une question ?",
-    contact_p: "Pour une vidéo, un partenariat ou un usage qui n'est pas prévu ici, écrivez-nous sur Discord.",
+    contact_p: "Pour une vidéo, un partenariat ou un usage qui n'est pas prévu ici, écrivez-nous sur Discord ou à hi@mistly.cc.",
     marque: "Minecraft est une marque de Mojang AB. Mistly n'est ni affilié à Mojang Studios ni à Microsoft, ni approuvé par eux.",
 };
 
@@ -185,7 +186,7 @@ const EN: Textes = Textes {
     long: "Long version",
     long_txt: "Mistly is a free and open-source Minecraft: Java Edition launcher written in Rust. It installs every version and every mod loader (Forge, NeoForge, Fabric, Quilt, OptiFine), mods and modpacks from Modrinth and CurseForge, and manages skins, profiles and friends. With Mistly Client, players wear capes, elytra and hats that everyone can see. Download it at https://mistly.cc.",
     contact_t: "A question?",
-    contact_p: "For a video, a partnership or a use not covered here, reach us on Discord.",
+    contact_p: "For a video, a partnership or a use not covered here, reach us on Discord or at hi@mistly.cc.",
     marque: "Minecraft is a trademark of Mojang AB. Mistly is not affiliated with, nor endorsed by, Mojang Studios or Microsoft.",
 };
 
@@ -357,6 +358,7 @@ pub fn render(p: &Page) -> Markup {
                         p { (t.contact_p) }
                     }
                     a.btn.play href=(DISCORD_URL) target="_blank" rel="noopener" { (icons::discord()) span { "Discord" } }
+                    a.btn href=(format!("mailto:{}", layout::CONTACT_EMAIL)) { (icons::mail()) span { (layout::CONTACT_EMAIL) } }
                 }
                 p.bk-legal { (t.marque) }
             }
