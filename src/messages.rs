@@ -49,9 +49,17 @@ const MAX_PAR_CONVERSATION: usize = 200;
 const MAX_RENDUS: usize = 100;
 /// Un message est oublié au bout de 30 jours.
 const DUREE: u64 = 30 * 24 * 3600;
-/// Anti-spam : au plus 20 messages par minute et par joueur.
+/// Anti-spam : au plus 20 messages par minute et 5 en 5 secondes par joueur, et pas le même texte
+/// plus de 3 fois de suite à la même personne dans la minute.
 const DEBIT: usize = 20;
 const FENETRE: u64 = 60;
+const RAFALE: usize = 5;
+const FENETRE_RAFALE: u64 = 5;
+const REPETITIONS: usize = 3;
+/// Lignes gardées par message (les suivantes sont mises bout à bout).
+const MAX_LIGNES: usize = 12;
+/// Accents combinés gardés d'affilée sur une lettre (le texte « zalgo » bloque l'affichage).
+const MAX_COMBINES: usize = 2;
 /// Protection mémoire : nombre de conversations.
 const MAX_CONVERSATIONS: usize = 100_000;
 
@@ -83,8 +91,8 @@ struct Base {
 
 pub struct Messages {
     base: Mutex<Base>,
-    /// envois récents par joueur (anti-spam), en mémoire seulement
-    envois: Mutex<HashMap<String, Vec<u64>>>,
+    /// envois récents par joueur (anti-spam), en mémoire seulement : date et destinataire avec le texte
+    envois: Mutex<HashMap<String, Vec<(u64, String, String)>>>,
     fichier: Option<PathBuf>,
 }
 
@@ -95,7 +103,32 @@ fn cle(a: &str, b: &str) -> String {
 /// Texte d'un message : sans caractères de contrôle ni d'inversion de sens, retours à la ligne
 /// gardés, 500 caractères au plus.
 fn propre(texte: &str) -> String {
-    crate::bugs::nettoyer(texte, MAX_TEXTE, true).trim().to_string()
+    let texte = crate::bugs::nettoyer(texte, MAX_TEXTE, true);
+    // accents combinés empilés
+    let mut sortie = String::with_capacity(texte.len());
+    let mut combines = 0;
+    for c in texte.chars() {
+        if combinant(c) {
+            combines += 1;
+            if combines > MAX_COMBINES {
+                continue;
+            }
+        } else {
+            combines = 0;
+        }
+        sortie.push(c);
+    }
+    let mut lignes: Vec<&str> = sortie.lines().collect();
+    if lignes.len() > MAX_LIGNES {
+        let reste = lignes.split_off(MAX_LIGNES - 1).join(" ");
+        return format!("{}\n{}", lignes.join("\n"), reste).trim().to_string();
+    }
+    sortie.trim().to_string()
+}
+
+/// Accent ou signe qui se combine avec la lettre d'avant.
+fn combinant(c: char) -> bool {
+    matches!(c, '\u{0300}'..='\u{036F}' | '\u{0483}'..='\u{0489}' | '\u{1AB0}'..='\u{1AFF}' | '\u{1DC0}'..='\u{1DFF}' | '\u{20D0}'..='\u{20FF}' | '\u{FE20}'..='\u{FE2F}')
 }
 
 /// Ce que `envoyer` a fait.
@@ -103,7 +136,8 @@ fn propre(texte: &str) -> String {
 enum Envoi {
     Ok(u64, u64),
     Vide,
-    TropVite,
+    /// secondes à attendre
+    TropVite(u64),
     Plein,
 }
 
@@ -142,12 +176,24 @@ impl Messages {
         let t = maintenant();
         {
             let mut envois = self.envois.lock().unwrap();
-            let liste = envois.entry(de.to_string()).or_default();
-            liste.retain(|&d| t.saturating_sub(d) < FENETRE);
-            if liste.len() >= DEBIT {
-                return Envoi::TropVite;
+            if envois.len() > 50_000 {
+                envois.retain(|_, l| l.iter().any(|e| t.saturating_sub(e.0) < FENETRE));
             }
-            liste.push(t);
+            let liste = envois.entry(de.to_string()).or_default();
+            liste.retain(|e| t.saturating_sub(e.0) < FENETRE);
+            // attente : jusqu'à ce que le plus ancien envoi de la fenêtre pleine en sorte
+            let attente = |n: usize, fenetre: u64| -> Option<u64> {
+                let recents: Vec<u64> = liste.iter().map(|e| e.0).filter(|&d| t.saturating_sub(d) < fenetre).collect();
+                (recents.len() >= n).then(|| (recents[recents.len() - n] + fenetre).saturating_sub(t).max(1))
+            };
+            if let Some(s) = attente(DEBIT, FENETRE).max(attente(RAFALE, FENETRE_RAFALE)) {
+                return Envoi::TropVite(s);
+            }
+            let memes = liste.iter().rev().take_while(|e| e.1 == a && e.2 == texte).count();
+            if memes >= REPETITIONS {
+                return Envoi::TropVite(liste.last().map_or(FENETRE, |e| (e.0 + FENETRE).saturating_sub(t).max(1)));
+            }
+            liste.push((t, a.to_string(), texte.clone()));
         }
         let mut base = self.base.lock().unwrap();
         let k = cle(de, a);
@@ -279,7 +325,13 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Pat
     match state.messages.envoyer(&moi, &autre, corps["text"].as_str().unwrap_or("")) {
         Envoi::Ok(id, date) => Json(json!({ "id": id, "date": date })).into_response(),
         Envoi::Vide => (StatusCode::BAD_REQUEST, Json(json!({ "error": "empty" }))).into_response(),
-        Envoi::TropVite => StatusCode::TOO_MANY_REQUESTS.into_response(),
+        Envoi::TropVite(secondes) => {
+            let mut r = (StatusCode::TOO_MANY_REQUESTS, Json(json!({ "error": "too fast", "retry_after": secondes }))).into_response();
+            if let Ok(v) = axum::http::HeaderValue::from_str(&secondes.to_string()) {
+                r.headers_mut().insert(axum::http::header::RETRY_AFTER, v);
+            }
+            r
+        }
         Envoi::Plein => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
@@ -321,12 +373,33 @@ mod tests {
     #[test]
     fn anti_spam_et_longueur() {
         let m = Messages::new();
-        for _ in 0..DEBIT {
-            assert!(matches!(m.envoyer(ALEX, STEVE, "x"), Envoi::Ok(..)));
+        for i in 0..RAFALE {
+            assert!(matches!(m.envoyer(ALEX, STEVE, &format!("x{i}")), Envoi::Ok(..)));
         }
-        assert_eq!(m.envoyer(ALEX, STEVE, "x"), Envoi::TropVite);
+        // 5 messages d'un coup : il faut attendre la fin de la rafale
+        assert!(matches!(m.envoyer(ALEX, STEVE, "encore"), Envoi::TropVite(1..=5)));
+        // le même texte plus de 3 fois de suite
+        let m = Messages::new();
+        m.envois.lock().unwrap().insert(STEVE.into(), (0..3).map(|i| (maintenant() - 10 - i, ALEX.to_string(), "spam".to_string())).collect());
+        assert!(matches!(m.envoyer(STEVE, ALEX, "spam"), Envoi::TropVite(_)));
+        assert!(matches!(m.envoyer(STEVE, ALEX, "autre chose"), Envoi::Ok(..)));
+        // 20 par minute au plus
+        let m = Messages::new();
+        m.envois.lock().unwrap().insert(ALEX.into(), (0..DEBIT as u64).map(|i| (maintenant() - 30 - i, STEVE.to_string(), format!("m{i}"))).collect());
+        assert!(matches!(m.envoyer(ALEX, STEVE, "x"), Envoi::TropVite(_)));
         assert!(matches!(m.envoyer(STEVE, ALEX, &"é".repeat(900)), Envoi::Ok(..)));
         let (l, _) = m.lire(ALEX, STEVE, 0, true);
         assert_eq!(l.last().unwrap().texte.chars().count(), MAX_TEXTE);
+    }
+
+    #[test]
+    fn texte_propre() {
+        // zalgo : deux accents au plus par lettre
+        let z = format!("a{}b", "\u{0301}".repeat(50));
+        assert_eq!(propre(&z), "a\u{0301}\u{0301}b");
+        // 12 lignes au plus
+        let l = (0..40).map(|i| i.to_string()).collect::<Vec<_>>().join("\n");
+        assert_eq!(propre(&l).lines().count(), MAX_LIGNES);
+        assert_eq!(propre("é à ç"), "é à ç");
     }
 }
