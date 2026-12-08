@@ -417,7 +417,9 @@ pub struct Recherche {
 pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(r): Query<Recherche>) -> Response {
     garde!(state, entetes);
     let base = state.registre.copie();
-    let en_ligne: std::collections::HashSet<String> = state.client.liste_en_ligne().into_iter().map(|j| j.uuid).collect();
+    // en ligne : en jeu avec Mistly Client, ou seulement le launcher ouvert
+    let en_ligne: std::collections::HashSet<String> =
+        state.client.liste_en_ligne().into_iter().map(|j| j.uuid).chain(state.client.liste_launchers().into_iter().map(|j| j.uuid)).collect();
     let q = r.q.as_deref().unwrap_or("").trim().to_ascii_lowercase();
     let q_uuid: String = q.chars().filter(|c| *c != '-').collect();
     let filtre = r.filter.as_deref().unwrap_or("all");

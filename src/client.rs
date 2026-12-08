@@ -63,6 +63,8 @@ const MAX_LOGIN_PAR_MINUTE: u32 = 12;
 const MAX_UUIDS: usize = 100;
 /// Au-delà, les jetons inactifs sont oubliés, puis les nouvelles connexions refusées (protection mémoire).
 const MAX_JETONS: usize = 200_000;
+/// Jetons valides en même temps pour un compte (jeu, launcher, autre PC…).
+const JETONS_PAR_COMPTE: usize = 4;
 /// La cape des premiers joueurs.
 const EARLY_CAPE: &str = "early_cape";
 /// Couleurs des ailes de brume (la première, celle de Mistly, par défaut).
@@ -220,10 +222,18 @@ impl Client {
         self.compte(entetes)
     }
 
-    /// Nouveau jeton pour ce compte (l'ancien, s'il y en avait un, ne sert plus).
+    /// Nouveau jeton pour ce compte. Les plus récents des autres restent valides (le jeu et le
+    /// launcher, ou deux PC, se connectent chacun de leur côté : sans ça, chaque connexion coupait
+    /// l'autre, qui se reconnectait à son tour, et le joueur paraissait hors ligne entre les deux).
     fn ouvrir(&self, uuid: &str) -> Option<String> {
         let mut jetons = self.jetons.lock().unwrap();
-        jetons.retain(|_, j| j.uuid != uuid);
+        let mut siens: Vec<(String, Instant)> = jetons.iter().filter(|(_, j)| j.uuid == uuid).map(|(k, j)| (k.clone(), j.vu)).collect();
+        if siens.len() >= JETONS_PAR_COMPTE {
+            siens.sort_by_key(|(_, vu)| std::cmp::Reverse(*vu));
+            for (k, _) in siens.into_iter().skip(JETONS_PAR_COMPTE - 1) {
+                jetons.remove(&k);
+            }
+        }
         if jetons.len() >= MAX_JETONS {
             jetons.retain(|_, j| j.vu.elapsed() < JETON_INACTIF);
             if jetons.len() >= MAX_JETONS {
@@ -761,13 +771,28 @@ mod tests {
     }
 
     #[test]
-    fn une_nouvelle_connexion_remplace_l_ancienne() {
+    fn le_jeu_et_le_launcher_gardent_chacun_leur_jeton() {
         let c = Client::new();
-        let ancien = c.ouvrir(ALEX).unwrap();
-        let nouveau = c.ouvrir(ALEX).unwrap();
-        assert_ne!(ancien, nouveau);
-        assert_eq!(c.compte(&entetes(&ancien)), None);
-        assert_eq!(c.compte(&entetes(&nouveau)).as_deref(), Some(ALEX));
+        let launcher = c.ouvrir(ALEX).unwrap();
+        let jeu = c.ouvrir(ALEX).unwrap();
+        assert_ne!(launcher, jeu);
+        // la connexion du jeu ne coupe plus celle du launcher
+        assert_eq!(c.compte(&entetes(&launcher)).as_deref(), Some(ALEX));
+        assert_eq!(c.compte(&entetes(&jeu)).as_deref(), Some(ALEX));
+    }
+
+    #[test]
+    fn les_jetons_les_moins_utilises_sont_oublies() {
+        let c = Client::new();
+        let vieux = c.ouvrir(ALEX).unwrap();
+        std::thread::sleep(Duration::from_millis(2));
+        let mut recents = Vec::new();
+        for _ in 0..JETONS_PAR_COMPTE {
+            recents.push(c.ouvrir(ALEX).unwrap());
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(c.compte(&entetes(&vieux)), None);
+        assert!(recents.iter().all(|j| c.compte(&entetes(j)).as_deref() == Some(ALEX)));
     }
 
     #[test]
