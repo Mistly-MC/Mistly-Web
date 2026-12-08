@@ -17,7 +17,6 @@ Mistly is a free launcher for **Minecraft: Java Edition** on Windows and Linux. 
 - **Mistly Client.** An optional in-game client: HUD, zoom, wardrobe and cosmetics the other Mistly players see. See [Mistly Client](/docs/mistly-client).
 - **Horizon.** Play the unofficial Rust rewrite of Minecraft from the same launcher. See [Horizon](/docs/horizon).
 - **Game console.** The game's logs live, for one game or several at once. See [Game console](/docs/console).
-- **Texture pack editor** (experimental). Draw textures pixel by pixel and export a resource pack. See [Texture pack editor](/docs/texture-editor).
 - **Light.** The launcher itself uses very little memory, and steps aside while a game runs, so your PC works for the game.
 
 ## Requirements
