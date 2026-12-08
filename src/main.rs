@@ -89,7 +89,7 @@ mod views;
 use axum::Router;
 use axum::http::{HeaderValue, header};
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use std::sync::Arc;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{NotForContentType, Predicate};
@@ -320,6 +320,7 @@ async fn main() {
         .route("/api/client/friends/respond", post(amis::repondre).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/friends/remove", post(amis::retirer).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/messages/{uuid}", get(messages::lire).post(messages::envoyer).layer(DefaultBodyLimit::max(4 * 1024)))
+        .route("/api/client/messages/{uuid}/{id}", delete(messages::supprimer))
         // tableau de bord de l'équipe (ADMIN_PASSWORD)
         .route("/admin", get(admin::accueil))
         .route("/admin/login", get(admin::page_connexion).post(admin::connexion).layer(DefaultBodyLimit::max(4 * 1024)))

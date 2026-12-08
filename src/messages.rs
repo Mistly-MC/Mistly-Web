@@ -20,8 +20,12 @@
 //!   "text", "date" }] }` : la conversation avec cet ami (les 100 derniers, ou ceux après `after`).
 //!   La lire la marque comme lue. `&receipts=0` : le joueur a coupé les confirmations de lecture,
 //!   l'autre ne voit pas qu'il a lu (et lui ne voit pas celles de l'autre, comme sur les messageries).
-//!   La réponse a `"seen"` : le dernier message que l'ami a lu (0 si inconnu ou caché).
-//! - `POST /api/client/messages/{uuid}` (jeton) `{ "text": "…" }` → `{ "id", "date" }`.
+//!   La réponse a `"seen"` : le dernier message que l'ami a lu (0 si inconnu ou caché), et
+//!   `"deleted"` : les ids des messages supprimés par leur auteur (à retirer de l'affichage).
+//! - `POST /api/client/messages/{uuid}` (jeton) `{ "text": "…" }` → `{ "id", "date" }`. Trop vite :
+//!   429 avec `retry_after` ; chaque nouvel excès dans les 2 minutes double l'attente (1, 2, 4… s,
+//!   jusqu'à 5 minutes), et tout envoi pendant l'attente est refusé.
+//! - `DELETE /api/client/messages/{uuid}/{id}` (jeton) : supprime un de ses propres messages.
 //! - Les non-lus de chaque ami sont dans `GET /api/client/friends` (`"unread": { uuid: n }`).
 //!
 //! Gardés dans `messages.json` (MISTY_CACHE_DIR) : au plus 200 messages par conversation, oubliés
@@ -56,6 +60,12 @@ const FENETRE: u64 = 60;
 const RAFALE: usize = 5;
 const FENETRE_RAFALE: u64 = 5;
 const REPETITIONS: usize = 3;
+/// Pénalité : chaque excès dans les `OUBLI_PENALITE` secondes qui suivent le précédent double
+/// l'attente, jusqu'à `PENALITE_MAX`.
+const PENALITE_MAX: u64 = 300;
+const OUBLI_PENALITE: u64 = 120;
+/// Ids supprimés gardés par conversation (pour que l'autre les retire aussi).
+const MAX_SUPPRIMES: usize = 200;
 /// Lignes gardées par message (les suivantes sont mises bout à bout).
 const MAX_LIGNES: usize = 12;
 /// Accents combinés gardés d'affilée sur une lettre (le texte « zalgo » bloque l'affichage).
@@ -79,6 +89,8 @@ struct Conversation {
     lu: HashMap<String, u64>,
     /// pareil, mais montré à l'autre (seulement si ce joueur garde les confirmations de lecture)
     vu: HashMap<String, u64>,
+    /// ids des messages supprimés par leur auteur
+    supprimes: Vec<u64>,
 }
 
 #[derive(Serialize, Deserialize, Default, Debug)]
@@ -93,6 +105,8 @@ pub struct Messages {
     base: Mutex<Base>,
     /// envois récents par joueur (anti-spam), en mémoire seulement : date et destinataire avec le texte
     envois: Mutex<HashMap<String, Vec<(u64, String, String)>>>,
+    /// pénalités de l'anti-spam par joueur : (excès d'affilée, fin de l'attente, dernier excès)
+    penalites: Mutex<HashMap<String, (u32, u64, u64)>>,
     fichier: Option<PathBuf>,
 }
 
@@ -145,7 +159,7 @@ impl Messages {
     pub fn new() -> Self {
         let fichier = (!cfg!(test)).then(|| std::env::var_os("MISTY_CACHE_DIR").map(|d| PathBuf::from(d).join("messages.json"))).flatten();
         let base = fichier.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|o| serde_json::from_slice(&o).ok()).unwrap_or_default();
-        Self { base: Mutex::new(base), envois: Mutex::default(), fichier }
+        Self { base: Mutex::new(base), envois: Mutex::default(), penalites: Mutex::default(), fichier }
     }
 
     fn ecrire(&self, base: &Base) {
@@ -174,26 +188,14 @@ impl Messages {
             return Envoi::Vide;
         }
         let t = maintenant();
-        {
-            let mut envois = self.envois.lock().unwrap();
-            if envois.len() > 50_000 {
-                envois.retain(|_, l| l.iter().any(|e| t.saturating_sub(e.0) < FENETRE));
+        // en pleine attente : refusé, sans allonger l'attente
+        if let Some(&(_, fin, _)) = self.penalites.lock().unwrap().get(de) {
+            if t < fin {
+                return Envoi::TropVite(fin - t);
             }
-            let liste = envois.entry(de.to_string()).or_default();
-            liste.retain(|e| t.saturating_sub(e.0) < FENETRE);
-            // attente : jusqu'à ce que le plus ancien envoi de la fenêtre pleine en sorte
-            let attente = |n: usize, fenetre: u64| -> Option<u64> {
-                let recents: Vec<u64> = liste.iter().map(|e| e.0).filter(|&d| t.saturating_sub(d) < fenetre).collect();
-                (recents.len() >= n).then(|| (recents[recents.len() - n] + fenetre).saturating_sub(t).max(1))
-            };
-            if let Some(s) = attente(DEBIT, FENETRE).max(attente(RAFALE, FENETRE_RAFALE)) {
-                return Envoi::TropVite(s);
-            }
-            let memes = liste.iter().rev().take_while(|e| e.1 == a && e.2 == texte).count();
-            if memes >= REPETITIONS {
-                return Envoi::TropVite(liste.last().map_or(FENETRE, |e| (e.0 + FENETRE).saturating_sub(t).max(1)));
-            }
-            liste.push((t, a.to_string(), texte.clone()));
+        }
+        if let Some(s) = self.exces(de, a, &texte, t) {
+            return Envoi::TropVite(self.penaliser(de, s, t));
         }
         let mut base = self.base.lock().unwrap();
         let k = cle(de, a);
@@ -215,11 +217,68 @@ impl Messages {
         Envoi::Ok(id, t)
     }
 
+    /// Limites dépassées : secondes à attendre. Sinon l'envoi est compté.
+    fn exces(&self, de: &str, a: &str, texte: &str, t: u64) -> Option<u64> {
+        let mut envois = self.envois.lock().unwrap();
+        if envois.len() > 50_000 {
+            envois.retain(|_, l| l.iter().any(|e| t.saturating_sub(e.0) < FENETRE));
+        }
+        let liste = envois.entry(de.to_string()).or_default();
+        liste.retain(|e| t.saturating_sub(e.0) < FENETRE);
+        // attente : jusqu'à ce que le plus ancien envoi de la fenêtre pleine en sorte
+        let attente = |n: usize, fenetre: u64| -> Option<u64> {
+            let recents: Vec<u64> = liste.iter().map(|e| e.0).filter(|&d| t.saturating_sub(d) < fenetre).collect();
+            (recents.len() >= n).then(|| (recents[recents.len() - n] + fenetre).saturating_sub(t).max(1))
+        };
+        if let Some(s) = attente(DEBIT, FENETRE).max(attente(RAFALE, FENETRE_RAFALE)) {
+            return Some(s);
+        }
+        let memes = liste.iter().rev().take_while(|e| e.1 == a && e.2 == texte).count();
+        if memes >= REPETITIONS {
+            return Some(liste.last().map_or(FENETRE, |e| (e.0 + FENETRE).saturating_sub(t).max(1)));
+        }
+        liste.push((t, a.to_string(), texte.to_string()));
+        None
+    }
+
+    /// Un excès de plus : l'attente double à chaque excès rapproché (1, 2, 4… s), sans descendre
+    /// sous celle des limites (`base`). Renvoie les secondes à attendre.
+    fn penaliser(&self, de: &str, base: u64, t: u64) -> u64 {
+        let mut penalites = self.penalites.lock().unwrap();
+        if penalites.len() > 50_000 {
+            penalites.retain(|_, p| t.saturating_sub(p.2) < OUBLI_PENALITE + PENALITE_MAX);
+        }
+        let p = penalites.entry(de.to_string()).or_insert((0, 0, 0));
+        if t.saturating_sub(p.2) > OUBLI_PENALITE {
+            p.0 = 0;
+        }
+        p.0 = p.0.saturating_add(1);
+        let doublee = 1u64 << (p.0 - 1).min(20);
+        let attente = base.max(doublee).min(PENALITE_MAX);
+        p.1 = t + attente;
+        p.2 = t;
+        attente
+    }
+
+    /// Supprime le message `id` écrit par `de` dans sa conversation avec `a`. false : introuvable,
+    /// ou écrit par l'autre.
+    fn supprimer(&self, de: &str, a: &str, id: u64) -> bool {
+        let mut base = self.base.lock().unwrap();
+        let Some(c) = base.conversations.get_mut(&cle(de, a)) else { return false };
+        let Some(i) = c.messages.iter().position(|m| m.id == id && m.de == de) else { return false };
+        c.messages.remove(i);
+        c.supprimes.push(id);
+        let trop = c.supprimes.len().saturating_sub(MAX_SUPPRIMES);
+        c.supprimes.drain(..trop);
+        self.ecrire(&base);
+        true
+    }
+
     /// La conversation de `moi` avec `autre` (après `apres`), marquée comme lue, et le dernier
     /// message que `autre` a vu (0 si `confirmations` est coupé, ou s'il les a coupées).
-    fn lire(&self, moi: &str, autre: &str, apres: u64, confirmations: bool) -> (Vec<Message>, u64) {
+    fn lire(&self, moi: &str, autre: &str, apres: u64, confirmations: bool) -> (Vec<Message>, u64, Vec<u64>) {
         let mut base = self.base.lock().unwrap();
-        let Some(c) = base.conversations.get_mut(&cle(moi, autre)) else { return (Vec::new(), 0) };
+        let Some(c) = base.conversations.get_mut(&cle(moi, autre)) else { return (Vec::new(), 0, Vec::new()) };
         let limite = maintenant().saturating_sub(DUREE);
         let liste: Vec<Message> = c.messages.iter().filter(|m| m.id > apres && m.date >= limite).cloned().collect();
         let debut = liste.len().saturating_sub(MAX_RENDUS);
@@ -240,10 +299,11 @@ impl Messages {
             }
         }
         let vu = if confirmations { c.vu.get(autre).copied().unwrap_or(0) } else { 0 };
+        let supprimes = c.supprimes.clone();
         if change {
             self.ecrire(&base);
         }
-        (liste, vu)
+        (liste, vu, supprimes)
     }
 
     /// Le dernier message non lu de chaque ami (id, texte), sans le marquer comme lu.
@@ -310,8 +370,8 @@ pub async fn lire(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(u
     if !state.amis.sont_amis(&moi, &autre) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let (liste, vu) = state.messages.lire(&moi, &autre, q.after, q.receipts != 0);
-    Json(json!({ "messages": liste.iter().map(en_json).collect::<Vec<_>>(), "seen": vu })).into_response()
+    let (liste, vu, supprimes) = state.messages.lire(&moi, &autre, q.after, q.receipts != 0);
+    Json(json!({ "messages": liste.iter().map(en_json).collect::<Vec<_>>(), "seen": vu, "deleted": supprimes })).into_response()
 }
 
 pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(uuid): Path<String>, Json(corps): Json<Value>) -> Response {
@@ -336,6 +396,15 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Pat
     }
 }
 
+/// `DELETE /api/client/messages/{uuid}/{id}` : supprime un de ses messages (204), 404 sinon.
+pub async fn supprimer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path((uuid, id)): Path<(String, u64)>) -> Response {
+    let (moi, autre) = match (crate::amis::compte(&state, &entetes), ami_du_chemin(&uuid)) {
+        (Ok(m), Ok(a)) => (m, a),
+        (Err(r), _) | (_, Err(r)) => return r,
+    };
+    if state.messages.supprimer(&moi, &autre, id) { StatusCode::NO_CONTENT.into_response() } else { StatusCode::NOT_FOUND.into_response() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -354,7 +423,7 @@ mod tests {
         assert_eq!(m.derniers_non_lus(STEVE, &[ALEX.to_string()]).get(ALEX).map(|d| d.1.as_str()), Some("ça va ?"));
         // Alex n'a pas encore de confirmation : Steve n'a rien lu
         assert_eq!(m.lire(ALEX, STEVE, 0, true).1, 0);
-        let (l, _) = m.lire(STEVE, ALEX, 0, true);
+        let (l, _, _) = m.lire(STEVE, ALEX, 0, true);
         assert_eq!(l.len(), 2);
         assert_eq!(l[0].texte, "salut !");
         assert!(m.non_lus(STEVE, &[ALEX.to_string()]).is_empty());
@@ -382,14 +451,48 @@ mod tests {
         let m = Messages::new();
         m.envois.lock().unwrap().insert(STEVE.into(), (0..3).map(|i| (maintenant() - 10 - i, ALEX.to_string(), "spam".to_string())).collect());
         assert!(matches!(m.envoyer(STEVE, ALEX, "spam"), Envoi::TropVite(_)));
+        // pendant l'attente, même un autre texte est refusé ; après, il passe
+        assert!(matches!(m.envoyer(STEVE, ALEX, "autre chose"), Envoi::TropVite(_)));
+        m.penalites.lock().unwrap().clear();
         assert!(matches!(m.envoyer(STEVE, ALEX, "autre chose"), Envoi::Ok(..)));
         // 20 par minute au plus
         let m = Messages::new();
         m.envois.lock().unwrap().insert(ALEX.into(), (0..DEBIT as u64).map(|i| (maintenant() - 30 - i, STEVE.to_string(), format!("m{i}"))).collect());
         assert!(matches!(m.envoyer(ALEX, STEVE, "x"), Envoi::TropVite(_)));
         assert!(matches!(m.envoyer(STEVE, ALEX, &"é".repeat(900)), Envoi::Ok(..)));
-        let (l, _) = m.lire(ALEX, STEVE, 0, true);
+        let (l, _, _) = m.lire(ALEX, STEVE, 0, true);
         assert_eq!(l.last().unwrap().texte.chars().count(), MAX_TEXTE);
+    }
+
+    #[test]
+    fn attente_exponentielle() {
+        let m = Messages::new();
+        let t = maintenant();
+        assert_eq!(m.penaliser(ALEX, 1, t), 1);
+        assert_eq!(m.penaliser(ALEX, 1, t + 1), 2);
+        assert_eq!(m.penaliser(ALEX, 1, t + 3), 4);
+        assert_eq!(m.penaliser(ALEX, 1, t + 7), 8);
+        // la limite reste plus longue si elle l'est
+        assert_eq!(m.penaliser(ALEX, 40, t + 15), 40);
+        // pendant l'attente, tout est refusé
+        assert!(matches!(m.envoyer(ALEX, STEVE, "x"), Envoi::TropVite(_)));
+        // et oubliée après un moment calme
+        assert_eq!(m.penaliser(ALEX, 1, t + 1000), 1);
+        assert_eq!(m.penaliser(STEVE, 1, t), 1);
+    }
+
+    #[test]
+    fn suppression() {
+        let m = Messages::new();
+        let Envoi::Ok(id, _) = m.envoyer(ALEX, STEVE, "oups") else { panic!() };
+        assert!(matches!(m.envoyer(STEVE, ALEX, "?"), Envoi::Ok(..)));
+        // seulement par son auteur
+        assert!(!m.supprimer(STEVE, ALEX, id));
+        assert!(m.supprimer(ALEX, STEVE, id));
+        assert!(!m.supprimer(ALEX, STEVE, id));
+        let (l, _, supprimes) = m.lire(STEVE, ALEX, 0, true);
+        assert_eq!(l.len(), 1);
+        assert_eq!(supprimes, vec![id]);
     }
 
     #[test]
