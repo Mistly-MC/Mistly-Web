@@ -54,8 +54,9 @@ const EN_LIGNE: Duration = Duration::from_secs(180);
 /// Un jeton sert tant qu'il donne des signes de vie ; sans signe pendant ce temps, il est oublié
 /// (le jeu se reconnecte alors tout seul).
 const JETON_INACTIF: Duration = Duration::from_secs(3600);
-/// Requêtes acceptées par adresse et par minute (plusieurs joueurs derrière la même box).
-const MAX_PAR_MINUTE: u32 = 240;
+/// Requêtes acceptées par adresse et par minute (plusieurs joueurs derrière la même box). La page
+/// Amis ouverte en fait environ 30 par minute (liste toutes les 5 s, conversation toutes les 4 s).
+const MAX_PAR_MINUTE: u32 = 600;
 /// Connexions par adresse et par minute : chacune interroge Mojang.
 const MAX_LOGIN_PAR_MINUTE: u32 = 12;
 /// Joueurs demandés par requête.
