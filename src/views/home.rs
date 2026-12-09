@@ -24,8 +24,9 @@ const LOADERS: [&str; 6] = ["Forge", "NeoForge", "Fabric", "Quilt", "OptiFine", 
 
 /// `linux` : le visiteur est sous Linux, la version Linux passe devant (bouton blanc, carte
 /// recommandée) ; sinon Windows.
-/// `installateur` : le `Mistly-Setup` téléchargé par le bouton Installer, avec le tag de sa release.
-pub fn render(p: &Page, latest: Option<&Release>, installateur: Option<&(String, Asset)>, downloads: u64, linux: bool) -> Markup {
+/// `installateurs` : ce que téléchargent les boutons Installer (Windows) et Linux, avec le tag de
+/// leur release (Linux : l'installateur, ou l'archive du launcher s'il n'est pas publié).
+pub fn render(p: &Page, latest: Option<&Release>, installateurs: [Option<&(String, Asset)>; 2], downloads: u64, linux: bool) -> Markup {
     let tr = p.tr;
     let main = html! {
         (hero(p, linux))
@@ -49,7 +50,7 @@ pub fn render(p: &Page, latest: Option<&Release>, installateur: Option<&(String,
         (rayures())
         (horizon(p))
         (rayures())
-        (download(p, latest, installateur, linux))
+        (download(p, latest, installateurs, linux))
         (rayures())
         (faq(p))
         (appel(p, linux))
@@ -368,7 +369,7 @@ fn horizon(p: &Page) -> Markup {
     }
 }
 
-fn download(p: &Page, latest: Option<&Release>, installateur: Option<&(String, Asset)>, linux: bool) -> Markup {
+fn download(p: &Page, latest: Option<&Release>, [installateur, installateur_linux]: [Option<&(String, Asset)>; 2], linux: bool) -> Markup {
     let tr = p.tr;
     let meta = |kind: Kind| -> Option<String> {
         let r = latest?;
@@ -380,7 +381,7 @@ fn download(p: &Page, latest: Option<&Release>, installateur: Option<&(String, A
         a.dl-card.main[linux] href="/download/linux" {
             span.top { (icons::linux()) "Linux" @if linux { span.pill { (tr.recommended) } } }
             span.txt { (tr.os_linux_p) }
-            @if let Some(m) = meta(Kind::Linux) { span.m { (m) " · .tar.gz" } }
+            @if let Some((tag, a)) = installateur_linux { span.m { (tag) " · " (format::size(tr, a.size)) " · .tar.gz" } }
         }
     };
     html! {

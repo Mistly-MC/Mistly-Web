@@ -79,6 +79,9 @@ pub enum Kind {
     Portable,
     /// `Misty-<version>-linux-x86_64.tar.gz` (depuis 0.4.0)
     Linux,
+    /// L'installateur Linux (repo Mistly-Installer, depuis 1.1.0) :
+    /// `Mistly-Setup-<version>-linux-x86_64.tar.gz` ou `Mistly-Setup-linux-x86_64.tar.gz`
+    SetupLinux,
 }
 
 impl Kind {
@@ -102,7 +105,13 @@ impl Kind {
                     && !f.starts_with("mistly-setup")
                     && f.ends_with(".zip")
             }
-            Kind::Linux => (f.starts_with("misty-") || f.starts_with("mistly-")) && f.ends_with("-linux-x86_64.tar.gz"),
+            Kind::Linux => {
+                (f.starts_with("misty-") || f.starts_with("mistly-"))
+                    && !f.starts_with("misty-setup")
+                    && !f.starts_with("mistly-setup")
+                    && f.ends_with("-linux-x86_64.tar.gz")
+            }
+            Kind::SetupLinux => f.starts_with("mistly-setup-") && f.ends_with("-linux-x86_64.tar.gz"),
         }
     }
 }
@@ -578,6 +587,11 @@ mod tests {
         assert!(!Kind::Portable.matches("Misty-Setup-0.3.1.zip"));
         assert!(Kind::Linux.matches("Misty-0.4.0-linux-x86_64.tar.gz"));
         assert!(!Kind::Linux.matches("Misty-0.4.0-linux-x86_64.tar.gz.sha256"));
+        assert!(!Kind::Linux.matches("Mistly-Setup-1.1.0-linux-x86_64.tar.gz"));
+        assert!(Kind::SetupLinux.matches("Mistly-Setup-1.1.0-linux-x86_64.tar.gz"));
+        assert!(Kind::SetupLinux.matches("Mistly-Setup-linux-x86_64.tar.gz"));
+        assert!(!Kind::SetupLinux.matches("Mistly-Setup-1.1.0.exe"));
+        assert!(!Kind::Setup.matches("Mistly-Setup-1.1.0-linux-x86_64.tar.gz"));
         assert!(!Kind::Portable.matches("Misty-0.4.0-linux-x86_64.tar.gz"));
         assert!(!Kind::Portable.matches("Misty-0.4.0.zip.minisig"));
         assert_eq!(Kind::from_slug("linux"), Some(Kind::Linux));

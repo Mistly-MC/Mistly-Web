@@ -99,8 +99,13 @@ pub async fn index(
     let downloads = releases.as_deref().map_or(0, |l| github::total_downloads(l, |nom| state.github.miroir.copies(nom)));
     let linux = visiteur_linux(&headers);
     let installateur = fichier_a_telecharger(&state, Kind::Setup).await;
-    let mut res =
-        html_response(StatusCode::OK, home::render(&p, latest, installateur.as_ref(), downloads, linux), lang, remember);
+    let installateur_linux = fichier_a_telecharger(&state, Kind::SetupLinux).await;
+    let mut res = html_response(
+        StatusCode::OK,
+        home::render(&p, latest, [installateur.as_ref(), installateur_linux.as_ref()], downloads, linux),
+        lang,
+        remember,
+    );
     // la page change selon le système du visiteur (bouton Linux mis en avant)
     res.headers_mut().insert(
         header::VARY,
@@ -507,20 +512,22 @@ pub async fn player(
     }
 }
 
-/// Le fichier à télécharger pour `kind`, avec le tag de sa release. L'installateur Windows vient du
-/// repo Mistly-Installer (`Mistly-Setup-<version>.exe`, publié à part) ; s'il est indisponible,
-/// celui joint aux releases du launcher. Le reste vient des releases du launcher.
+/// Le fichier à télécharger pour `kind`, avec le tag de sa release. Les installateurs viennent du
+/// repo Mistly-Installer (`Mistly-Setup-<version>.exe`, `Mistly-Setup-<version>-linux-x86_64.tar.gz`,
+/// publiés à part) ; s'ils sont indisponibles, l'installateur Windows joint aux releases du
+/// launcher, ou (Linux) l'archive du launcher. Le reste vient des releases du launcher.
 pub async fn fichier_a_telecharger(state: &AppState, kind: Kind) -> Option<(String, github::Asset)> {
-    if kind == Kind::Setup {
+    if matches!(kind, Kind::Setup | Kind::SetupLinux) {
         let installateurs = state.installer_releases.releases().await;
         if let Some(t) = installateurs
             .as_deref()
             .and_then(|l| github::latest(l))
-            .and_then(|r| Some((r.tag_name.clone(), r.asset(Kind::Setup)?.clone())))
+            .and_then(|r| Some((r.tag_name.clone(), r.asset(kind)?.clone())))
         {
             return Some(t);
         }
     }
+    let kind = if kind == Kind::SetupLinux { Kind::Linux } else { kind };
     let releases = state.github.releases().await;
     releases
         .as_deref()
@@ -732,6 +739,9 @@ pub async fn download(
     let Some(kind) = Kind::from_slug(&kind) else {
         return (StatusCode::NOT_FOUND, "Type inconnu").into_response();
     };
+    // Linux : l'installateur (comme sous Windows), sinon l'archive du launcher. Le script
+    // install.sh, lui, extrait toujours l'archive du launcher.
+    let kind = if kind == Kind::Linux { Kind::SetupLinux } else { kind };
     let page_github = format!("https://github.com/{}/releases/latest", state.github.repo());
     let Some((_, asset)) = fichier_a_telecharger(&state, kind).await else {
         return redirection(&page_github);
