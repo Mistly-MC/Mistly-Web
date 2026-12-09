@@ -98,7 +98,9 @@ pub async fn index(
     let p = page(&state, lang, "/", releases.as_ref().map(|l| l.len()));
     let downloads = releases.as_deref().map_or(0, |l| github::total_downloads(l, |nom| state.github.miroir.copies(nom)));
     let linux = visiteur_linux(&headers);
-    let mut res = html_response(StatusCode::OK, home::render(&p, latest, downloads, linux), lang, remember);
+    let installateur = fichier_a_telecharger(&state, Kind::Setup).await;
+    let mut res =
+        html_response(StatusCode::OK, home::render(&p, latest, installateur.as_ref(), downloads, linux), lang, remember);
     // la page change selon le système du visiteur (bouton Linux mis en avant)
     res.headers_mut().insert(
         header::VARY,
@@ -505,6 +507,27 @@ pub async fn player(
     }
 }
 
+/// Le fichier à télécharger pour `kind`, avec le tag de sa release. L'installateur Windows vient du
+/// repo Mistly-Installer (`Mistly-Setup-<version>.exe`, publié à part) ; s'il est indisponible,
+/// celui joint aux releases du launcher. Le reste vient des releases du launcher.
+pub async fn fichier_a_telecharger(state: &AppState, kind: Kind) -> Option<(String, github::Asset)> {
+    if kind == Kind::Setup {
+        let installateurs = state.installer_releases.releases().await;
+        if let Some(t) = installateurs
+            .as_deref()
+            .and_then(|l| github::latest(l))
+            .and_then(|r| Some((r.tag_name.clone(), r.asset(Kind::Setup)?.clone())))
+        {
+            return Some(t);
+        }
+    }
+    let releases = state.github.releases().await;
+    releases
+        .as_deref()
+        .and_then(|l| github::latest(l))
+        .and_then(|r| Some((r.tag_name.clone(), r.asset(kind)?.clone())))
+}
+
 /// `/install.sh` et `/install.ps1` : installation en une commande (`curl -fsSL …/install.sh | sh`,
 /// `irm …/install.ps1 | iex`). Le script est rempli avec la dernière release au moment de la demande.
 pub async fn installer_linux(State(state): State<Arc<AppState>>) -> Response {
@@ -516,11 +539,7 @@ pub async fn installer_windows(State(state): State<Arc<AppState>>) -> Response {
 }
 
 async fn script_installation(state: &AppState, modele: &str, kind: Kind) -> Response {
-    let releases = state.github.releases().await;
-    let trouve = releases
-        .as_deref()
-        .and_then(|l| github::latest(l))
-        .and_then(|r| Some((r.tag_name.clone(), r.asset(kind)?.clone())));
+    let trouve = fichier_a_telecharger(state, kind).await;
     let corps = match trouve {
         Some((tag, asset)) => remplir_script(modele, &state.site_url, &tag, &asset.name, &asset.browser_download_url),
         None => {
@@ -714,13 +733,7 @@ pub async fn download(
         return (StatusCode::NOT_FOUND, "Type inconnu").into_response();
     };
     let page_github = format!("https://github.com/{}/releases/latest", state.github.repo());
-    let releases = state.github.releases().await;
-    let Some(asset) = releases
-        .as_deref()
-        .and_then(|l| github::latest(l))
-        .and_then(|r| r.asset(kind))
-        .cloned()
-    else {
+    let Some((_, asset)) = fichier_a_telecharger(&state, kind).await else {
         return redirection(&page_github);
     };
     let disposition = format!("attachment; filename=\"{}\"", asset.name.replace('"', ""));

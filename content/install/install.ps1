@@ -27,7 +27,7 @@ if ($env:OS -ne 'Windows_NT') {
 }
 
 $installateur = Join-Path $env:TEMP '{{ARCHIVE}}'
-Write-Host 'Mistly Launcher {{TAG}}'
+Write-Host 'Mistly Setup {{TAG}}'
 try {
     Invoke-WebRequest -UseBasicParsing -Uri '{{URL}}' -OutFile $installateur
 } catch {

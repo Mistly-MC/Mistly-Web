@@ -87,7 +87,10 @@ impl App {
                 .header(reqwest::header::ACCEPT, "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
         };
-        let installation: serde_json::Value = verifier(appel(format!("{api}/repos/{depot}/installation")).send().await, "installation").await?;
+        // 404 : l'App n'est pas installée sur ce dépôt (GitHub → Settings → GitHub Apps → Configure)
+        let installation: serde_json::Value = verifier(appel(format!("{api}/repos/{depot}/installation")).send().await, "installation")
+            .await
+            .map_err(|e| if e.contains("404") { format!("{e} (l'App n'est pas installée sur {depot} : l'installer sur l'organisation, avec accès à ce dépôt)") } else { e })?;
         let numero = installation["id"].as_u64().ok_or("installation sans numéro")?;
         let reponse = http
             .post(format!("{api}/app/installations/{numero}/access_tokens"))
