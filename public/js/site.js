@@ -98,8 +98,10 @@
   // ---------- Noël : de la glace (voir base.css, .glace) ----------
   // Les boutons, les cartes et la barre deviennent des blocs de glace : arêtes givrées lumineuses
   // (CSS), et par-dessus un dessin propre à chaque bloc : de fines facettes cristallines, du givre
-  // qui pousse dans un ou deux coins, une fissure. Au fond de la page, un réseau de lignes de
-  // cristal à peine visible. Statique (le reflet au survol suit les animations réduites).
+  // qui pousse dans un ou deux coins. Au fond de la page, un réseau de lignes de cristal à peine
+  // visible. Au survol, une lueur suit le curseur sous la glace et elle se fissure depuis le point
+  // où la souris est entrée (pas avec les animations réduites). En haut de l'accueil, un cristal
+  // de glace en 3D, avec le nuage Mistly pris dedans, tourne vers la souris (voir glacon()).
   if (saison === "xmas") {
     const CIBLES = ".nav-in, .btn.play, .btn.lg, .dl-card, .pn-card, .hero-shot, .pn-barre, .foot, .shop-tile, .shop-feat, .menu";
     const SVG = "http://www.w3.org/2000/svg";
@@ -158,8 +160,85 @@
       svg.setAttribute("viewBox", `0 0 ${L} ${H}`);
       svg.setAttribute("preserveAspectRatio", "none");
       svg.innerHTML = `<path class="facettes" d="${facettes}"/><path class="cristal" d="${cristal}"/>`;
+      svg.dataset.l = L;
+      svg.dataset.h = H;
       el.prepend(svg);
+      if (reduce) return;
+      let image = 0;
+      el.addEventListener("pointermove", (e) => {
+        if (image) return;
+        image = requestAnimationFrame(() => {
+          image = 0;
+          const b = el.getBoundingClientRect();
+          el.style.setProperty("--mx", `${e.clientX - b.left}px`);
+          el.style.setProperty("--my", `${e.clientY - b.top}px`);
+        });
+      });
+      el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && fissurer(el, svg, e));
+      el.addEventListener("pointerleave", () => fondre(svg));
     };
+    // Fissure : depuis le point d'entrée de la souris, des branches brisées qui rayonnent (avec
+    // de petites ramifications) et quelques arcs entre elles, comme une vitre qui reçoit un choc.
+    // Chaque trait se dessine du centre vers le bord ; à la sortie, la glace se « referme ».
+    const fissurer = (el, svg, e) => {
+      const b = el.getBoundingClientRect();
+      const L = +svg.dataset.l, H = +svg.dataset.h;
+      const x0 = ((e.clientX - b.left) / b.width) * L, y0 = ((e.clientY - b.top) / b.height) * H;
+      const petit = el.classList.contains("btn") || H < 70;
+      const R = petit ? Math.min(30, H * 0.9) : Math.min(170, Math.max(L, H) * 0.32);
+      const dedans = (x, y) => x >= 1 && y >= 1 && x <= L - 1 && y <= H - 1;
+      const n = petit ? 4 : 6 + Math.floor(Math.random() * 3);
+      const traits = [], fins = [], rayons = [];
+      const branche = (x, y, a, long, pas, sortie, fin) => {
+        let d = `M${x.toFixed(1)} ${y.toFixed(1)}`, fait = 0;
+        const points = [];
+        while (fait < long) {
+          a += hasard(-0.32, 0.32);
+          const l = Math.min(hasard(pas * 0.6, pas * 1.4), long - fait);
+          const nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l;
+          if (!dedans(nx, ny)) break;
+          x = nx; y = ny; fait += l;
+          d += `L${x.toFixed(1)} ${y.toFixed(1)}`;
+          points.push([x, y, a, fait]);
+        }
+        if (points.length) sortie.push(d);
+        if (!fin) for (const [px, py, pa, pf] of points)
+          if (pf > long * 0.25 && Math.random() < 0.3)
+            branche(px, py, pa + (Math.random() < 0.5 ? -1 : 1) * hasard(0.5, 0.9), (long - pf) * hasard(0.35, 0.6), pas * 0.7, fins, true);
+        return points;
+      };
+      // entrée par un bord : les branches s'ouvrent en éventail vers l'intérieur du bloc
+      const auBord = Math.min(x0, y0, L - x0, H - y0) < Math.min(L, H) * 0.18;
+      const versCentre = Math.atan2(H / 2 - y0, L / 2 - x0);
+      for (let k = 0; k < n; k++) {
+        const a = auBord
+          ? versCentre + ((k + 0.5) / n - 0.5) * 2.7 + hasard(-0.15, 0.15)
+          : (k / n) * Math.PI * 2 + hasard(-0.35, 0.35);
+        rayons.push(branche(x0, y0, a, R * hasard(0.55, 1), petit ? 5 : 11, traits, petit));
+      }
+      // arcs : relient deux branches voisines à mi-longueur (la toile d'araignée d'un impact)
+      if (!petit) for (const t of [0.3, 0.6]) for (let k = 0; k < n; k++) {
+        const p = rayons[k], q = rayons[(k + 1) % n];
+        if (!p.length || !q.length || Math.random() < 0.35) continue;
+        const a = p[Math.min(p.length - 1, Math.floor(p.length * t))], c = q[Math.min(q.length - 1, Math.floor(q.length * t))];
+        const mx = (a[0] + c[0]) / 2 + hasard(-4, 4), my = (a[1] + c[1]) / 2 + hasard(-4, 4);
+        fins.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}L${c[0].toFixed(1)} ${c[1].toFixed(1)}`);
+      }
+      const g = document.createElementNS(SVG, "g");
+      g.setAttribute("class", "fissures");
+      g.innerHTML = `<circle class="impact" cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="${petit ? 2 : 3.5}"/>` +
+        traits.map((d) => `<path class="fissure" pathLength="1" d="${d}"/>`).join("") +
+        fins.map((d) => `<path class="fissure fine" pathLength="1" d="${d}"/>`).join("");
+      // une seule fissure à la fois : la précédente fond
+      fondre(svg);
+      svg.append(g);
+      requestAnimationFrame(() => requestAnimationFrame(() => g.querySelectorAll(".fissure").forEach((f) => f.classList.add("ouverte"))));
+    };
+    const fondre = (svg) => svg.querySelectorAll(".fissures:not(.part)").forEach((g) => {
+      g.classList.add("part");
+      g.querySelectorAll(".fissure, .impact").forEach((f) => f.classList.add("fond"));
+      setTimeout(() => g.remove(), 950);
+    });
     // Fond : un réseau de cristal (triangles), très léger, fixe derrière la page
     const reseau = () => {
       const L = 1600, H = 1000, pas = 120, pts = [];
@@ -181,9 +260,242 @@
       svg.innerHTML = `<path d="${d}"/>`;
       document.body.prepend(svg);
     };
+    // ---- Le cristal de l'accueil ----
+    // Un éclat de glace irrégulier (deux pointes, deux anneaux de sommets) dessiné en 3D sur un
+    // canvas : faces translucides éclairées, arêtes givrées, grain de givre, et le nuage Mistly pris
+    // dedans. Il se tourne vers la souris, grossit un peu quand on le survole et mène au
+    // téléchargement quand on clique. Autour, des repères comme sur un relevé : traits fins
+    // accrochés à ses sommets, étiquettes en mono, une « température » qui change avec l'angle.
+    const glacon = () => {
+      const hero = document.querySelector(".home .hero");
+      if (!hero || innerWidth < 1180) return;
+      const cv = document.createElement("canvas");
+      cv.className = "glacon";
+      cv.setAttribute("aria-hidden", "true");
+      hero.prepend(cv);
+      const ctx = cv.getContext("2d");
+      const W = 340, Hc = 390, dpr = Math.min(2, devicePixelRatio || 1);
+      cv.width = W * dpr; cv.height = Hc * dpr;
+      ctx.scale(dpr, dpr);
+      const icone = new Image();
+      icone.src = "/assets/icone.png";
+      // givre dans la glace : une texture de taches blanches douces et de points, en motif
+      const givreTex = document.createElement("canvas");
+      givreTex.width = givreTex.height = 160;
+      const gt = givreTex.getContext("2d");
+      for (let k = 0; k < 70; k++) {
+        const x = hasard(0, 160), y = hasard(0, 160), r = hasard(4, 22);
+        const g = gt.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, `rgba(255,255,255,${hasard(0.08, 0.22)})`);
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        gt.fillStyle = g;
+        gt.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      for (let k = 0; k < 260; k++) {
+        gt.fillStyle = `rgba(255,255,255,${hasard(0.1, 0.5)})`;
+        gt.fillRect(hasard(0, 160), hasard(0, 160), hasard(0.5, 1.4), hasard(0.5, 1.4));
+      }
+      const motif = ctx.createPattern(givreTex, "repeat");
+      // thème clair : traits et textes bleu foncé au lieu de blanc
+      const clair = () => {
+        const t = document.documentElement.dataset.theme;
+        return t ? t === "light" : matchMedia("(prefers-color-scheme: light)").matches;
+      };
+      // le maillage : pointe, anneau A (6), anneau B (6, décalé), pointe
+      const V = [[0.08, 1.3, -0.05]];
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2, r = hasard(0.48, 0.66);
+        V.push([Math.cos(a) * r, 0.55 + hasard(-0.12, 0.12), Math.sin(a) * r]);
+      }
+      for (let k = 0; k < 6; k++) {
+        const a = ((k + 0.5) / 6) * Math.PI * 2, r = hasard(0.52, 0.72);
+        V.push([Math.cos(a) * r, -0.45 + hasard(-0.14, 0.14), Math.sin(a) * r]);
+      }
+      V.push([-0.06, -1.25, 0.08]);
+      const A = (k) => 1 + (k % 6), B = (k) => 7 + (k % 6);
+      const F = [];
+      for (let k = 0; k < 6; k++) {
+        F.push([0, A(k), A(k + 1)], [A(k), B(k), A(k + 1)], [A(k + 1), B(k), B(k + 1)], [B(k), 13, B(k + 1)]);
+      }
+      const sous = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+      const croix = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const scal = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      // orientation : chaque face tournée vers l'extérieur
+      for (const f of F) {
+        const n = croix(sous(V[f[1]], V[f[0]]), sous(V[f[2]], V[f[0]]));
+        const c = [0, 1, 2].map((i) => (V[f[0]][i] + V[f[1]][i] + V[f[2]][i]) / 3);
+        if (scal(n, c) < 0) f.reverse();
+      }
+      // grain de givre : des points fixes sur chaque face
+      const grain = F.map(() => Array.from({ length: 14 }, () => {
+        let u = Math.random(), v = Math.random();
+        if (u + v > 1) { u = 1 - u; v = 1 - v; }
+        return [u, v, hasard(0.4, 1.6)];
+      }));
+      const aretes = new Map();
+      F.forEach((f, i) => f.forEach((a, j) => {
+        const b = f[(j + 1) % 3], cle = a < b ? `${a}-${b}` : `${b}-${a}`;
+        (aretes.get(cle) || aretes.set(cle, []).get(cle)).push(i);
+      }));
+      const lumiere = (() => { const l = [-0.45, 0.7, 0.75], n = Math.hypot(...l); return l.map((x) => x / n); })();
+      const version = (document.querySelector(".dl-card .m")?.textContent.match(/\d+\.\d+\.\d+[\w.-]*/) || [""])[0];
+      const appel = (document.querySelector(".hero .btn.play")?.textContent || "").trim().toUpperCase();
+      // repères autour : sommet accroché → position de l'étiquette (dans le canvas)
+      const reperes = [
+        { s: 0, x: 226, y: 24, l1: "MISTLY_01", l2: "FROZEN CLOUD" },
+        { s: 4, x: 6, y: 150, l1: "TEMP", l2: "" },
+        { s: 13, x: 214, y: 270, l1: version ? `V ${version}` : "MISTLY", l2: appel },
+      ];
+      let lacet = 0.6, tangage = 0.1, cible = [0.6, 0.1], survol = false, zoom = 1, tourne = 0;
+      let souris = [innerWidth / 2, innerHeight / 2];
+      addEventListener("pointermove", (e) => { souris = [e.clientX, e.clientY]; }, { passive: true });
+      let projetes = [];
+      const projeter = (p, t) => {
+        // lacet (y), tangage (x), petite inclinaison fixe (z)
+        let [x, y, z] = p;
+        const cy = Math.cos(lacet), sy = Math.sin(lacet);
+        [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+        const cp = Math.cos(tangage), sp = Math.sin(tangage);
+        [y, z] = [y * cp - z * sp, y * sp + z * cp];
+        const ci = Math.cos(0.22), si = Math.sin(0.22);
+        [x, y] = [x * ci - y * si, x * si + y * ci];
+        const echelle = 98 * zoom, f = 4 / (4 - z);
+        return [W * 0.52 + x * echelle * f, Hc * 0.44 - y * echelle * f + Math.sin(t / 1400) * 5, z];
+      };
+      const dedans = (px, py) => F.some((f, i) => {
+        if (!f.visible) return false;
+        const [a, b, c] = f.map((k) => projetes[k]);
+        const s1 = (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]);
+        const s2 = (c[0] - b[0]) * (py - b[1]) - (c[1] - b[1]) * (px - b[0]);
+        const s3 = (a[0] - c[0]) * (py - c[1]) - (a[1] - c[1]) * (px - c[0]);
+        return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+      });
+      const tourner = (p) => {
+        let [x, y, z] = p;
+        const cy = Math.cos(lacet), sy = Math.sin(lacet);
+        [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+        const cp = Math.cos(tangage), sp = Math.sin(tangage);
+        [y, z] = [y * cp - z * sp, y * sp + z * cp];
+        return [x, y, z];
+      };
+      const image = (t) => {
+        const b = cv.getBoundingClientRect();
+        // la souris tire le cristal vers elle ; sans elle, il tourne doucement sur lui-même
+        tourne += reduce ? 0 : 0.0022;
+        cible = [0.6 + tourne + ((souris[0] - (b.left + W / 2)) / innerWidth) * 1.6, 0.08 + ((souris[1] - (b.top + Hc / 2)) / innerHeight) * 0.9];
+        survol = dedans(souris[0] - b.left, souris[1] - b.top);
+        lacet += (cible[0] - lacet) * 0.06;
+        tangage += (cible[1] - tangage) * 0.06;
+        zoom += ((survol ? 1.06 : 1) - zoom) * 0.12;
+        hero.classList.toggle("glacon-survol", survol);
+        projetes = V.map((p) => projeter(p, t));
+        const enClair = clair();
+        const trait = (a) => enClair ? `rgba(40,70,135,${a})` : `rgba(236,246,255,${a})`;
+        const tournes = V.map(tourner);
+        ctx.clearRect(0, 0, W, Hc);
+        // halo froid derrière
+        const cx = W * 0.52, cyy = Hc * 0.44;
+        const halo = ctx.createRadialGradient(cx, cyy, 10, cx, cyy, 190);
+        halo.addColorStop(0, `rgba(170,205,255,${survol ? 0.2 : 0.13})`);
+        halo.addColorStop(1, "rgba(170,205,255,0)");
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, W, Hc);
+        const faces = F.map((f, i) => {
+          const n = croix(sous(tournes[f[1]], tournes[f[0]]), sous(tournes[f[2]], tournes[f[0]]));
+          const ln = Math.hypot(...n) || 1;
+          const nn = n.map((x) => x / ln);
+          f.visible = nn[2] > 0;
+          return { f, i, nn, z: (tournes[f[0]][2] + tournes[f[1]][2] + tournes[f[2]][2]) / 3 };
+        }).sort((a, b) => a.z - b.z);
+        const chemin = (f) => {
+          ctx.beginPath();
+          ctx.moveTo(...projetes[f[0]].slice(0, 2));
+          ctx.lineTo(...projetes[f[1]].slice(0, 2));
+          ctx.lineTo(...projetes[f[2]].slice(0, 2));
+          ctx.closePath();
+        };
+        // faces du fond, à peine teintées (on voit à travers la glace)
+        for (const { f } of faces) if (!f.visible) { chemin(f); ctx.fillStyle = "rgba(150,190,240,0.13)"; ctx.fill(); }
+        // le nuage pris dans la glace, flou, qui bouge un peu moins que le cristal (profondeur)
+        if (icone.complete && icone.naturalWidth) {
+          ctx.save();
+          ctx.globalAlpha = 0.5;
+          ctx.filter = "blur(2.4px) saturate(.5)";
+          const taille = 74 * zoom, dx = Math.sin(lacet) * 10, dy = Math.sin(tangage) * 8;
+          ctx.drawImage(icone, cx - taille / 2 + dx, cyy - taille / 2 + dy + Math.sin(t / 1400) * 5, taille, taille);
+          ctx.restore();
+        }
+        // faces de devant : éclairées, translucides, avec leur grain
+        for (const { f, i, nn } of faces) {
+          if (!f.visible) continue;
+          const l = Math.max(0, scal(nn, lumiere));
+          const spec = Math.pow(Math.max(0, nn[2] * 0.4 + l * 0.6), 18);
+          chemin(f);
+          // verre dépoli : un dégradé du haut (clair) vers le bas (bleuté) sur chaque face
+          const ys = f.map((k) => projetes[k][1]);
+          const deg = ctx.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys));
+          const op = 0.2 + 0.34 * l + spec * 0.4;
+          deg.addColorStop(0, `rgba(${215 + 40 * l | 0},${232 + 23 * l | 0},255,${op})`);
+          deg.addColorStop(1, `rgba(${150 + 50 * l | 0},${185 + 40 * l | 0},240,${op * 0.7})`);
+          ctx.fillStyle = deg;
+          ctx.fill();
+          // le givre, qui suit le cristal quand il tourne
+          ctx.save();
+          ctx.globalAlpha = 0.55 + 0.35 * l;
+          ctx.translate(lacet * 40, tangage * 40);
+          ctx.fillStyle = motif;
+          ctx.fill();
+          ctx.restore();
+          const [a, b2, c] = f.map((k) => projetes[k]);
+          ctx.fillStyle = `rgba(240,248,255,${0.18 + 0.3 * l})`;
+          for (const [u, v, r] of grain[i]) {
+            ctx.fillRect(a[0] + (b2[0] - a[0]) * u + (c[0] - a[0]) * v, a[1] + (b2[1] - a[1]) * u + (c[1] - a[1]) * v, r * 0.8, r * 0.8);
+          }
+        }
+        // arêtes : vives devant, fines derrière
+        for (const [cle, fs] of aretes) {
+          const [p, q] = cle.split("-").map((k) => projetes[+k]);
+          const devant = fs.some((k) => F[k].visible);
+          ctx.strokeStyle = devant ? trait(survol ? 0.85 : 0.62) : trait(0.16);
+          ctx.lineWidth = devant ? 1.1 : 0.7;
+          ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+        }
+        // repères : trait du sommet à l'étiquette, croix sur le sommet, texte mono souligné
+        ctx.font = '600 10.5px "Geist Mono", ui-monospace, monospace';
+        ctx.textBaseline = "alphabetic";
+        const temp = `${(-12.4 - tangage * 9).toFixed(2)}  ${(((lacet % 6.283) + 6.283) % 6.283 - 3.14).toFixed(2)}`;
+        for (const r of reperes) {
+          const [sx, sy] = projetes[r.s];
+          const l2 = r.l1 === "TEMP" ? temp : r.l2;
+          const larg = Math.max(ctx.measureText(r.l1).width, ctx.measureText(l2).width);
+          const bx = r.x, by = r.y + 18;
+          const prise = sx < bx ? bx : bx + larg;
+          ctx.strokeStyle = trait(0.55);
+          ctx.lineWidth = 0.8;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(prise, by + 4); ctx.lineTo(bx + (prise === bx ? larg : 0), by + 4); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(sx - 4, sy); ctx.lineTo(sx + 4, sy); ctx.moveTo(sx, sy - 4); ctx.lineTo(sx, sy + 4); ctx.stroke();
+          ctx.fillStyle = trait(0.9);
+          ctx.fillText(r.l1, bx, r.y);
+          ctx.fillText(l2, bx, r.y + 13);
+        }
+      };
+      // seulement quand l'accueil est à l'écran et l'onglet visible
+      let actif = false, boucle = 0;
+      const tic = (t) => { image(t); boucle = actif && !reduce ? requestAnimationFrame(tic) : 0; };
+      new IntersectionObserver(([e]) => {
+        actif = e.isIntersecting;
+        if (actif && !boucle) boucle = requestAnimationFrame(tic);
+      }).observe(cv);
+      icone.onload = () => !boucle && image(performance.now());
+      // la colonne du texte passe au-dessus du canvas : le clic est écouté sur toute la section
+      hero.addEventListener("click", (e) => {
+        if (survol && !e.target.closest("a, button")) document.getElementById("download")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+      });
+    };
     const tout = (racine) => racine.querySelectorAll?.(CIBLES).forEach(glacer);
     const lancer = () => {
       reseau();
+      glacon();
       tout(document);
       new MutationObserver((ms) => {
         for (const m of ms) for (const n of m.addedNodes) {
