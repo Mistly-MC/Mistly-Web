@@ -238,7 +238,7 @@ pub fn render(p: &Page, head: Head, main: Markup) -> Markup {
                 // Le thème choisi (clair ou sombre) est posé avant l'affichage, sans clignotement ;
                 // la saison aussi (tout décembre : Noël, tout octobre : Halloween, à la date du
                 // visiteur ; `?season=xmas|halloween|none` pour essayer)
-                script { (PreEscaped("document.documentElement.classList.add('js');try{var m=document.cookie.match(/(?:^|; )mistly-theme=(light|dark)/),t=m?m[1]:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}try{var q=new URLSearchParams(location.search).get('season'),mo=new Date().getMonth(),s=q||(mo===11?'xmas':mo===9?'halloween':'');if(s==='xmas'||s==='halloween')document.documentElement.dataset.season=s}catch(e){}")) }
+                script { (PreEscaped("document.documentElement.classList.add('js');try{var m=document.cookie.match(/(?:^|; )mistly-theme=(light|dark)/),t=m?m[1]:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}try{var q=new URLSearchParams(location.search).get('season'),mo=new Date().getMonth(),s=q||(mo===11?'xmas':mo===9?'halloween':'');if(!q&&s&&localStorage.getItem('season-off')===s){document.documentElement.dataset.seasonOff=s;s=''}if(s==='xmas'||s==='halloween')document.documentElement.dataset.season=s}catch(e){}")) }
                 @for js in head.scripts { script src=(format!("{js}?v={v}")) defer {} }
                 script src=(format!("/js/site.js?v={v}")) defer {}
             }
@@ -419,6 +419,7 @@ fn nav(p: &Page) -> Markup {
                     }
                     a.gh.dc href=(DISCORD_URL) target="_blank" rel="noopener" aria-label="Discord" title="Discord" { (icons::discord()) }
                     a.gh href=(GITHUB_ORG_URL) target="_blank" rel="noopener" aria-label="GitHub" { (icons::github()) span { "GitHub" } }
+                    button.season-toggle type="button" data-season-toggle aria-label=(tr.nav_season) title=(tr.nav_season) { (icons::snowflake()) }
                     button.theme-toggle type="button" data-theme-toggle aria-label=(tr.nav_theme) title=(tr.nav_theme) {
                         span.moon { (icons::moon()) } span.sun { (icons::sun()) }
                     }

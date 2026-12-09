@@ -155,6 +155,7 @@ traductions! {
     pub hero_cta_notes: String,
     pub hero_free: String,
     pub nav_theme: String,
+    pub nav_season: String,
     pub mega_new: String,
     pub mega_client_p: String,
     pub mega_horizon_p: String,
