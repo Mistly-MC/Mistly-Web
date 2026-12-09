@@ -98,8 +98,10 @@
   // ---------- Noël : de la glace (voir base.css, .glace) ----------
   // Les boutons, les cartes et la barre deviennent des blocs de glace : arêtes givrées lumineuses
   // (CSS), et par-dessus un dessin propre à chaque bloc : de fines facettes cristallines, du givre
-  // qui pousse dans un ou deux coins, une fissure. Au fond de la page, un réseau de lignes de
-  // cristal à peine visible. Statique (le reflet au survol suit les animations réduites).
+  // qui pousse dans un ou deux coins. Au fond de la page, un réseau de lignes de cristal à peine
+  // visible. Au survol, une lueur suit le curseur sous la glace et elle se fissure depuis le point
+  // où la souris est entrée (pas sur les boutons, ni avec les animations réduites). Le dessin
+  // passe derrière le texte (base.css) : la décoration ne gêne jamais la lecture.
   if (saison === "xmas") {
     const CIBLES = ".nav-in, .btn.play, .btn.lg, .dl-card, .pn-card, .hero-shot, .pn-barre, .foot, .shop-tile, .shop-feat, .menu";
     const SVG = "http://www.w3.org/2000/svg";
@@ -158,8 +160,86 @@
       svg.setAttribute("viewBox", `0 0 ${L} ${H}`);
       svg.setAttribute("preserveAspectRatio", "none");
       svg.innerHTML = `<path class="facettes" d="${facettes}"/><path class="cristal" d="${cristal}"/>`;
+      svg.dataset.l = L;
+      svg.dataset.h = H;
       el.prepend(svg);
+      if (reduce) return;
+      let image = 0;
+      el.addEventListener("pointermove", (e) => {
+        if (image) return;
+        image = requestAnimationFrame(() => {
+          image = 0;
+          const b = el.getBoundingClientRect();
+          el.style.setProperty("--mx", `${e.clientX - b.left}px`);
+          el.style.setProperty("--my", `${e.clientY - b.top}px`);
+        });
+      });
+      // pas de fissure sur les boutons : un appel à l'action reste net
+      if (!el.classList.contains("btn")) el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && fissurer(el, svg, e));
+      el.addEventListener("pointerleave", () => fondre(svg));
     };
+    // Fissure : depuis le point d'entrée de la souris, des branches brisées qui rayonnent (avec
+    // de petites ramifications) et quelques arcs entre elles, comme une vitre qui reçoit un choc.
+    // Chaque trait se dessine du centre vers le bord ; à la sortie, la glace se « referme ».
+    const fissurer = (el, svg, e) => {
+      const b = el.getBoundingClientRect();
+      const L = +svg.dataset.l, H = +svg.dataset.h;
+      const x0 = ((e.clientX - b.left) / b.width) * L, y0 = ((e.clientY - b.top) / b.height) * H;
+      const petit = el.classList.contains("btn") || H < 70;
+      const R = petit ? Math.min(30, H * 0.9) : Math.min(170, Math.max(L, H) * 0.32);
+      const dedans = (x, y) => x >= 1 && y >= 1 && x <= L - 1 && y <= H - 1;
+      const n = petit ? 4 : 6 + Math.floor(Math.random() * 3);
+      const traits = [], fins = [], rayons = [];
+      const branche = (x, y, a, long, pas, sortie, fin) => {
+        let d = `M${x.toFixed(1)} ${y.toFixed(1)}`, fait = 0;
+        const points = [];
+        while (fait < long) {
+          a += hasard(-0.32, 0.32);
+          const l = Math.min(hasard(pas * 0.6, pas * 1.4), long - fait);
+          const nx = x + Math.cos(a) * l, ny = y + Math.sin(a) * l;
+          if (!dedans(nx, ny)) break;
+          x = nx; y = ny; fait += l;
+          d += `L${x.toFixed(1)} ${y.toFixed(1)}`;
+          points.push([x, y, a, fait]);
+        }
+        if (points.length) sortie.push(d);
+        if (!fin) for (const [px, py, pa, pf] of points)
+          if (pf > long * 0.25 && Math.random() < 0.3)
+            branche(px, py, pa + (Math.random() < 0.5 ? -1 : 1) * hasard(0.5, 0.9), (long - pf) * hasard(0.35, 0.6), pas * 0.7, fins, true);
+        return points;
+      };
+      // entrée par un bord : les branches s'ouvrent en éventail vers l'intérieur du bloc
+      const auBord = Math.min(x0, y0, L - x0, H - y0) < Math.min(L, H) * 0.18;
+      const versCentre = Math.atan2(H / 2 - y0, L / 2 - x0);
+      for (let k = 0; k < n; k++) {
+        const a = auBord
+          ? versCentre + ((k + 0.5) / n - 0.5) * 2.7 + hasard(-0.15, 0.15)
+          : (k / n) * Math.PI * 2 + hasard(-0.35, 0.35);
+        rayons.push(branche(x0, y0, a, R * hasard(0.55, 1), petit ? 5 : 11, traits, petit));
+      }
+      // arcs : relient deux branches voisines à mi-longueur (la toile d'araignée d'un impact)
+      if (!petit) for (const t of [0.3, 0.6]) for (let k = 0; k < n; k++) {
+        const p = rayons[k], q = rayons[(k + 1) % n];
+        if (!p.length || !q.length || Math.random() < 0.35) continue;
+        const a = p[Math.min(p.length - 1, Math.floor(p.length * t))], c = q[Math.min(q.length - 1, Math.floor(q.length * t))];
+        const mx = (a[0] + c[0]) / 2 + hasard(-4, 4), my = (a[1] + c[1]) / 2 + hasard(-4, 4);
+        fins.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${mx.toFixed(1)} ${my.toFixed(1)}L${c[0].toFixed(1)} ${c[1].toFixed(1)}`);
+      }
+      const g = document.createElementNS(SVG, "g");
+      g.setAttribute("class", "fissures");
+      g.innerHTML = `<circle class="impact" cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="${petit ? 2 : 3.5}"/>` +
+        traits.map((d) => `<path class="fissure" pathLength="1" d="${d}"/>`).join("") +
+        fins.map((d) => `<path class="fissure fine" pathLength="1" d="${d}"/>`).join("");
+      // une seule fissure à la fois : la précédente fond
+      fondre(svg);
+      svg.append(g);
+      requestAnimationFrame(() => requestAnimationFrame(() => g.querySelectorAll(".fissure").forEach((f) => f.classList.add("ouverte"))));
+    };
+    const fondre = (svg) => svg.querySelectorAll(".fissures:not(.part)").forEach((g) => {
+      g.classList.add("part");
+      g.querySelectorAll(".fissure, .impact").forEach((f) => f.classList.add("fond"));
+      setTimeout(() => g.remove(), 950);
+    });
     // Fond : un réseau de cristal (triangles), très léger, fixe derrière la page
     const reseau = () => {
       const L = 1600, H = 1000, pas = 120, pts = [];
@@ -494,6 +574,17 @@
       if (a) aller(a, false);
     });
   }
+
+  // Effets de saison (neige, glace, lucioles) : on peut les couper ; le choix vaut pour cette
+  // saison seulement (la suivante les montre de nouveau). La page est rechargée pour tout retirer.
+  document.querySelectorAll("[data-season-toggle]").forEach(b => b.addEventListener("click", () => {
+    const root = document.documentElement;
+    try {
+      if (root.dataset.season) localStorage.setItem("season-off", root.dataset.season);
+      else localStorage.removeItem("season-off");
+    } catch {}
+    location.reload();
+  }));
 
   // Thème clair / sombre : le choix est gardé ; sans choix, on suit le système
   document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => {

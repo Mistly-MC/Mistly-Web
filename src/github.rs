@@ -305,7 +305,7 @@ impl GitHub {
                 e.echecs += 1;
                 e.erreur = Some(err.to_string());
                 // une ligne au premier échec, puis une toutes les 10 tentatives
-                if e.echecs == 1 || e.echecs % 10 == 0 {
+                if e.echecs == 1 || e.echecs.is_multiple_of(10) {
                     let servie = if e.liste.is_some() {
                         "on sert la dernière liste connue"
                     } else {

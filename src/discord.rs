@@ -185,7 +185,7 @@ impl Discord {
         let liste = |cle: &str| -> String {
             let Some(o) = c[cle].as_object() else { return "–".into() };
             let mut v: Vec<(&String, u64)> = o.iter().map(|(k, v)| (k, v.as_u64().unwrap_or(0))).collect();
-            v.sort_by(|a, b| b.1.cmp(&a.1));
+            v.sort_by_key(|e| std::cmp::Reverse(e.1));
             let texte: Vec<String> = v.iter().take(6).map(|(k, n)| format!("{k} : **{n}**")).collect();
             if texte.is_empty() { "–".into() } else { texte.join("\n") }
         };

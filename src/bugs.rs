@@ -37,8 +37,10 @@
 //! - débit : 3 rapports par 10 minutes et 10 par jour pour un compte, 20 par jour pour une adresse.
 //!
 //! Issues GitHub : chaque nouveau rapport ouvre une issue dans le dépôt de sa partie (launcher,
-//! client, site ; « Autre » va au launcher), avec un lien vers le rapport. Il faut un jeton qui peut
-//! écrire les issues de ces dépôts : `GITHUB_ISSUES_TOKEN` (sinon `GITHUB_TOKEN`). Sans jeton, ou
+//! client, site ; « Autre » va au launcher), avec un lien vers le rapport. Elles sont ouvertes par
+//! Mistly Bot (GitHub App, voir `bot.rs` : `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY`), sinon avec un
+//! jeton qui peut écrire les issues de ces dépôts : `GITHUB_ISSUES_TOKEN` (sinon `GITHUB_TOKEN`), qui
+//! sert aussi de secours si l'App échoue. Sans App ni jeton, ou
 //! si GitHub refuse, le rapport reste sur le site comme avant. Les mentions (`@nom`) du texte sont
 //! neutralisées : un rapport ne peut notifier personne sur GitHub.
 
@@ -218,10 +220,13 @@ struct Donnees {
     bannis: BTreeMap<String, Banni>,
 }
 
-/// Ouverture des issues GitHub : jeton et dépôt de chaque partie.
+/// Ouverture des issues GitHub : Mistly Bot ou jeton, et dépôt de chaque partie.
 struct Issues {
     api: String,
-    jeton: String,
+    /// Mistly Bot (GitHub App), essayé d'abord
+    app: Option<crate::bot::App>,
+    /// Jeton personnel : sans App, ou si elle échoue
+    jeton: Option<String>,
     launcher: String,
     client: String,
     site: String,
@@ -230,8 +235,13 @@ struct Issues {
 impl Issues {
     fn depuis_env() -> Option<Self> {
         let lire = |cle: &str| std::env::var(cle).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-        let jeton = lire("GITHUB_ISSUES_TOKEN").or_else(|| lire("GITHUB_TOKEN"))?;
+        let jeton = lire("GITHUB_ISSUES_TOKEN").or_else(|| lire("GITHUB_TOKEN"));
+        let app = crate::bot::App::depuis_env();
+        if app.is_none() && jeton.is_none() {
+            return None;
+        }
         Some(Self {
+            app,
             api: lire("GITHUB_API").unwrap_or_else(|| "https://api.github.com".into()).trim_end_matches('/').to_string(),
             jeton,
             launcher: lire("MISTY_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-Launcher".into()),
@@ -491,10 +501,18 @@ impl Bugs {
         let Some(gh) = &self.issues else { return };
         let depot = gh.depot(b.categorie);
         let (titre, corps) = contenu_issue(b, site);
+        let mut jeton = gh.jeton.clone();
+        if let Some(app) = &gh.app {
+            match app.jeton(&self.http, &gh.api, depot).await {
+                Ok(j) => jeton = Some(j),
+                Err(e) => eprintln!("Mistly Bot ({depot}) : {e}{}", if jeton.is_some() { ", jeton personnel à la place" } else { "" }),
+            }
+        }
+        let Some(jeton) = jeton else { return };
         let reponse = self
             .http
             .post(format!("{}/repos/{depot}/issues", gh.api))
-            .bearer_auth(&gh.jeton)
+            .bearer_auth(&jeton)
             .header(header::ACCEPT, "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
             .json(&serde_json::json!({ "title": titre, "body": corps, "labels": ["bug"] }))
@@ -1164,7 +1182,7 @@ mod tests {
         assert!(corps.contains("> ping @\u{2060}team"));
         assert!(corps.contains("https://mistly.cc/bugs/7"));
         assert!(corps.contains("https://mistly.cc/bugs/img/0123456789abcdef0123456789abcdef.png"));
-        let issues = Issues { api: String::new(), jeton: String::new(), launcher: "l".into(), client: "c".into(), site: "s".into() };
+        let issues = Issues { api: String::new(), app: None, jeton: None, launcher: "l".into(), client: "c".into(), site: "s".into() };
         assert_eq!(issues.depot(Categorie::Client), "c");
         assert_eq!(issues.depot(Categorie::Other), "l");
     }

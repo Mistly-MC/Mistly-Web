@@ -415,7 +415,7 @@ impl Status {
     /// Incidents des 90 derniers jours, les plus récents d'abord.
     pub fn incidents(&self) -> Vec<Incident> {
         let mut liste = self.donnees.lock().unwrap().incidents.clone();
-        liste.sort_by(|a, b| b.debut.cmp(&a.debut));
+        liste.sort_by_key(|e| std::cmp::Reverse(e.debut));
         liste
     }
 

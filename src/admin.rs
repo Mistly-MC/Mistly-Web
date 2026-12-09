@@ -736,6 +736,7 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
         ("MISTY_CACHE_DIR", regle("MISTY_CACHE_DIR"), "Data folder (/app/data in Docker)"),
         ("SITE_URL", regle("SITE_URL"), "Public address (default https://mistly.cc)"),
         ("GITHUB_TOKEN", regle("GITHUB_TOKEN"), "GitHub API: releases, deployments, contributor stats"),
+        ("GITHUB_APP_ID", regle("GITHUB_APP_ID") && regle("GITHUB_APP_PRIVATE_KEY"), "Mistly Bot (GitHub App) opens bug report issues, with GITHUB_APP_PRIVATE_KEY"),
         ("TELEMETRY_TOKEN", regle("TELEMETRY_TOKEN"), "Reads /api/telemetry/summary and reports"),
         ("DISCORD_WEBHOOK", regle("DISCORD_WEBHOOK"), "Team channel: reports and daily summary"),
         ("EARLY_BEFORE", regle("EARLY_BEFORE"), "Default early players date (the dashboard's wins)"),
@@ -948,7 +949,7 @@ pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Qu
             .flatten()
             .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
             .collect();
-        fichiers.sort_by(|a, b| b.0.cmp(&a.0));
+        fichiers.sort_by_key(|f| std::cmp::Reverse(f.0));
         fichiers.truncate(60);
         let l: Vec<(std::time::SystemTime, serde_json::Value)> = fichiers
             .into_iter()

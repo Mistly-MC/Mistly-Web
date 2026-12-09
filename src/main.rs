@@ -49,6 +49,8 @@
 //! - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` (facultatifs) : connexion Discord du bug tracker
 //!   (`/report-bug`) ; `DISCORD_REDIRECT_URI` si l'adresse de retour n'est pas
 //!   `<SITE_URL>/bugs/auth/callback`. Sans elles, on voit les bugs mais on ne peut pas en signaler
+//! - `GITHUB_APP_ID` et `GITHUB_APP_PRIVATE_KEY` (facultatifs) : Mistly Bot, la GitHub App qui ouvre les
+//!   issues des rapports de bug à son nom (voir `bot.rs`)
 //! - `GITHUB_ISSUES_TOKEN` (facultatif, sinon `GITHUB_TOKEN`) : jeton qui peut écrire les issues des
 //!   dépôts ; chaque bug signalé ouvre une issue dans le dépôt de sa partie
 //! - Sous-domaines raccourcis : `donate.<domaine>` redirige vers `DONATE_URL`, `discord.<domaine>`
@@ -61,6 +63,7 @@ mod amis;
 mod messages;
 mod todo;
 mod boutique;
+mod bot;
 mod bugs;
 mod contenu;
 mod contributeurs;

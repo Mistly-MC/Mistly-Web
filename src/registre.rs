@@ -179,10 +179,10 @@ impl Base {
                 return Err(format!("Unknown cosmetic in the rules: {id}"));
             }
         }
-        if let Some(d) = &self.early_before {
-            if date_unix(d).is_none() {
-                return Err(format!("Invalid early players date: {d} (YYYY-MM-DD)"));
-            }
+        if let Some(d) = &self.early_before
+            && date_unix(d).is_none()
+        {
+            return Err(format!("Invalid early players date: {d} (YYYY-MM-DD)"));
         }
         Ok(())
     }
@@ -500,8 +500,7 @@ mod tests {
         let mut b = Base::default();
         b.players.insert(ALEX.into(), Fiche { granted: ["chapeau_inconnu".to_string()].into(), ..Fiche::default() });
         assert!(b.valider().is_err());
-        let mut b = Base::default();
-        b.early_before = Some("demain".into());
+        let b = Base { early_before: Some("demain".into()), ..Base::default() };
         assert!(b.valider().is_err());
         // le JSON de la base se relit tel quel, avec des champs en camelCase
         let mut b = Base::default();

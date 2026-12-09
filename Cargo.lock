@@ -969,6 +969,7 @@ dependencies = [
  "rand",
  "reqwest",
  "resvg",
+ "ring",
  "rustls",
  "serde",
  "serde_json",
