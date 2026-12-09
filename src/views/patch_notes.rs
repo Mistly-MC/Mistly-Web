@@ -52,20 +52,61 @@ impl Filter {
     }
 }
 
-/// Le projet affiché : le launcher, ou Mistly Client (le mod en jeu, publié dans son propre dépôt).
+/// Un des projets publiés séparément, chacun dans son dépôt.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Sorte {
+    Launcher,
+    /// Mistly Client, le mod en jeu
+    Client,
+    /// Mistly Setup, l'installateur Windows
+    Installer,
+}
+
+impl Sorte {
+    /// `?project=…` de l'adresse.
+    pub fn depuis(q: Option<&str>) -> Sorte {
+        match q {
+            Some("client") => Sorte::Client,
+            Some("installer") => Sorte::Installer,
+            _ => Sorte::Launcher,
+        }
+    }
+    fn requete(self) -> &'static str {
+        match self {
+            Sorte::Launcher => "",
+            Sorte::Client => "?project=client",
+            Sorte::Installer => "?project=installer",
+        }
+    }
+    fn nom(self) -> &'static str {
+        match self {
+            Sorte::Launcher => "Mistly Launcher",
+            Sorte::Client => "Mistly Client",
+            Sorte::Installer => "Mistly Setup",
+        }
+    }
+}
+
+/// Le projet affiché : le launcher, Mistly Client (le mod en jeu) ou l'installateur, publiés chacun
+/// dans son propre dépôt.
 pub struct Projet<'a> {
-    pub client: bool,
+    pub sorte: Sorte,
     /// `owner/repo` du projet affiché
     pub repo: &'a str,
     /// Nombre de versions de chaque projet (onglets)
     pub launcher: Option<usize>,
     pub mod_client: Option<usize>,
+    pub installer: Option<usize>,
 }
 
 impl Projet<'_> {
     /// Paramètre à garder dans les liens des filtres.
     fn param(&self) -> &'static str {
-        if self.client { "&project=client" } else { "" }
+        match self.sorte {
+            Sorte::Launcher => "",
+            Sorte::Client => "&project=client",
+            Sorte::Installer => "&project=installer",
+        }
     }
 }
 
@@ -96,11 +137,14 @@ pub fn render(p: &Page, releases: Option<&[Release]>, filter: Filter, projet: &P
                     pre.ascii-noise aria-hidden="true" {}
                     nav.projects aria-label=(tr.pn_project) {
                         i.pill aria-hidden="true" {}
-                        a href="/patch-notes#versions" aria-current=[(!projet.client).then_some("page")] {
+                        a href="/patch-notes#versions" aria-current=[(projet.sorte == Sorte::Launcher).then_some("page")] {
                             "Launcher" @if let Some(n) = projet.launcher { span { (n) } }
                         }
-                        a href="/patch-notes?project=client#versions" aria-current=[projet.client.then_some("page")] {
+                        a href="/patch-notes?project=client#versions" aria-current=[(projet.sorte == Sorte::Client).then_some("page")] {
                             "Mistly Client" @if let Some(n) = projet.mod_client { span { (n) } }
+                        }
+                        a href="/patch-notes?project=installer#versions" aria-current=[(projet.sorte == Sorte::Installer).then_some("page")] {
+                            "Installer" @if let Some(n) = projet.installer { span { (n) } }
                         }
                     }
                     @if let Some(list) = releases { (filtres(p, list, filter, projet)) }
@@ -126,9 +170,10 @@ pub fn render(p: &Page, releases: Option<&[Release]>, filter: Filter, projet: &P
     )
 }
 
-/// Adresse de la page d'une version (`/patch-notes/<tag>`, `?project=client` pour Mistly Client).
-fn url_version(tag: &str, client: bool) -> String {
-    format!("/patch-notes/{tag}{}", if client { "?project=client" } else { "" })
+/// Adresse de la page d'une version (`/patch-notes/<tag>`, `?project=client` pour Mistly Client,
+/// `?project=installer` pour l'installateur).
+fn url_version(tag: &str, sorte: Sorte) -> String {
+    format!("/patch-notes/{tag}{}", sorte.requete())
 }
 
 /// Les changements d'une version, en texte brut : les points des listes de ses notes (sans le
@@ -220,7 +265,7 @@ fn list_view(p: &Page, list: &[Release], filter: Filter, projet: &Projet) -> Mar
                 @let is_latest = Some(r.tag_name.as_str()) == latest_tag;
                 @let pts = points(r.notes());
                 @let vedette = i == 0;
-                a.pn-card.vedette[vedette] id=(r.tag_name) href=(url_version(&r.tag_name, projet.client)) {
+                a.pn-card.vedette[vedette] id=(r.tag_name) href=(url_version(&r.tag_name, projet.sorte)) {
                     pre.ascii-noise aria-hidden="true" {}
                     div.pn-card-top {
                         (badge(p, r, is_latest))
@@ -255,8 +300,8 @@ pub fn render_version(p: &Page, list: &[Release], index: usize, projet: &Projet)
     let tr = p.tr;
     let r = &list[index];
     let is_latest = github::latest(list).map(|l| l.tag_name.as_str()) == Some(r.tag_name.as_str());
-    let liste = format!("/patch-notes{}#versions", if projet.client { "?project=client" } else { "" });
-    let nom_projet = if projet.client { "Mistly Client" } else { "Mistly Launcher" };
+    let liste = format!("/patch-notes{}#versions", projet.sorte.requete());
+    let nom_projet = projet.sorte.nom();
     // la liste va de la plus récente à la plus ancienne
     let plus_recente = index.checked_sub(1).map(|i| &list[i]);
     let plus_ancienne = list.get(index + 1);
@@ -307,14 +352,14 @@ pub fn render_version(p: &Page, list: &[Release], index: usize, projet: &Projet)
                 }
                 nav.pn-voisines aria-label=(tr.pn_label) {
                     @if let Some(v) = plus_ancienne {
-                        a.pn-voisine href=(url_version(&v.tag_name, projet.client)) {
+                        a.pn-voisine href=(url_version(&v.tag_name, projet.sorte)) {
                             pre.ascii-noise aria-hidden="true" {}
                             span.pn-sens { (icons::arrow_left()) (tr.pn_older) }
                             strong { (v.title()) }
                         }
                     } @else { span {} }
                     @if let Some(v) = plus_recente {
-                        a.pn-voisine.suivante href=(url_version(&v.tag_name, projet.client)) {
+                        a.pn-voisine.suivante href=(url_version(&v.tag_name, projet.sorte)) {
                             pre.ascii-noise aria-hidden="true" {}
                             span.pn-sens { (tr.pn_newer) (icons::arrow_right()) }
                             strong { (v.title()) }

@@ -36,7 +36,7 @@ pub struct PageQuery {
     filter: Option<String>,
     /// Boutique : pseudo Minecraft saisi.
     player: Option<String>,
-    /// Patch notes : `client` pour les versions de Mistly Client.
+    /// Patch notes : `client` pour les versions de Mistly Client, `installer` pour l'installateur.
     project: Option<String>,
 }
 
@@ -126,19 +126,39 @@ pub async fn patch_notes(
 ) -> Response {
     let (lang, remember) = i18n::negotiate(q.lang.as_deref(), &headers);
     let launcher = state.github.releases().await;
-    let client = state.client_releases.releases().await;
     let p = page(&state, lang, "/patch-notes", launcher.as_ref().map(|l| l.len()));
     let filter = patch_notes::Filter::from_query(q.filter.as_deref());
-    let est_client = q.project.as_deref() == Some("client");
-    let projet = patch_notes::Projet {
-        client: est_client,
-        repo: if est_client { state.client_releases.repo() } else { state.github.repo() },
-        launcher: launcher.as_ref().map(|l| l.len()),
-        mod_client: client.as_ref().map(|l| l.len()),
-    };
-    let releases = if est_client { client } else { launcher };
+    let (projet, releases) = projet(&state, q.project.as_deref(), launcher).await;
     let markup = patch_notes::render(&p, releases.as_deref().map(|v| v.as_slice()), filter, &projet);
     html_response(StatusCode::OK, markup, lang, remember)
+}
+
+/// Le projet demandé (`?project=`), le nombre de versions de chacun, et les versions du projet.
+async fn projet<'a>(
+    state: &'a AppState,
+    q: Option<&str>,
+    launcher: Option<Arc<Vec<crate::github::Release>>>,
+) -> (patch_notes::Projet<'a>, Option<Arc<Vec<crate::github::Release>>>) {
+    let client = state.client_releases.releases().await;
+    let installer = state.installer_releases.releases().await;
+    let sorte = patch_notes::Sorte::depuis(q);
+    let projet = patch_notes::Projet {
+        sorte,
+        repo: match sorte {
+            patch_notes::Sorte::Launcher => state.github.repo(),
+            patch_notes::Sorte::Client => state.client_releases.repo(),
+            patch_notes::Sorte::Installer => state.installer_releases.repo(),
+        },
+        launcher: launcher.as_ref().map(|l| l.len()),
+        mod_client: client.as_ref().map(|l| l.len()),
+        installer: installer.as_ref().map(|l| l.len()),
+    };
+    let releases = match sorte {
+        patch_notes::Sorte::Launcher => launcher,
+        patch_notes::Sorte::Client => client,
+        patch_notes::Sorte::Installer => installer,
+    };
+    (projet, releases)
 }
 
 /// `/patch-notes/<tag>` : la page d'une version (`?project=client` pour Mistly Client).
@@ -151,15 +171,7 @@ pub async fn patch_notes_version(
 ) -> Response {
     let (lang, remember) = i18n::negotiate(q.lang.as_deref(), &headers);
     let launcher = state.github.releases().await;
-    let client = state.client_releases.releases().await;
-    let est_client = q.project.as_deref() == Some("client");
-    let projet = patch_notes::Projet {
-        client: est_client,
-        repo: if est_client { state.client_releases.repo() } else { state.github.repo() },
-        launcher: launcher.as_ref().map(|l| l.len()),
-        mod_client: client.as_ref().map(|l| l.len()),
-    };
-    let releases = if est_client { client } else { launcher.clone() };
+    let (projet, releases) = projet(&state, q.project.as_deref(), launcher.clone()).await;
     let chemin = uri.path().to_string();
     let p = page(&state, lang, &chemin, launcher.as_ref().map(|l| l.len()));
     let Some(list) = releases.as_deref() else {

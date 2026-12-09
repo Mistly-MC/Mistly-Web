@@ -178,6 +178,11 @@ impl GitHub {
         Self::avec(api_base, web_base, repo, token, "misty-site-client-releases.json", false)
     }
 
+    /// Les releases de l'installateur Windows (Mistly-Installer) : affichées, pas copiées.
+    pub fn installateur(api_base: String, web_base: String, repo: String, token: Option<String>) -> Self {
+        Self::avec(api_base, web_base, repo, token, "misty-site-installer-releases.json", false)
+    }
+
     fn avec(api_base: String, web_base: String, repo: String, token: Option<String>, cache: &str, copie: bool) -> Self {
         let http = crate::http()
             .user_agent(USER_AGENT)
