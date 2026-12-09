@@ -217,23 +217,35 @@ main,.foot{position:relative;z-index:1}
 }
 /* Neige (Noël) et lucioles (Halloween), dessinées par site.js ; rien si on réduit les animations */
 .season-fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
-/* Noël : neige posée sur le haut des boutons et des cartes, stalactites et givre sur la barre
-   (éléments ajoutés par site.js). Ombre bleutée dessous pour qu'elle se voie aussi en clair. */
-.neige.neige{position:absolute!important;max-width:none;left:-3px;top:-18px;width:calc(100% + 6px);height:34px;z-index:4;pointer-events:none;overflow:visible;
-  filter:drop-shadow(0 2px 1.5px rgba(70,100,165,.4))}
-.neige path{fill:#f4f8ff}
-.neige.neige.dedans{left:0;top:-5px;width:100%}
-.stalactites{position:absolute;max-width:none;left:16px;right:16px;bottom:-15px;width:calc(100% - 32px);height:16px;pointer-events:none;z-index:2;
-  filter:drop-shadow(0 1px 1px rgba(80,110,170,.25))}
-.stalactites path{fill:rgba(214,232,255,.85)}
-.givre{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
-  background:radial-gradient(90px 40px at 0 0,rgba(214,232,255,.22),transparent 70%),radial-gradient(90px 40px at 100% 0,rgba(214,232,255,.22),transparent 70%),
-  radial-gradient(60px 26px at 0 100%,rgba(214,232,255,.12),transparent 70%),radial-gradient(60px 26px at 100% 100%,rgba(214,232,255,.12),transparent 70%);
-  box-shadow:inset 0 1px 0 rgba(230,240,255,.35)}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .neige path{fill:#fff}}
-:root[data-theme="light"] .neige path{fill:#fff}
-:root[data-theme="light"] .stalactites path{fill:rgba(170,200,240,.9)}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .stalactites path{fill:rgba(170,200,240,.9)}}
+/* Noël : de la glace. Les blocs (.glace, posé par site.js) ont des arêtes givrées qui brillent,
+   un cœur bleuté translucide et, par-dessus, leur dessin (.glace-dessin : facettes, givre). */
+:root[data-season="xmas"]{--glace:200 225 255;--glace-vive:236 246 255}
+.glace{border-color:rgb(var(--glace) / .34)!important;
+  box-shadow:inset 0 1px 0 rgb(var(--glace-vive) / .55),inset 1px 0 0 rgb(var(--glace-vive) / .14),inset 0 0 26px rgb(var(--glace) / .1),
+    0 0 0 1px rgb(var(--glace) / .1),0 0 24px -8px rgb(var(--glace) / .45)!important}
+.glace::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
+  background:linear-gradient(115deg,transparent 30%,rgb(var(--glace-vive) / .16) 45%,transparent 52%) no-repeat;background-size:250% 100%;background-position:120% 0;
+  transition:background-position .9s cubic-bezier(.3,.7,.2,1)}
+.glace:hover::after{background-position:-40% 0}
+/* éléments qui ont déjà leur ::after (ombre des tuiles de la boutique) : pas de reflet */
+.shop-tile.glace::after,.shop-feat.glace::after{background:linear-gradient(180deg,transparent 30%,rgb(6 9 20 / .85));transition:none}
+.glace-dessin{position:absolute!important;inset:0;width:100%;height:100%;max-width:none;pointer-events:none;z-index:1;overflow:visible}
+.glace-dessin path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}
+.glace-dessin .facettes{stroke:rgb(var(--glace-vive) / .13);stroke-width:.8}
+.glace-dessin .cristal{stroke:rgb(var(--glace-vive) / .38);stroke-width:.9;filter:drop-shadow(0 0 2px rgb(var(--glace) / .8))}
+/* le gros bouton blanc : un bloc de glace claire */
+.btn.play.glace{background:linear-gradient(180deg,#f7fbff 0%,#dcecff 55%,#c6ddf8 100%);border-color:#e8f3ff!important;color:#0b1426;
+  box-shadow:inset 0 1px 0 #fff,inset 0 -6px 14px rgb(120 160 220 / .25),0 0 0 1px rgb(var(--glace) / .25),0 8px 26px -10px rgb(150 200 255 / .65)!important}
+.btn.play.glace .cristal{stroke:rgb(90 130 200 / .45);filter:none}
+/* fond : réseau de cristal, fixe, presque invisible */
+.glace-reseau{position:fixed;inset:0;width:100%;height:100%;max-width:none;pointer-events:none;z-index:0;opacity:.09;
+  -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 20%,transparent 85%);mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 20%,transparent 85%)}
+.glace-reseau path{fill:none;stroke:rgb(var(--glace-vive));stroke-width:1;vector-effect:non-scaling-stroke}
+/* en clair : glace plus bleue, pour qu'elle se voie sur le blanc */
+:root[data-season="xmas"][data-theme="light"]{--glace:110 160 225;--glace-vive:90 140 210}
+@media (prefers-color-scheme:light){:root[data-season="xmas"]:not([data-theme="dark"]){--glace:110 160 225;--glace-vive:90 140 210}}
+:root[data-theme="light"] .glace-reseau{opacity:.14}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .glace-reseau{opacity:.14}}
 /* L'écran de téléchargement reste dans la nuit, quel que soit le thème */
 .dlx{color-scheme:dark;--text:#fafafa;--muted:#a1a1aa;--dim:#71717a;--text-2:#d4d4d8;--line:rgba(255,255,255,.09);--line-2:rgba(255,255,255,.15);
   --fg-rgb:255 255 255;--bg-rgb:9 9 11;--accent:#b8ccf4;--solid:#fafafa;--solid-hover:#fff;--on-solid:#09090b;color:var(--text)}

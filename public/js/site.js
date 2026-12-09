@@ -95,87 +95,100 @@
     requestAnimationFrame(image);
   }
 
-  // ---------- Noël : neige posée, stalactites et givre (voir base.css, .neige) ----------
-  // Une couche de neige bosselée sur le haut des boutons, des cartes et de la barre, des
-  // stalactites sous la barre, du givre dans ses coins. Statique : aussi avec les animations
-  // réduites. Les éléments ajoutés plus tard (liste des patch notes remplacée) en reçoivent aussi.
+  // ---------- Noël : de la glace (voir base.css, .glace) ----------
+  // Les boutons, les cartes et la barre deviennent des blocs de glace : arêtes givrées lumineuses
+  // (CSS), et par-dessus un dessin propre à chaque bloc : de fines facettes cristallines, du givre
+  // qui pousse dans un ou deux coins, une fissure. Au fond de la page, un réseau de lignes de
+  // cristal à peine visible. Statique (le reflet au survol suit les animations réduites).
   if (saison === "xmas") {
-    const CIBLES = ".nav-in, .btn.play, .btn.lg, .dl-card, .pn-card, .hero-shot, .pn-barre, .foot, .shop-tile, .shop-feat";
+    const CIBLES = ".nav-in, .btn.play, .btn.lg, .dl-card, .pn-card, .hero-shot, .pn-barre, .foot, .shop-tile, .shop-feat, .menu";
     const SVG = "http://www.w3.org/2000/svg";
-    // Bord bosselé : des bosses de hauteur et de largeur variées, un bas plat (posé sur l'élément)
-    // Repères (unités du dessin, 1 = 1 px) : le bord haut de l'élément est à y = 18 ; la neige
-    // déborde de 4 px dessus, ses bosses montent jusqu'à 6 à 12 px au-dessus, des gouttes pendent
-    const couche = (largeur, petit) => {
-      const bord = 18, bas = bord + 4, ampli = petit ? 0.55 : 1;
-      let x = 0, d = `M0 ${bas} L0 ${bord - 3 * ampli}`;
-      while (x < largeur) {
-        const w = (14 + Math.random() * 30) * (petit ? 0.7 : 1), fin = Math.min(largeur, x + w);
-        const haut = bord - (6 + Math.random() * 7) * ampli;
-        // une bosse arrondie (deux courbes), qui retombe un peu au creux
-        d += ` C${x + (fin - x) * 0.15} ${haut} ${x + (fin - x) * 0.85} ${haut} ${fin} ${bord - (2 + Math.random() * 2) * ampli}`;
-        x = fin;
-      }
-      d += ` L${largeur} ${bas}`;
-      // le dessous suit le bord, avec quelques coulures
-      let gx = largeur;
-      while (gx > 0) {
-        const pas = 18 + Math.random() * 50;
-        gx = Math.max(0, gx - pas);
-        if (Math.random() < 0.45 && gx > 6) {
-          const gw = 2.5 + Math.random() * 3, gl = 3 + Math.random() * 5;
-          d += ` L${gx + gw} ${bas} Q${gx} ${bas + gl * 2} ${gx - gw} ${bas}`;
+    const hasard = (a, b) => a + Math.random() * (b - a);
+    // Givre : des branches qui partent d'un coin et se divisent (comme sur une vitre gelée)
+    const givre = (x, y, angle, long, prof, d) => {
+      const x2 = x + Math.cos(angle) * long, y2 = y + Math.sin(angle) * long;
+      d.push(`M${x.toFixed(1)} ${y.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`);
+      if (prof <= 0 || long < 3) return;
+      // petites aiguilles le long de la branche
+      for (let k = 1; k <= 3; k++) {
+        const t = k / 4, px = x + (x2 - x) * t, py = y + (y2 - y) * t, l = long * hasard(0.18, 0.32);
+        for (const s of [-1, 1]) {
+          const a = angle + s * hasard(0.7, 1.1);
+          d.push(`M${px.toFixed(1)} ${py.toFixed(1)}l${(Math.cos(a) * l).toFixed(1)} ${(Math.sin(a) * l).toFixed(1)}`);
         }
       }
-      return d + ` L0 ${bas} Z`;
+      givre(x2, y2, angle + hasard(-0.6, -0.25), long * hasard(0.5, 0.68), prof - 1, d);
+      givre(x2, y2, angle + hasard(0.25, 0.6), long * hasard(0.5, 0.68), prof - 1, d);
     };
-    const enneiger = (el) => {
-      // déjà enneigé, ou sous la neige d'un parent (bouton de la barre du haut)
-      if (el.querySelector(":scope > .neige") || el.parentElement?.closest(".nav-in")) return;
+    const dessiner = (L, H, petit) => {
+      const facettes = [], cristal = [];
+      if (!petit) {
+        // facettes : quelques lignes fines entre des points des bords, et une fissure
+        const bord = () => {
+          const c = Math.floor(Math.random() * 4);
+          return c === 0 ? [hasard(0, L), 0] : c === 1 ? [L, hasard(0, H)] : c === 2 ? [hasard(0, L), H] : [0, hasard(0, H)];
+        };
+        for (let k = 0; k < Math.min(5, 2 + L / 220); k++) {
+          const [a, b] = [bord(), bord()];
+          const m = [hasard(L * 0.2, L * 0.8), hasard(H * 0.2, H * 0.8)];
+          facettes.push(`M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${m[0].toFixed(1)} ${m[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`);
+        }
+      }
+      // givre dans un coin du haut (parfois les deux), petit pour ne pas couvrir le texte
+      const coins = [[0, 0, 0.5], [L, 0, Math.PI - 0.5]];
+      const n = petit ? 1 : Math.random() < 0.35 ? 2 : 1;
+      for (const [x, y, a] of coins.sort(() => Math.random() - 0.5).slice(0, n)) {
+        const taille = Math.min(petit ? 12 : 30, H * 0.35, L * 0.12);
+        for (let b = 0; b < 3; b++) givre(x, y, a + (b - 1) * 0.42 + hasard(-0.12, 0.12), taille * hasard(0.55, 1), petit ? 1 : 2, cristal);
+      }
+      return { facettes: facettes.join(""), cristal: cristal.join("") };
+    };
+    const glacer = (el) => {
+      if (el.querySelector(":scope > .glace-dessin")) return;
       const r = el.getBoundingClientRect();
-      if (r.width < 40) return;
-      const cs = getComputedStyle(el);
-      if (cs.position === "static") el.style.position = "relative";
-      // élément qui coupe ce qui dépasse : la neige se pose à l'intérieur
-      const dedans = cs.overflow === "hidden" || cs.overflowY === "hidden";
-      const L = Math.round(r.width);
+      if (r.width < 40 || r.height < 20) return;
+      if (getComputedStyle(el).position === "static") el.style.position = "relative";
+      el.classList.add("glace");
+      const petit = el.classList.contains("btn") || r.height < 70;
+      const L = Math.round(r.width), H = Math.round(r.height);
+      const { facettes, cristal } = dessiner(L, H, petit);
       const svg = document.createElementNS(SVG, "svg");
-      svg.setAttribute("class", "neige" + (dedans ? " dedans" : ""));
+      svg.setAttribute("class", "glace-dessin");
       svg.setAttribute("aria-hidden", "true");
-      svg.setAttribute("viewBox", `0 0 ${L} 34`);
+      svg.setAttribute("viewBox", `0 0 ${L} ${H}`);
       svg.setAttribute("preserveAspectRatio", "none");
-      const chemin = document.createElementNS(SVG, "path");
-      chemin.setAttribute("d", couche(L, el.classList.contains("btn")));
-      svg.append(chemin);
+      svg.innerHTML = `<path class="facettes" d="${facettes}"/><path class="cristal" d="${cristal}"/>`;
       el.prepend(svg);
-      // la barre du haut : stalactites dessous et givre dans les coins
-      if (el.classList.contains("nav-in")) {
-        const glace = document.createElementNS(SVG, "svg");
-        glace.setAttribute("class", "stalactites");
-        glace.setAttribute("aria-hidden", "true");
-        glace.setAttribute("viewBox", `0 0 ${L} 18`);
-        glace.setAttribute("preserveAspectRatio", "none");
-        let d = "";
-        for (let x = 22; x < L - 22; x += 14 + Math.random() * 40) {
-          const w = 2 + Math.random() * 3, l = 5 + Math.random() * 12;
-          d += `M${x - w} 0 L${x} ${l} L${x + w} 0 Z `;
-        }
-        const p = document.createElementNS(SVG, "path");
-        p.setAttribute("d", d);
-        glace.append(p);
-        el.append(glace);
-        const givre = document.createElement("span");
-        givre.className = "givre";
-        givre.setAttribute("aria-hidden", "true");
-        el.append(givre);
-      }
     };
-    const tout = (racine) => racine.querySelectorAll?.(CIBLES).forEach(enneiger);
+    // Fond : un réseau de cristal (triangles), très léger, fixe derrière la page
+    const reseau = () => {
+      const L = 1600, H = 1000, pas = 120, pts = [];
+      for (let y = -pas; y <= H + pas; y += pas)
+        for (let x = -pas; x <= L + pas; x += pas) pts.push([x + hasard(-40, 40), y + hasard(-40, 40)]);
+      const cols = Math.round((L + 2 * pas) / pas) + 1;
+      let d = "";
+      pts.forEach((p, k) => {
+        // une partie des liens seulement : le réseau reste ouvert, comme des arêtes de cristal
+        const droite = pts[k + 1], bas = pts[k + cols], diag = pts[k + cols + 1];
+        for (const q of [droite, bas, diag]) if (q && (k + 1) % cols && Math.random() < 0.42)
+          d += `M${p[0].toFixed(0)} ${p[1].toFixed(0)}L${q[0].toFixed(0)} ${q[1].toFixed(0)}`;
+      });
+      const svg = document.createElementNS(SVG, "svg");
+      svg.setAttribute("class", "glace-reseau");
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("viewBox", `0 0 ${L} ${H}`);
+      svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+      svg.innerHTML = `<path d="${d}"/>`;
+      document.body.prepend(svg);
+    };
+    const tout = (racine) => racine.querySelectorAll?.(CIBLES).forEach(glacer);
     const lancer = () => {
+      reseau();
       tout(document);
       new MutationObserver((ms) => {
         for (const m of ms) for (const n of m.addedNodes) {
-          if (n.nodeType !== 1 || n.classList?.contains("neige")) continue;
-          if (n.matches(CIBLES)) enneiger(n);
+          if (n.nodeType !== 1 || n.classList?.contains("glace-dessin")) continue;
+          if (n.matches(CIBLES)) glacer(n);
           tout(n);
         }
       }).observe(document.body, { childList: true, subtree: true });
