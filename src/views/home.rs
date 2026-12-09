@@ -200,8 +200,8 @@ fn capture(p: &Page, nom: &str, alt: &str, chargement: &str) -> Markup {
     let dir = p.lang.screens_dir();
     let v = layout::ASSET_VERSION.as_str();
     html! {
-        img.th-dark src=(format!("/assets/screens/{dir}/{nom}.png?v={v}")) alt=(alt) width="1180" height="720" loading=(chargement) fetchpriority=[(chargement == "eager").then_some("high")];
-        img.th-light src=(format!("/assets/screens/{dir}/light/{nom}.png?v={v}")) alt=(alt) width="1180" height="720" loading="lazy";
+        img.th-dark src=(format!("/assets/screens/{dir}/{nom}.webp?v={v}")) alt=(alt) width="1180" height="720" loading=(chargement) fetchpriority=[(chargement == "eager").then_some("high")];
+        img.th-light src=(format!("/assets/screens/{dir}/light/{nom}.webp?v={v}")) alt=(alt) width="1180" height="720" loading="lazy";
     }
 }
 
@@ -466,5 +466,24 @@ fn faq(p: &Page) -> Markup {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Chaque capture PNG a sa copie WebP (celle que montre l'accueil) : voir le README.
+    #[test]
+    fn captures_webp() {
+        fn parcourir(dossier: &std::path::Path) {
+            for entree in std::fs::read_dir(dossier).unwrap().flatten() {
+                let chemin = entree.path();
+                if chemin.is_dir() {
+                    parcourir(&chemin);
+                } else if chemin.extension().is_some_and(|e| e == "png") {
+                    assert!(chemin.with_extension("webp").exists(), "WebP manquant pour {}", chemin.display());
+                }
+            }
+        }
+        parcourir(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/public/assets/screens")));
     }
 }

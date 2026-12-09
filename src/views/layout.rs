@@ -38,6 +38,10 @@ static VERIFS: LazyLock<(Option<String>, Option<String>, Option<String>)> = Lazy
 /// Serveur Discord de Mistly.
 /// Lien Discord affiché partout (site, launcher, mod) : le sous-domaine `discord.` renvoie vers
 /// l'invitation du moment (`DISCORD_INVITE`), qu'on peut changer sans toucher aux liens.
+/// Script en ligne du <head> (thème et saison avant le premier affichage, sans flash). Autorisé
+/// par la CSP grâce à son empreinte (`main::csp`) : le modifier ne demande rien d'autre.
+pub const SCRIPT_TETE: &str = "document.documentElement.classList.add('js');try{var m=document.cookie.match(/(?:^|; )mistly-theme=(light|dark)/),t=m?m[1]:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}try{var q=new URLSearchParams(location.search).get('season'),mo=new Date().getMonth(),s=q||(mo===11?'xmas':mo===9?'halloween':'');if(!q&&s&&localStorage.getItem('season-off')===s){document.documentElement.dataset.seasonOff=s;s=''}if(s==='xmas'||s==='halloween')document.documentElement.dataset.season=s}catch(e){}";
+
 pub const DISCORD_URL: &str = "https://discord.mistly.cc";
 /// Adresse e-mail de contact de Mistly.
 pub const CONTACT_EMAIL: &str = "hi@mistly.cc";
@@ -238,7 +242,7 @@ pub fn render(p: &Page, head: Head, main: Markup) -> Markup {
                 // Le thème choisi (clair ou sombre) est posé avant l'affichage, sans clignotement ;
                 // la saison aussi (tout décembre : Noël, tout octobre : Halloween, à la date du
                 // visiteur ; `?season=xmas|halloween|none` pour essayer)
-                script { (PreEscaped("document.documentElement.classList.add('js');try{var m=document.cookie.match(/(?:^|; )mistly-theme=(light|dark)/),t=m?m[1]:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}try{var q=new URLSearchParams(location.search).get('season'),mo=new Date().getMonth(),s=q||(mo===11?'xmas':mo===9?'halloween':'');if(!q&&s&&localStorage.getItem('season-off')===s){document.documentElement.dataset.seasonOff=s;s=''}if(s==='xmas'||s==='halloween')document.documentElement.dataset.season=s}catch(e){}")) }
+                script { (PreEscaped(SCRIPT_TETE)) }
                 @for js in head.scripts { script src=(format!("{js}?v={v}")) defer {} }
                 script src=(format!("/js/site.js?v={v}")) defer {}
             }

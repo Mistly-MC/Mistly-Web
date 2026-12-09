@@ -248,7 +248,7 @@
         });
       });
       const pt = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
-      const sortes = ["clair", "vif", "sombre", "vide", "clair", "vide"];
+      const sortes = ["clair", "vif", "sombre", "pale", "clair", "pale"];
       let eclats = "";
       for (let k = 0; k < n; k++) {
         const p = rayons[k], q = rayons[(k + 1) % n];
@@ -257,11 +257,13 @@
           const poly = i < 0 ? [[x0, y0], p[0], q[0]] : [p[i], p[i + 1], q[i + 1], q[i]];
           const cx = poly.reduce((s, v) => s + v[0], 0) / poly.length, cy = poly.reduce((s, v) => s + v[1], 0) / poly.length;
           const d = Math.hypot(cx - x0, cy - y0) || 1;
-          const pousse = (i + 2) * hasard(0.35, 0.8);
+          // les éclats s'écartent nettement (plus loin du centre = plus loin), et rétrécissent un
+          // peu : on voit le fond entre eux, comme une vitre vraiment cassée
+          const pousse = (i + 2) * hasard(0.9, 1.5);
           const dx = ((cx - x0) / d) * pousse, dy = ((cy - y0) / d) * pousse;
           const tour = hasard(-2.5, 2.5) * (i < 1 ? 1.6 : 1);
           const sorte = sortes[Math.floor(Math.random() * sortes.length)];
-          eclats += `<polygon class="eclat ${sorte}" points="${poly.map(pt).join(" ")}" data-t="translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) rotate(${tour.toFixed(2)}deg)"/>`;
+          eclats += `<polygon class="eclat ${sorte}" points="${poly.map(pt).join(" ")}" data-t="translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) rotate(${tour.toFixed(2)}deg) scale(${hasard(0.9, 0.95).toFixed(3)})"/>`;
         }
       }
       const rayon = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
@@ -269,7 +271,7 @@
       const g = document.createElementNS(SVG, "g");
       g.setAttribute("class", "eclats");
       g.setAttribute("clip-path", `url(#${id})`);
-      g.innerHTML = `<clipPath id="${id}"><rect width="${L}" height="${H}" rx="${Math.min(rayon, H / 2)}"/></clipPath>${eclats}`;
+      g.innerHTML = `<clipPath id="${id}"><rect width="${L}" height="${H}" rx="${Math.min(rayon, H / 2)}"/></clipPath><rect class="trou" width="${L}" height="${H}"/>${eclats}`;
       fondre(svg);
       svg.append(g);
       requestAnimationFrame(() => requestAnimationFrame(() => {

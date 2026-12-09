@@ -28,12 +28,15 @@
   const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const DUREE = 3500;
 
-  // Les autres captures se chargent dès qu'on approche, pour que le changement soit immédiat
-  let precharge = false;
+  // Les autres captures se chargent dès qu'on approche, pour que le changement soit immédiat :
+  // seulement celles du thème affiché (l'autre attendrait pour rien ; voir .th-dark / .th-light)
+  const precharges = new Set();
   const precharger = () => {
-    if (precharge) return;
-    precharge = true;
-    sim.querySelectorAll("img[loading=lazy]").forEach(i => { i.loading = "eager"; });
+    const r = document.documentElement.dataset.theme;
+    const theme = r === "light" || (r !== "dark" && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+    if (precharges.has(theme)) return;
+    precharges.add(theme);
+    sim.querySelectorAll(`img.th-${theme}[loading=lazy]`).forEach(i => { i.loading = "eager"; });
   };
   sim.addEventListener("pointerenter", precharger);
   sim.addEventListener("focusin", precharger);

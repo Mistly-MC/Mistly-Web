@@ -112,9 +112,14 @@ async fn verifier(reponse: reqwest::Result<reqwest::Response>, quoi: &str) -> Re
 }
 
 /// Clé RSA d'un `.pem` (PKCS#1 « RSA PRIVATE KEY », celui que donne GitHub, ou PKCS#8).
+/// Accepte aussi la clé collée sur une ligne : retours à la ligne écrits `\n`, ou remplacés par des
+/// espaces (ce que font certains champs de variables, Coolify compris).
 fn cle_privee(pem: &str) -> Option<RsaKeyPair> {
     let pem = pem.replace("\\n", "\n");
-    let base64: String = pem.lines().map(str::trim).filter(|l| !l.starts_with("-----")).collect();
+    // le contenu entre « -----BEGIN … KEY----- » et « -----END … KEY----- », sans les espaces
+    let debut = pem.find("-----BEGIN").and_then(|i| pem[i + 10..].find("-----").map(|j| i + 10 + j + 5)).unwrap_or(0);
+    let fin = pem.find("-----END").unwrap_or(pem.len());
+    let base64: String = pem.get(debut..fin)?.chars().filter(|c| !c.is_whitespace()).collect();
     let der = STANDARD.decode(base64).ok()?;
     RsaKeyPair::from_der(&der).or_else(|_| RsaKeyPair::from_pkcs8(&der)).ok()
 }
@@ -139,6 +144,8 @@ mod tests {
         };
         let pem = String::from_utf8(sortie.stdout).unwrap().trim().replace('\n', "\\n");
         let cle = cle_privee(&pem).expect("clé PKCS#1");
+        // collée sur une ligne, retours à la ligne devenus des espaces (Coolify)
+        assert!(cle_privee(&pem.replace("\\n", " ")).is_some());
         let publique = cle.public_key().as_ref().to_vec();
         let app = App { id: "123".into(), cle, jetons: Mutex::default() };
         let jwt = app.jwt().unwrap();
