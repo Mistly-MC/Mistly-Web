@@ -223,25 +223,8 @@ main,.foot{position:relative;z-index:1}
 .glace{isolation:isolate;border-color:rgb(var(--glace) / .34)!important;
   box-shadow:inset 0 1px 0 rgb(var(--glace-vive) / .55),inset 1px 0 0 rgb(var(--glace-vive) / .14),inset 0 0 26px rgb(var(--glace) / .1),
     0 0 0 1px rgb(var(--glace) / .1),0 0 24px -8px rgb(var(--glace) / .45)!important}
-/* au survol : pas de reflet qui passe, mais une lueur froide qui suit le curseur sous la glace
-   (--mx/--my, posés par site.js) et la glace qui se fissure depuis le point d'entrée (.fissure) */
-.glace::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;
-  background:radial-gradient(180px circle at var(--mx,50%) var(--my,50%),rgb(var(--glace-vive) / .11),rgb(var(--glace) / .04) 45%,transparent 70%);
-  opacity:0;transition:opacity .4s}
-.glace:hover::after{opacity:1}
-.glace-dessin path.fissure{vector-effect:none}
-.glace-dessin .fissure{stroke:rgb(var(--glace-vive) / .5);stroke-width:1;stroke-dasharray:1;stroke-dashoffset:1;
-  filter:drop-shadow(0 0 1.5px rgb(var(--glace) / .9));transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1),opacity .9s}
-.glace-dessin .fissure.fine{stroke:rgb(var(--glace-vive) / .26);stroke-width:.7;transition-delay:.12s,0s}
-.glace-dessin .fissure.ouverte{stroke-dashoffset:0}
-.glace-dessin .fissure.fond{opacity:0}
-.glace-dessin .impact{fill:rgb(var(--glace-vive) / .5);filter:blur(1.5px);transition:opacity .9s}
-.glace-dessin .impact.fond{opacity:0}
-.btn.play.glace .fissure,.dl-card.main.glace .fissure{stroke:rgb(70 110 180 / .6);filter:none}
-.btn.play.glace .impact,.dl-card.main.glace .impact{fill:rgb(70 110 180 / .5)}
-.btn.play.glace .fissure.fine,.dl-card.main.glace .fissure.fine{stroke:rgb(70 110 180 / .3)}
-/* éléments qui ont déjà leur ::after (ombre des tuiles de la boutique) : pas de reflet */
-.shop-tile.glace::after,.shop-feat.glace::after{background:linear-gradient(180deg,transparent 30%,rgb(6 9 20 / .85));transition:none}
+/* au survol : la glace se fissure depuis le point d'entrée (.fissure) ; un bouton éclate comme
+   une vitre (.eclats, voir site.js) */
 .glace-dessin{position:absolute!important;inset:0;width:100%;height:100%;max-width:none;pointer-events:none;z-index:-1;overflow:visible}
 .glace-dessin path{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round}
 .glace-dessin .facettes{stroke:rgb(var(--glace-vive) / .13);stroke-width:.8}
@@ -250,6 +233,31 @@ main,.foot{position:relative;z-index:1}
 .btn.play.glace{background:linear-gradient(180deg,#f7fbff 0%,#dcecff 55%,#c6ddf8 100%);border-color:#e8f3ff!important;color:#0b1426;
   box-shadow:inset 0 1px 0 #fff,inset 0 -6px 14px rgb(120 160 220 / .25),0 0 0 1px rgb(var(--glace) / .25),0 8px 26px -10px rgb(150 200 255 / .65)!important}
 .btn.play.glace .cristal{stroke:rgb(90 130 200 / .45);filter:none}
+/* fissure (cartes) : des traits qui se dessinent depuis le point d'entrée, puis fondent */
+.glace-dessin path.fissure{vector-effect:none}
+.glace-dessin .fissure{stroke:rgb(var(--glace-vive) / .5);stroke-width:1;stroke-dasharray:1;stroke-dashoffset:1;
+  filter:drop-shadow(0 0 1.5px rgb(var(--glace) / .9));transition:stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1),opacity .9s}
+.glace-dessin .fissure.fine{stroke:rgb(var(--glace-vive) / .26);stroke-width:.7;transition-delay:.12s,0s}
+.glace-dessin .fissure.ouverte{stroke-dashoffset:0}
+.glace-dessin .fissure.fond{opacity:0}
+.glace-dessin .impact{fill:rgb(var(--glace-vive) / .5);filter:blur(1.5px);transition:opacity .9s}
+.glace-dessin .impact.fond{opacity:0}
+.dl-card.main.glace .fissure{stroke:rgb(70 110 180 / .6);filter:none}
+.dl-card.main.glace .impact{fill:rgb(70 110 180 / .5)}
+.dl-card.main.glace .fissure.fine{stroke:rgb(70 110 180 / .3)}
+/* vitre brisée (boutons) : des éclats teintés différemment, aux arêtes vives, qui s'écartent un
+   peu du point d'impact ; ils se recollent et disparaissent quand la souris part */
+.glace-dessin .eclat{stroke:rgb(var(--glace-vive) / .75);stroke-width:.8;stroke-linejoin:round;opacity:0;fill:transparent;
+  transform-box:fill-box;transform-origin:center;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .18s}
+.glace-dessin .eclats.ouverts .eclat{opacity:1}
+.glace-dessin .eclats.part .eclat{opacity:0;transform:none!important;transition:transform .3s ease-in,opacity .35s}
+.glace-dessin .eclat.clair{fill:rgb(255 255 255 / .09)}
+.glace-dessin .eclat.vif{fill:rgb(var(--glace-vive) / .16)}
+.glace-dessin .eclat.sombre{fill:rgb(0 10 30 / .22)}
+.btn.play.glace .eclat{stroke:rgb(60 100 175 / .6)}
+.btn.play.glace .eclat.clair{fill:rgb(255 255 255 / .55)}
+.btn.play.glace .eclat.vif{fill:rgb(120 165 230 / .2)}
+.btn.play.glace .eclat.sombre{fill:rgb(40 80 150 / .13)}
 /* fond : réseau de cristal, fixe, presque invisible */
 .glace-reseau{position:fixed;inset:0;width:100%;height:100%;max-width:none;pointer-events:none;z-index:0;opacity:.09;
   -webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 20%,transparent 85%);mask-image:radial-gradient(ellipse 80% 70% at 50% 40%,#000 20%,transparent 85%)}
@@ -278,3 +286,6 @@ main,.foot{position:relative;z-index:1}
   :root:not([data-theme="dark"]) .theme-toggle .sun{display:block}
   :root:not([data-theme="dark"]) .theme-toggle .moon{display:none}
 }
+/* vitre brisée en clair : des éclats bleutés plutôt que gris */
+:root[data-theme="light"] .glace-dessin .eclat.sombre{fill:rgb(60 100 170 / .1)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .glace-dessin .eclat.sombre{fill:rgb(60 100 170 / .1)}}

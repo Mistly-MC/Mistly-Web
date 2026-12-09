@@ -103,7 +103,7 @@
   // où la souris est entrée (pas sur les boutons, ni avec les animations réduites). Le dessin
   // passe derrière le texte (base.css) : la décoration ne gêne jamais la lecture.
   if (saison === "xmas") {
-    const CIBLES = ".nav-in, .btn.play, .btn.lg, .dl-card, .pn-card, .hero-shot, .pn-barre, .foot, .shop-tile, .shop-feat, .menu";
+    const CIBLES = ".nav-in, .btn, .dl-card, .pn-card, .hero-shot, .pn-barre, .foot, .shop-tile, .shop-feat, .menu";
     const SVG = "http://www.w3.org/2000/svg";
     const hasard = (a, b) => a + Math.random() * (b - a);
     // Givre : des branches qui partent d'un coin et se divisent (comme sur une vitre gelée)
@@ -164,18 +164,9 @@
       svg.dataset.h = H;
       el.prepend(svg);
       if (reduce) return;
-      let image = 0;
-      el.addEventListener("pointermove", (e) => {
-        if (image) return;
-        image = requestAnimationFrame(() => {
-          image = 0;
-          const b = el.getBoundingClientRect();
-          el.style.setProperty("--mx", `${e.clientX - b.left}px`);
-          el.style.setProperty("--my", `${e.clientY - b.top}px`);
-        });
-      });
-      // pas de fissure sur les boutons : un appel à l'action reste net
-      if (!el.classList.contains("btn")) el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && fissurer(el, svg, e));
+      // un bouton éclate comme une vitre ; une carte se fissure
+      const bouton = el.classList.contains("btn");
+      el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && (bouton ? briser : fissurer)(el, svg, e));
       el.addEventListener("pointerleave", () => fondre(svg));
     };
     // Fissure : depuis le point d'entrée de la souris, des branches brisées qui rayonnent (avec
@@ -235,7 +226,58 @@
       svg.append(g);
       requestAnimationFrame(() => requestAnimationFrame(() => g.querySelectorAll(".fissure").forEach((f) => f.classList.add("ouverte"))));
     };
-    const fondre = (svg) => svg.querySelectorAll(".fissures:not(.part)").forEach((g) => {
+    // Vitre brisée : des rayons partent du point d'impact jusqu'au-delà des bords, coupés par des
+    // anneaux irréguliers ; chaque case entre deux rayons et deux anneaux devient un éclat (teinte
+    // au hasard), poussé un peu vers l'extérieur et tourné d'un rien. Le tout est découpé à la forme
+    // du bouton (coins arrondis compris) ; le texte reste au-dessus.
+    let numero = 0;
+    const briser = (el, svg, e) => {
+      const b = el.getBoundingClientRect();
+      const L = +svg.dataset.l, H = +svg.dataset.h;
+      const x0 = ((e.clientX - b.left) / b.width) * L, y0 = ((e.clientY - b.top) / b.height) * H;
+      const loin = Math.hypot(Math.max(x0, L - x0), Math.max(y0, H - y0)) * 1.3;
+      const n = 8 + Math.floor(Math.random() * 4);
+      const anneaux = [hasard(0.07, 0.12), hasard(0.2, 0.28), hasard(0.4, 0.55), 1].map((r) => r * loin);
+      // rayons : un point par anneau, un peu décalé (une cassure n'est jamais droite)
+      const debut = hasard(0, Math.PI * 2);
+      const rayons = Array.from({ length: n }, (_, k) => {
+        const a0 = debut + (k / n) * Math.PI * 2 + hasard(-0.22, 0.22);
+        return anneaux.map((r, i) => {
+          const a = a0 + (i ? hasard(-0.12, 0.12) : 0);
+          return [x0 + Math.cos(a) * r, y0 + Math.sin(a) * r];
+        });
+      });
+      const pt = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+      const sortes = ["clair", "vif", "sombre", "vide", "clair", "vide"];
+      let eclats = "";
+      for (let k = 0; k < n; k++) {
+        const p = rayons[k], q = rayons[(k + 1) % n];
+        for (let i = -1; i < anneaux.length - 1; i++) {
+          // le cœur : des petits triangles autour de l'impact
+          const poly = i < 0 ? [[x0, y0], p[0], q[0]] : [p[i], p[i + 1], q[i + 1], q[i]];
+          const cx = poly.reduce((s, v) => s + v[0], 0) / poly.length, cy = poly.reduce((s, v) => s + v[1], 0) / poly.length;
+          const d = Math.hypot(cx - x0, cy - y0) || 1;
+          const pousse = (i + 2) * hasard(0.35, 0.8);
+          const dx = ((cx - x0) / d) * pousse, dy = ((cy - y0) / d) * pousse;
+          const tour = hasard(-2.5, 2.5) * (i < 1 ? 1.6 : 1);
+          const sorte = sortes[Math.floor(Math.random() * sortes.length)];
+          eclats += `<polygon class="eclat ${sorte}" points="${poly.map(pt).join(" ")}" data-t="translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) rotate(${tour.toFixed(2)}deg)"/>`;
+        }
+      }
+      const rayon = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+      const id = `vitre-${++numero}`;
+      const g = document.createElementNS(SVG, "g");
+      g.setAttribute("class", "eclats");
+      g.setAttribute("clip-path", `url(#${id})`);
+      g.innerHTML = `<clipPath id="${id}"><rect width="${L}" height="${H}" rx="${Math.min(rayon, H / 2)}"/></clipPath>${eclats}`;
+      fondre(svg);
+      svg.append(g);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        g.classList.add("ouverts");
+        g.querySelectorAll(".eclat").forEach((f) => { f.style.transform = f.dataset.t; });
+      }));
+    };
+    const fondre = (svg) => svg.querySelectorAll(".fissures:not(.part), .eclats:not(.part)").forEach((g) => {
       g.classList.add("part");
       g.querySelectorAll(".fissure, .impact").forEach((f) => f.classList.add("fond"));
       setTimeout(() => g.remove(), 950);
