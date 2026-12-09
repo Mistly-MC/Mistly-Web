@@ -186,7 +186,7 @@ fn milliers(p: &Page, n: u64) -> String {
     let chiffres = n.to_string();
     let mut out = String::new();
     for (i, c) in chiffres.chars().enumerate() {
-        if i > 0 && (chiffres.len() - i) % 3 == 0 {
+        if i > 0 && (chiffres.len() - i).is_multiple_of(3) {
             out.push_str(sep);
         }
         out.push(c);
@@ -307,11 +307,14 @@ fn cellule(icon: Markup, title: &str, text: &str) -> Markup {
     }
 }
 
+/// Pastille de la pile : texte et couleur facultative
+type Pastille<'a> = (&'a str, Option<&'a str>);
+
 /// Compatibilité, présentée comme une liste de technologies : une ligne par sujet, des pastilles.
 fn pile(p: &Page) -> Markup {
     let tr = p.tr;
     let langues: Vec<&str> = crate::i18n::Lang::ALL.iter().map(|l| l.tr().lang_name.as_str()).collect();
-    let lignes: [(&str, Vec<(&str, Option<&str>)>); 4] = [
+    let lignes: [(&str, Vec<Pastille>); 4] = [
         (&tr.stack_loaders, LOADERS.iter().map(|l| (*l, None)).collect()),
         (&tr.load_sources, vec![("Modrinth", Some("#1bd96a")), ("CurseForge", Some("#f16436"))]),
         (&tr.stack_system, vec![("Windows 10", None), ("Windows 11", None), ("Linux x86_64", None), ("Java auto", None)]),

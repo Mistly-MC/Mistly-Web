@@ -101,10 +101,13 @@ struct Base {
     conversations: HashMap<String, Conversation>,
 }
 
+/// Envoi récent : date, destinataire, texte
+type Envoye = (u64, String, String);
+
 pub struct Messages {
     base: Mutex<Base>,
     /// envois récents par joueur (anti-spam), en mémoire seulement : date et destinataire avec le texte
-    envois: Mutex<HashMap<String, Vec<(u64, String, String)>>>,
+    envois: Mutex<HashMap<String, Vec<Envoye>>>,
     /// pénalités de l'anti-spam par joueur : (excès d'affilée, fin de l'attente, dernier excès)
     penalites: Mutex<HashMap<String, (u32, u64, u64)>>,
     fichier: Option<PathBuf>,
@@ -189,10 +192,10 @@ impl Messages {
         }
         let t = maintenant();
         // en pleine attente : refusé, sans allonger l'attente
-        if let Some(&(_, fin, _)) = self.penalites.lock().unwrap().get(de) {
-            if t < fin {
-                return Envoi::TropVite(fin - t);
-            }
+        if let Some(&(_, fin, _)) = self.penalites.lock().unwrap().get(de)
+            && t < fin
+        {
+            return Envoi::TropVite(fin - t);
         }
         if let Some(s) = self.exces(de, a, &texte, t) {
             return Envoi::TropVite(self.penaliser(de, s, t));

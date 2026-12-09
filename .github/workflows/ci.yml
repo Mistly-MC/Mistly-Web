@@ -1,0 +1,24 @@
+# Vérification de chaque PR et de chaque push sur main : clippy (un avertissement fait échouer)
+# et les tests. Pas de `cargo fmt` : le code du site n'est pas formaté par rustfmt.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test

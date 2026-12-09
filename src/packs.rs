@@ -65,10 +65,13 @@ const DEPENDANCES: &[&str] = &[
     "neoforge",
 ];
 
+/// Pack gardé en mémoire : JSON et date de création
+type EnMemoire = (Arc<Vec<u8>>, SystemTime);
+
 pub struct Packs {
     dossier: Option<PathBuf>,
     /// code → (JSON, créé le)
-    memoire: Mutex<HashMap<String, (Arc<Vec<u8>>, SystemTime)>>,
+    memoire: Mutex<HashMap<String, EnMemoire>>,
     /// (adresse, création ?) → (début de la fenêtre, compte)
     debits: Mutex<HashMap<(String, bool), (Instant, u32)>>,
 }

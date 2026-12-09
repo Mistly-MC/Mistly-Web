@@ -949,7 +949,7 @@ pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Qu
             .flatten()
             .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
             .collect();
-        fichiers.sort_by(|a, b| b.0.cmp(&a.0));
+        fichiers.sort_by_key(|f| std::cmp::Reverse(f.0));
         fichiers.truncate(60);
         let l: Vec<(std::time::SystemTime, serde_json::Value)> = fichiers
             .into_iter()
