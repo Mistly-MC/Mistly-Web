@@ -1092,7 +1092,7 @@ pub fn docs(d: &Diag) -> Markup {
                                 tr {
                                     td.m { span.verb.(methode.split('/').next().unwrap_or("").to_lowercase()) { (methode) } }
                                     td { code { (chemin) } p { (quoi) } }
-                                    td.who { span.tag.give { (qui) } }
+                                    td.acces { span.tag.give { (qui) } }
                                 }
                             }
                         }

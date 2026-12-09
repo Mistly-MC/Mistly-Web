@@ -355,6 +355,26 @@
     return () => dessinerCourbe(periode);
   };
 
+  // ---------- Fenêtre de confirmation ----------
+  let fenetre = null;
+  const demander = (message, action) => new Promise(resoudre => {
+    if (!fenetre) {
+      fenetre = document.createElement("dialog");
+      fenetre.className = "confirm";
+      fenetre.innerHTML = '<form method="dialog"><p class="confirm-t"></p><div class="confirm-b">'
+        + '<button class="btn" value="non">Cancel</button><button class="btn danger" value="oui"></button></div></form>';
+      // clic à côté de la fenêtre : annuler
+      fenetre.addEventListener("click", (e) => { if (e.target === fenetre) fenetre.close("non"); });
+      document.body.append(fenetre);
+    }
+    fenetre.querySelector(".confirm-t").textContent = message;
+    fenetre.querySelector('[value="oui"]').textContent = action && action.length < 40 ? action : "Confirm";
+    fenetre.returnValue = "";
+    fenetre.addEventListener("close", () => resoudre(fenetre.returnValue === "oui"), { once: true });
+    fenetre.showModal();
+    fenetre.querySelector('[value="non"]').focus();
+  });
+
   // ---------- Ce qui dépend de la page : branché au chargement et après chaque changement ----------
   const brancher = (racine) => {
     heads(racine);
@@ -365,9 +385,17 @@
         setTimeout(() => b.classList.remove("done"), 1200);
       });
     }));
-    // Confirmation avant les actions qui ne se défont pas
+    // Confirmation avant les actions qui ne se défont pas, dans une fenêtre de la page (pas la
+    // boîte du navigateur). Confirmé : le formulaire repart avec le même bouton.
     racine.querySelectorAll("form[data-confirm]").forEach(f => f.addEventListener("submit", (e) => {
-      if (!confirm(f.dataset.confirm)) e.preventDefault();
+      if (f.dataset.confirme === "1") { delete f.dataset.confirme; return; }
+      e.preventDefault();
+      const bouton = e.submitter;
+      demander(f.dataset.confirm, bouton?.textContent?.trim()).then(ok => {
+        if (!ok || !f.isConnected) return;
+        f.dataset.confirme = "1";
+        f.requestSubmit(bouton && bouton.form === f ? bouton : undefined);
+      });
     }));
     // Une règle choisie s'applique tout de suite
     racine.querySelectorAll("select[data-autosubmit]").forEach(s => s.addEventListener("change", () => s.form.requestSubmit()));
@@ -482,6 +510,7 @@
   document.addEventListener("input", (e) => { if (e.target.closest(".scroll form")) modifie = true; });
   document.addEventListener("submit", () => { modifie = false; });
   const occupe = () => {
+    if (fenetre?.open) return true;
     const actif = document.activeElement;
     if (actif && actif.closest(".scroll") && /^(INPUT|TEXTAREA|SELECT)$/.test(actif.tagName)) return true;
     if (actif?.isContentEditable) return true;
