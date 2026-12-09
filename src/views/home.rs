@@ -16,7 +16,7 @@
 use super::icons;
 use super::layout::{self, Head, Page};
 use crate::format;
-use crate::github::{Kind, Release};
+use crate::github::{Asset, Kind, Release};
 use maud::{Markup, html};
 
 /// Mod loaders proposés par le launcher.
@@ -24,7 +24,8 @@ const LOADERS: [&str; 6] = ["Forge", "NeoForge", "Fabric", "Quilt", "OptiFine", 
 
 /// `linux` : le visiteur est sous Linux, la version Linux passe devant (bouton blanc, carte
 /// recommandée) ; sinon Windows.
-pub fn render(p: &Page, latest: Option<&Release>, downloads: u64, linux: bool) -> Markup {
+/// `installateur` : le `Mistly-Setup` téléchargé par le bouton Installer, avec le tag de sa release.
+pub fn render(p: &Page, latest: Option<&Release>, installateur: Option<&(String, Asset)>, downloads: u64, linux: bool) -> Markup {
     let tr = p.tr;
     let main = html! {
         (hero(p, linux))
@@ -48,7 +49,7 @@ pub fn render(p: &Page, latest: Option<&Release>, downloads: u64, linux: bool) -
         (rayures())
         (horizon(p))
         (rayures())
-        (download(p, latest, linux))
+        (download(p, latest, installateur, linux))
         (rayures())
         (faq(p))
         (appel(p, linux))
@@ -367,7 +368,7 @@ fn horizon(p: &Page) -> Markup {
     }
 }
 
-fn download(p: &Page, latest: Option<&Release>, linux: bool) -> Markup {
+fn download(p: &Page, latest: Option<&Release>, installateur: Option<&(String, Asset)>, linux: bool) -> Markup {
     let tr = p.tr;
     let meta = |kind: Kind| -> Option<String> {
         let r = latest?;
@@ -392,7 +393,7 @@ fn download(p: &Page, latest: Option<&Release>, linux: bool) -> Markup {
                     a.dl-card.main[!linux] href="/download/setup" {
                         span.top { (icons::download()) (tr.inst_t) @if !linux { span.pill { (tr.recommended) } } }
                         span.txt { (tr.inst_p) }
-                        @if let Some(m) = meta(Kind::Setup) { span.m { (m) " · .exe" } }
+                        @if let Some((tag, a)) = installateur { span.m { (tag) " · " (format::size(tr, a.size)) " · .exe" } }
                     }
                     a.dl-card href="/download/portable" {
                         span.top { (icons::archive()) (tr.port_t) }
