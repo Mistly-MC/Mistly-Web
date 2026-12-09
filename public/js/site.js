@@ -95,6 +95,94 @@
     requestAnimationFrame(image);
   }
 
+  // ---------- Noël : neige posée, stalactites et givre (voir base.css, .neige) ----------
+  // Une couche de neige bosselée sur le haut des boutons, des cartes et de la barre, des
+  // stalactites sous la barre, du givre dans ses coins. Statique : aussi avec les animations
+  // réduites. Les éléments ajoutés plus tard (liste des patch notes remplacée) en reçoivent aussi.
+  if (saison === "xmas") {
+    const CIBLES = ".nav-in, .btn.play, .btn.lg, .dl-card, .pn-card, .hero-shot, .pn-barre, .foot, .shop-tile, .shop-feat";
+    const SVG = "http://www.w3.org/2000/svg";
+    // Bord bosselé : des bosses de hauteur et de largeur variées, un bas plat (posé sur l'élément)
+    // Repères (unités du dessin, 1 = 1 px) : le bord haut de l'élément est à y = 18 ; la neige
+    // déborde de 4 px dessus, ses bosses montent jusqu'à 6 à 12 px au-dessus, des gouttes pendent
+    const couche = (largeur, petit) => {
+      const bord = 18, bas = bord + 4, ampli = petit ? 0.55 : 1;
+      let x = 0, d = `M0 ${bas} L0 ${bord - 3 * ampli}`;
+      while (x < largeur) {
+        const w = (14 + Math.random() * 30) * (petit ? 0.7 : 1), fin = Math.min(largeur, x + w);
+        const haut = bord - (6 + Math.random() * 7) * ampli;
+        // une bosse arrondie (deux courbes), qui retombe un peu au creux
+        d += ` C${x + (fin - x) * 0.15} ${haut} ${x + (fin - x) * 0.85} ${haut} ${fin} ${bord - (2 + Math.random() * 2) * ampli}`;
+        x = fin;
+      }
+      d += ` L${largeur} ${bas}`;
+      // le dessous suit le bord, avec quelques coulures
+      let gx = largeur;
+      while (gx > 0) {
+        const pas = 18 + Math.random() * 50;
+        gx = Math.max(0, gx - pas);
+        if (Math.random() < 0.45 && gx > 6) {
+          const gw = 2.5 + Math.random() * 3, gl = 3 + Math.random() * 5;
+          d += ` L${gx + gw} ${bas} Q${gx} ${bas + gl * 2} ${gx - gw} ${bas}`;
+        }
+      }
+      return d + ` L0 ${bas} Z`;
+    };
+    const enneiger = (el) => {
+      // déjà enneigé, ou sous la neige d'un parent (bouton de la barre du haut)
+      if (el.querySelector(":scope > .neige") || el.parentElement?.closest(".nav-in")) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 40) return;
+      const cs = getComputedStyle(el);
+      if (cs.position === "static") el.style.position = "relative";
+      // élément qui coupe ce qui dépasse : la neige se pose à l'intérieur
+      const dedans = cs.overflow === "hidden" || cs.overflowY === "hidden";
+      const L = Math.round(r.width);
+      const svg = document.createElementNS(SVG, "svg");
+      svg.setAttribute("class", "neige" + (dedans ? " dedans" : ""));
+      svg.setAttribute("aria-hidden", "true");
+      svg.setAttribute("viewBox", `0 0 ${L} 34`);
+      svg.setAttribute("preserveAspectRatio", "none");
+      const chemin = document.createElementNS(SVG, "path");
+      chemin.setAttribute("d", couche(L, el.classList.contains("btn")));
+      svg.append(chemin);
+      el.prepend(svg);
+      // la barre du haut : stalactites dessous et givre dans les coins
+      if (el.classList.contains("nav-in")) {
+        const glace = document.createElementNS(SVG, "svg");
+        glace.setAttribute("class", "stalactites");
+        glace.setAttribute("aria-hidden", "true");
+        glace.setAttribute("viewBox", `0 0 ${L} 18`);
+        glace.setAttribute("preserveAspectRatio", "none");
+        let d = "";
+        for (let x = 22; x < L - 22; x += 14 + Math.random() * 40) {
+          const w = 2 + Math.random() * 3, l = 5 + Math.random() * 12;
+          d += `M${x - w} 0 L${x} ${l} L${x + w} 0 Z `;
+        }
+        const p = document.createElementNS(SVG, "path");
+        p.setAttribute("d", d);
+        glace.append(p);
+        el.append(glace);
+        const givre = document.createElement("span");
+        givre.className = "givre";
+        givre.setAttribute("aria-hidden", "true");
+        el.append(givre);
+      }
+    };
+    const tout = (racine) => racine.querySelectorAll?.(CIBLES).forEach(enneiger);
+    const lancer = () => {
+      tout(document);
+      new MutationObserver((ms) => {
+        for (const m of ms) for (const n of m.addedNodes) {
+          if (n.nodeType !== 1 || n.classList?.contains("neige")) continue;
+          if (n.matches(CIBLES)) enneiger(n);
+          tout(n);
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    };
+    document.readyState === "complete" ? lancer() : addEventListener("load", lancer);
+  }
+
   // ---------- ASCII qui bouge ----------
   const MONO = '"Geist Mono", ui-monospace, Menlo, Consolas, monospace';
   // Bruit de valeur 2D lissé, puis fractal (3 octaves)

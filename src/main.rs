@@ -100,6 +100,8 @@ pub struct AppState {
     pub github: Arc<github::GitHub>,
     /// Releases de Mistly Client, le mod en jeu (dépôt à part depuis la 0.3.8).
     pub client_releases: Arc<github::GitHub>,
+    /// Releases de l'installateur Windows (Mistly-Installer), pour les patch notes
+    pub installer_releases: Arc<github::GitHub>,
     /// Dernières exécutions GitHub Actions du launcher, du client et du site (page de statut).
     pub deploiements: Arc<deploiements::Deploiements>,
     /// Page de statut : vérifications des services, faites en arrière-plan.
@@ -185,6 +187,12 @@ async fn main() {
             env_or("CLIENT_REPO", "Mistly-MC/Mistly-Client"),
             std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty()),
         )),
+        installer_releases: Arc::new(github::GitHub::installateur(
+            env_or("GITHUB_API", "https://api.github.com"),
+            env_or("GITHUB_WEB", "https://github.com"),
+            env_or("INSTALLER_REPO", "Mistly-MC/Mistly-Installer"),
+            std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty()),
+        )),
         deploiements: Arc::new(deploiements::Deploiements::new(
             env_or("GITHUB_API", "https://api.github.com"),
             std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty()),
@@ -219,6 +227,7 @@ async fn main() {
     // Tâches de fond : releases GitHub (les pages ne lisent que le cache) et page de statut
     tokio::spawn(state.github.clone().rafraichir_en_boucle());
     tokio::spawn(state.client_releases.clone().rafraichir_en_boucle());
+    tokio::spawn(state.installer_releases.clone().rafraichir_en_boucle());
     if let Some(cle) = std::env::var("INDEXNOW_KEY").ok().filter(|k| (8..=128).contains(&k.len())) {
         tokio::spawn(seo::indexnow(state.site_url.clone(), cle, state.github.http().clone()));
     }

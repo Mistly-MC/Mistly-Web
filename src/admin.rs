@@ -756,6 +756,7 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
         github: vec![
             ("Launcher releases", state.github.repo().to_string(), state.github.sante()),
             ("Mistly Client releases", state.client_releases.repo().to_string(), state.client_releases.sante()),
+            ("Installer releases", state.installer_releases.repo().to_string(), state.installer_releases.sante()),
         ],
         deploiements: state
             .deploiements

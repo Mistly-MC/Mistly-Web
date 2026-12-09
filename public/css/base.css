@@ -217,6 +217,23 @@ main,.foot{position:relative;z-index:1}
 }
 /* Neige (Noël) et lucioles (Halloween), dessinées par site.js ; rien si on réduit les animations */
 .season-fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+/* Noël : neige posée sur le haut des boutons et des cartes, stalactites et givre sur la barre
+   (éléments ajoutés par site.js). Ombre bleutée dessous pour qu'elle se voie aussi en clair. */
+.neige.neige{position:absolute!important;max-width:none;left:-3px;top:-18px;width:calc(100% + 6px);height:34px;z-index:4;pointer-events:none;overflow:visible;
+  filter:drop-shadow(0 2px 1.5px rgba(70,100,165,.4))}
+.neige path{fill:#f4f8ff}
+.neige.neige.dedans{left:0;top:-5px;width:100%}
+.stalactites{position:absolute;max-width:none;left:16px;right:16px;bottom:-15px;width:calc(100% - 32px);height:16px;pointer-events:none;z-index:2;
+  filter:drop-shadow(0 1px 1px rgba(80,110,170,.25))}
+.stalactites path{fill:rgba(214,232,255,.85)}
+.givre{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
+  background:radial-gradient(90px 40px at 0 0,rgba(214,232,255,.22),transparent 70%),radial-gradient(90px 40px at 100% 0,rgba(214,232,255,.22),transparent 70%),
+  radial-gradient(60px 26px at 0 100%,rgba(214,232,255,.12),transparent 70%),radial-gradient(60px 26px at 100% 100%,rgba(214,232,255,.12),transparent 70%);
+  box-shadow:inset 0 1px 0 rgba(230,240,255,.35)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .neige path{fill:#fff}}
+:root[data-theme="light"] .neige path{fill:#fff}
+:root[data-theme="light"] .stalactites path{fill:rgba(170,200,240,.9)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .stalactites path{fill:rgba(170,200,240,.9)}}
 /* L'écran de téléchargement reste dans la nuit, quel que soit le thème */
 .dlx{color-scheme:dark;--text:#fafafa;--muted:#a1a1aa;--dim:#71717a;--text-2:#d4d4d8;--line:rgba(255,255,255,.09);--line-2:rgba(255,255,255,.15);
   --fg-rgb:255 255 255;--bg-rgb:9 9 11;--accent:#b8ccf4;--solid:#fafafa;--solid-hover:#fff;--on-solid:#09090b;color:var(--text)}
