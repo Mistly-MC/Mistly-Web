@@ -136,14 +136,35 @@ pub struct AppState {
     pub bugs: bugs::Bugs,
 }
 
+/// Content-Security-Policy de toutes les pages (une route peut mettre la sienne, plus stricte) :
+/// scripts du site seulement (le script en ligne du <head> par son empreinte, aucun eval), pas
+/// d'objet ni de <base> changé, formulaires vers le site. Une injection HTML ne peut donc rien
+/// exécuter. Les images restent ouvertes en https (têtes Minecraft, avatars Discord).
+fn csp() -> HeaderValue {
+    use base64::Engine;
+    let empreinte = ring::digest::digest(&ring::digest::SHA256, views::layout::SCRIPT_TETE.as_bytes());
+    let empreinte = base64::engine::general_purpose::STANDARD.encode(empreinte.as_ref());
+    HeaderValue::from_str(&format!(
+        "default-src 'self'; script-src 'self' 'sha256-{empreinte}'; style-src 'self' 'unsafe-inline'; \
+         img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; frame-src 'self'; \
+         worker-src 'self' blob:; object-src 'none'; base-uri 'self'; \
+         form-action 'self' https://mistly.cc https://*.mistly.cc; frame-ancestors 'self'"
+    ))
+    .expect("CSP")
+}
+
 /// Durée de cache des fichiers statiques. Une adresse avec `?v=` (CSS, JS, WebAssembly : voir
 /// `views::layout::ASSET_VERSION`) change à chaque déploiement, son contenu ne change donc jamais :
 /// le navigateur peut la garder un an sans redemander. Les autres gardent une heure.
 async fn cache_statique(req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
     let versionnee = req.uri().query().is_some_and(|q| q.starts_with("v=") || q.contains("&v="));
+    // les polices ne changent pas (une nouvelle version prendrait un autre nom) : 30 jours
+    let police = req.uri().path().ends_with(".woff2");
     let mut res = next.run(req).await;
     if versionnee && res.status().is_success() {
         res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=31536000, immutable"));
+    } else if police && res.status().is_success() {
+        res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=2592000"));
     }
     res
 }
@@ -365,10 +386,11 @@ async fn main() {
         .fallback_service(static_files)
         .layer(axum::middleware::from_fn_with_state(state.clone(), admin::prolonger))
         .layer(axum::middleware::from_fn_with_state(state.clone(), routes::domaine_principal))
-        // les téléchargements (zip, exe) sont déjà compressés : sans recompression, leur taille
+        // les téléchargements (zip, exe) et les polices woff2 sont déjà compressés : sans recompression, leur taille
         // reste annoncée (barre de progression du navigateur et de la mise à jour du launcher)
         .layer(CompressionLayer::new().compress_when(
             tower_http::compression::DefaultPredicate::new()
+                .and(NotForContentType::const_new("font/woff2"))
                 .and(NotForContentType::const_new("application/zip"))
                 .and(NotForContentType::const_new("application/gzip"))
                 .and(NotForContentType::const_new("application/x-gzip"))
@@ -389,6 +411,7 @@ async fn main() {
             header::STRICT_TRANSPORT_SECURITY,
             HeaderValue::from_static("max-age=31536000"),
         ))
+        .layer(SetResponseHeaderLayer::if_not_present(header::CONTENT_SECURITY_POLICY, csp()))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::HeaderName::from_static("permissions-policy"),
             HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=()"),
