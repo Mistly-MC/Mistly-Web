@@ -14,8 +14,10 @@
 //! Joueurs en ligne sur le launcher.
 //!
 //! Chaque launcher ouvert envoie un signe de vie toutes les 60 secondes (`POST /api/presence`)
-//! avec un identifiant tiré au hasard à chaque démarrage (rien qui reste d'une session à l'autre)
-//! et s'il a une partie en cours. `GET /api/online` compte les launchers vus ces 3 dernières
+//! avec un identifiant de son PC qui change chaque jour (le même pour deux launchers ouverts sur
+//! le même PC, sans lien avec le compte) et s'il a une partie en cours. C'est le compteur anonyme
+//! « Open launchers » : il compte aussi les comptes hors ligne et les launchers pas (encore)
+//! connectés au réseau Mistly, qui n'apparaissent pas dans la liste des joueurs en ligne. `GET /api/online` compte les launchers vus ces 3 dernières
 //! minutes. Aucune adresse IP n'est gardée.
 //!
 //! Historique par jour (`presence-jours.json` dans `MISTY_CACHE_DIR`, 400 jours) : le plus de

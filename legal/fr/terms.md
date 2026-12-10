@@ -1,7 +1,7 @@
 +++
 title = "Conditions d'utilisation"
 description = "Les règles d'utilisation du site, du launcher Mistly, de Mistly Client et de la vérification Discord."
-updated = "2026-11-23"
+updated = "2026-12-10"
 +++
 
 En utilisant le site mistly.cc, le launcher Mistly ou Mistly Client, vous acceptez les conditions ci-dessous.
@@ -43,7 +43,7 @@ Dans les limites permises par la loi, l'équipe Mistly ne peut être tenue respo
 
 ## Données personnelles
 
-Ce que nous collectons et pourquoi est décrit dans la [politique de confidentialité](/privacy).
+Ce que nous collectons et pourquoi est décrit dans la [politique de confidentialité](/privacy). En utilisant le launcher ou Mistly Client avec un compte Microsoft, vous acceptez que votre **profil Minecraft** (UUID, pseudo) et votre **statut en ligne** soient envoyés au réseau Mistly et visibles de vos amis et de l'équipe Mistly, même si la télémétrie est refusée. Vos logs, plantages et informations de PC ne sont jamais collectés sans votre accord (télémétrie ou bouton « Envoyer les logs »).
 
 ## Modifications
 

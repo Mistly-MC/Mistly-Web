@@ -350,6 +350,7 @@ pub async fn accueil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
         launchers,
         en_partie,
         record,
+        identifies: en_ligne.len(),
         client: en_ligne.iter().filter(|l| l.launcher.is_none()).count(),
         joueurs: base.players.len(),
         nouveaux_24h: depuis(86_400),
