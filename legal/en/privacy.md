@@ -45,7 +45,7 @@ On first launch, Mistly asks whether you accept anonymous telemetry; you can cha
 - an **installation identifier** drawn at random, unrelated to your account;
 - the Mistly version, the Windows version, the amount of RAM and the language;
 - events: start, game launched, game ended or crashed, update;
-- after a crash, the **last lines of the game console**, cleaned up (home folder, username and tokens removed).
+- after a crash, the **last lines of the game console**, cleaned up (home folder, username and tokens removed). A crash whose cause the launcher recognizes (incompatible mods, Java, memory…) is only explained to you, not sent.
 
 Never your account, password or email address. This data is **kept for 90 days**, then deleted. A summary of the previous day's numbers and crash reports are sent to a private Discord channel of the team.
 
@@ -77,6 +77,10 @@ This profile and status are visible to your friends and to **the Mistly team**, 
 The network also keeps your **friends** (UUIDs and dates, as long as the friendship exists; an unanswered request is forgotten after 30 days) and your **private messages** (200 at most per conversation, forgotten after 30 days, erased if the friendship is removed).
 
 **Never collected without your consent**: the game logs and console, crashes, and your PC's information (Windows version, RAM). They are only sent with telemetry accepted or when you click "Send logs". Offline accounts do not connect to the Mistly network.
+
+### Reviews ("What can we improve?")
+
+The launcher sometimes asks what you think of Mistly. Only if you click **Submit**, the site receives your **rating** (1 to 5 stars), your **comment** if you wrote one, the launcher version and language, and the launcher's random installation ID (the same as telemetry, with no link to your account). With a Microsoft account connected to the Mistly network, the review is also linked to your Minecraft profile, so that you only have **one review**: a new one replaces the old. Reviews are only read by the Mistly team, in its dashboard, and kept until you ask for them to be deleted. "Don't show again" sends nothing.
 
 ### Microsoft account
 
