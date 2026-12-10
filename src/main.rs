@@ -60,6 +60,7 @@
 
 mod admin;
 mod amis;
+mod avis;
 mod messages;
 mod todo;
 mod boutique;
@@ -197,6 +198,7 @@ async fn main() {
     contenu::init();
     boutique::init();
     todo::init();
+    avis::init();
 
     let state = Arc::new(AppState {
         github: Arc::new(github::GitHub::new(
@@ -348,6 +350,7 @@ async fn main() {
         .route("/api/client/early/{uuid}", get(client::early))
         .route("/api/client/cosmetics/{uuid}", get(client::cosmetiques))
         .route("/api/client/servers", get(serveurs::liste))
+        .route("/api/feedback", post(avis::envoyer).layer(DefaultBodyLimit::max(16 * 1024)))
         .route("/api/client/friends", get(amis::liste))
         .route("/api/client/friends/request", post(amis::demander).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/friends/respond", post(amis::repondre).layer(DefaultBodyLimit::max(1024)))
@@ -366,6 +369,7 @@ async fn main() {
         .route("/admin/shop", get(admin::boutique).post(admin::enregistrer_boutique).layer(DefaultBodyLimit::max(64 * 1024)))
         .route("/admin/docs", get(admin::docs))
         .route("/admin/todo", get(admin::todo).post(admin::changer_todo).layer(DefaultBodyLimit::max(4 * 1024)))
+        .route("/admin/reviews", get(admin::avis).post(admin::supprimer_avis).layer(DefaultBodyLimit::max(4 * 1024)))
         .route("/admin/reports", get(admin::rapports))
         .route("/admin/bugs", get(admin::bugs))
         .route("/admin/bugs/unban", post(admin::debannir_bug).layer(DefaultBodyLimit::max(4 * 1024)))

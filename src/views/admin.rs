@@ -92,6 +92,7 @@ enum Onglet {
     Boutique,
     Docs,
     Todo,
+    Avis,
     Rapports,
     Bugs,
     Journal,
@@ -165,6 +166,7 @@ impl Onglet {
             Onglet::Boutique => "Shop",
             Onglet::Docs => "Docs",
             Onglet::Todo => "To-do",
+            Onglet::Avis => "Reviews",
             Onglet::Rapports => "Reports",
             Onglet::Bugs => "Bugs",
             Onglet::Journal => "Log",
@@ -179,6 +181,7 @@ impl Onglet {
             Onglet::Boutique => icons::bag(),
             Onglet::Docs => icons::bolt(),
             Onglet::Todo => icons::check(),
+            Onglet::Avis => icons::smile(),
             Onglet::Rapports => icons::alert(),
             Onglet::Bugs => icons::bug(),
             Onglet::Journal => icons::notes(),
@@ -193,6 +196,7 @@ impl Onglet {
             Onglet::Boutique => "/admin/shop",
             Onglet::Docs => "/admin/docs",
             Onglet::Todo => "/admin/todo",
+            Onglet::Avis => "/admin/reviews",
             Onglet::Rapports => "/admin/reports",
             Onglet::Bugs => "/admin/bugs",
             Onglet::Journal => "/admin/log",
@@ -203,7 +207,7 @@ impl Onglet {
 
 fn shell(titre: &str, onglet: Option<Onglet>, flash: Option<&Flash>, corps: Markup) -> Markup {
     let v = ASSET_VERSION.as_str();
-    let onglets = [Onglet::Accueil, Onglet::Todo, Onglet::Joueurs, Onglet::Cosmetiques, Onglet::Boutique, Onglet::Rapports, Onglet::Bugs, Onglet::Journal, Onglet::Base, Onglet::Docs];
+    let onglets = [Onglet::Accueil, Onglet::Todo, Onglet::Joueurs, Onglet::Cosmetiques, Onglet::Boutique, Onglet::Rapports, Onglet::Bugs, Onglet::Avis, Onglet::Journal, Onglet::Base, Onglet::Docs];
     html! {
         (DOCTYPE)
         html lang="en" data-theme="dark" {
@@ -1234,6 +1238,70 @@ pub fn todo(flash: &Flash, taches: &[crate::todo::Tache]) -> Markup {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+// ---------- Avis ----------
+
+/// Les avis des joueurs : la note moyenne, la répartition des étoiles, puis chaque avis (le plus
+/// récent d'abord), avec son auteur quand il était connecté au réseau Mistly.
+pub fn avis(flash: &Flash, avis: &[crate::avis::Avis], noms: &[Option<String>]) -> Markup {
+    let total = avis.len();
+    let moyenne = if total == 0 { 0.0 } else { avis.iter().map(|a| a.note as f64).sum::<f64>() / total as f64 };
+    let etoiles = |n: u8| "★".repeat(n as usize) + &"☆".repeat(5 - n as usize);
+    shell(
+        "Reviews",
+        Some(Onglet::Avis),
+        Some(flash),
+        html! {
+            (entete("Reviews", Some("What players think of Mistly, from the window shown after the patch notes. One review per player: a new one replaces the old.")))
+            section.panel {
+                div.panel-head { h2 { "Summary" } }
+                div.facts {
+                    div { span { "Reviews" } strong { (total) } }
+                    div { span { "Average" } strong { @if total == 0 { "—" } @else { (format!("{moyenne:.2} / 5")) } } }
+                    div { span { "With a comment" } strong { (avis.iter().filter(|a| !a.texte.is_empty()).count()) } }
+                    div { span { "From a Mistly account" } strong { (avis.iter().filter(|a| a.uuid.is_some()).count()) } }
+                }
+                div.review-bars {
+                    @for n in (1..=5u8).rev() {
+                        @let c = avis.iter().filter(|a| a.note == n).count();
+                        div.review-bar {
+                            span.review-stars { (etoiles(n)) }
+                            div.todo-bar { i style=(format!("width:{}%", (c * 100).checked_div(total).unwrap_or(0))) {} }
+                            span.muted { (c) }
+                        }
+                    }
+                }
+            }
+            section.panel {
+                div.panel-head { h2 { "All reviews" } }
+                @if avis.is_empty() { p.empty { "No review yet." } }
+                ul.review-list {
+                    @for (a, nom) in avis.iter().zip(noms) {
+                        li {
+                            div.review-head {
+                                span.review-stars title=(format!("{} / 5", a.note)) { (etoiles(a.note)) }
+                                @if let Some(u) = &a.uuid {
+                                    a href=(format!("/admin/players/{u}")) { (nom_ou_uuid(nom.as_deref(), u)) }
+                                } @else {
+                                    span.muted { "Anonymous" }
+                                }
+                                @if !a.version.is_empty() { span.mono.muted { (a.version) } }
+                                @if !a.langue.is_empty() { span.mono.muted { (a.langue) } }
+                                @if a.envois > 1 { span.muted title="Reviews sent by this player (only the last one is kept)" { "×" (a.envois) } }
+                                span.muted { (il_y_a(a.date)) }
+                                form method="post" action="/admin/reviews" data-confirm="Delete this review?" {
+                                    input type="hidden" name="id" value=(a.id);
+                                    button.todo-del type="submit" title="Delete" aria-label="Delete" { "✕" }
+                                }
+                            }
+                            @if !a.texte.is_empty() { p.review-text { (a.texte) } }
                         }
                     }
                 }

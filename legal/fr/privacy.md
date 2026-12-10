@@ -45,7 +45,7 @@ Au premier lancement, Mistly vous demande si vous acceptez la télémétrie anon
 - un **identifiant d'installation** tiré au hasard, sans lien avec votre compte ;
 - la version de Mistly, la version de Windows, la quantité de RAM et la langue ;
 - les événements : démarrage, partie lancée, partie terminée ou plantée, mise à jour ;
-- en cas de plantage, les **dernières lignes de la console** du jeu, nettoyées (dossier personnel, pseudo et jetons retirés).
+- en cas de plantage, les **dernières lignes de la console** du jeu, nettoyées (dossier personnel, pseudo et jetons retirés). Un plantage dont le launcher reconnaît la cause (mods incompatibles, Java, mémoire…) vous est seulement expliqué, pas envoyé.
 
 Jamais votre compte, votre mot de passe ni votre adresse e-mail. Ces données sont **conservées 90 jours**, puis supprimées. Un résumé chiffré de la veille et les rapports de plantage sont envoyés dans un salon Discord privé de l'équipe.
 
@@ -77,6 +77,10 @@ Ce profil et ce statut sont visibles de vos amis et de **l'équipe Mistly**, dan
 Le réseau garde aussi vos **amis** (des UUID et des dates, tant que l'amitié existe ; une demande sans réponse est oubliée au bout de 30 jours) et vos **messages privés** (200 au plus par conversation, oubliés au bout de 30 jours, effacés si l'amitié est retirée).
 
 **Ce qui n'est jamais collecté sans votre accord** : les logs et la console du jeu, les plantages, et les informations de votre PC (version de Windows, RAM). Ils ne partent qu'avec la télémétrie acceptée ou quand vous cliquez sur « Envoyer les logs ». Les comptes hors ligne ne se connectent pas au réseau Mistly.
+
+### Avis (« Qu'est-ce qu'on peut améliorer ? »)
+
+Le launcher demande parfois ce que vous pensez de Mistly. Seulement si vous cliquez sur **Envoyer**, le site reçoit votre **note** (1 à 5 étoiles), votre **commentaire** si vous en avez écrit un, la version et la langue du launcher, et l'identifiant d'installation aléatoire du launcher (le même que la télémétrie, sans lien avec votre compte). Avec un compte Microsoft connecté au réseau Mistly, l'avis est aussi lié à votre profil Minecraft, pour que vous n'ayez **qu'un seul avis** : un nouveau remplace l'ancien. Les avis ne sont lus que par l'équipe Mistly, dans son tableau de bord, et gardés jusqu'à ce que vous demandiez leur suppression. « Ne plus afficher » n'envoie rien.
 
 ### Compte Microsoft
 

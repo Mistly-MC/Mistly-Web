@@ -828,6 +828,29 @@ pub async fn changer_todo(State(state): State<Arc<AppState>>, entetes: HeaderMap
     retour("/admin/todo", true, message)
 }
 
+// ---------- Avis ----------
+
+pub async fn avis(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(m): Query<Message>) -> Response {
+    garde!(state, entetes);
+    let avis = crate::avis::liste();
+    let noms: Vec<Option<String>> = avis.iter().map(|a| a.uuid.as_ref().and_then(|u| state.registre.fiche(u)).and_then(|f| f.name)).collect();
+    page(vue::avis(&m.vue(), &avis, &noms))
+}
+
+#[derive(Deserialize)]
+pub struct SuppressionAvis {
+    id: u64,
+}
+
+/// Supprime un avis (et le note au journal, avec l'adresse).
+pub async fn supprimer_avis(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(s): Form<SuppressionAvis>) -> Response {
+    garde!(state, entetes, post);
+    let ip = crate::presence::adresse(&entetes);
+    let Some(note) = crate::avis::supprimer(s.id) else { return retour("/admin/reviews", false, "This review no longer exists.") };
+    state.registre.modifier_par(Some(&ip), &format!("Review #{} ({note}★) deleted", s.id), |_| ());
+    retour("/admin/reviews", true, "Review deleted.")
+}
+
 // ---------- Bug tracker ----------
 
 #[derive(Deserialize, Default)]

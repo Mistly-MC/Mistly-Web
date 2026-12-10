@@ -584,3 +584,14 @@ dialog.confirm::backdrop{background:rgb(5 5 8 / .6);backdrop-filter:blur(3px)}
 .bug-actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 .bug-ban{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .bug-ban input[type=text]{flex:1;min-width:220px;width:auto}
+
+/* ---------- Avis ---------- */
+.review-bars { display: grid; gap: 8px; margin-top: 16px; max-width: 520px; }
+.review-bar { display: grid; grid-template-columns: 92px 1fr 40px; align-items: center; gap: 12px; }
+.review-bar .todo-bar { margin: 0; }
+.review-stars { color: #f5c451; letter-spacing: 1px; white-space: nowrap; }
+.review-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.review-list li { padding: 12px 14px; border-radius: 12px; background: rgba(255, 255, 255, .03); border: 1px solid rgba(255, 255, 255, .06); }
+.review-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.review-head form { margin-left: auto; }
+.review-text { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
