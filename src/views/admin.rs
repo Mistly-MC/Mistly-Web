@@ -30,6 +30,8 @@ pub struct Chiffres {
     pub launchers: usize,
     pub en_partie: usize,
     pub record: usize,
+    /// Joueurs identifiés (profil Mistly) : launcher ouvert ou en jeu avec Mistly Client
+    pub identifies: usize,
     pub client: usize,
     pub joueurs: usize,
     pub nouveaux_24h: usize,
@@ -380,6 +382,9 @@ pub fn accueil(flash: &Flash, c: &Chiffres, en_ligne: &[Ligne], historique: &[(S
                     div.ov-cards {
                         (carte("p-lilac", icons::download(), "Open launchers", c.launchers.to_string(), Some("n-launchers"), vec![
                             (icons::check(), format!("{} in game right now", c.en_partie)),
+                            // un launcher sans profil : compte hors ligne, pas encore connecté au
+                            // réseau Mistly, ou version d'avant le réseau dans le launcher
+                            (icons::check(), format!("{} with a Mistly profile, {} anonymous", c.identifies.min(c.launchers), c.launchers.saturating_sub(c.identifies))),
                             (icons::check(), format!("Record: {} at once", c.record)),
                             (icons::check(), format!("Version {}", c.version.as_deref().unwrap_or("?"))),
                         ]))

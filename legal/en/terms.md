@@ -1,7 +1,7 @@
 +++
 title = "Terms of use"
 description = "The rules for using the website, the Mistly launcher, Mistly Client and Discord verification."
-updated = "2026-11-23"
+updated = "2026-12-10"
 +++
 
 By using the mistly.cc website, the Mistly launcher or Mistly Client, you accept the terms below.
@@ -43,7 +43,7 @@ To the extent permitted by law, the Mistly team cannot be held liable for damage
 
 ## Personal data
 
-What we collect and why is described in the [privacy policy](/privacy).
+What we collect and why is described in the [privacy policy](/privacy). By using the launcher or Mistly Client with a Microsoft account, you accept that your **Minecraft profile** (UUID, username) and your **online status** are sent to the Mistly network and visible to your friends and to the Mistly team, even if telemetry is declined. Your logs, crashes and PC information are never collected without your consent (telemetry or the "Send logs" button).
 
 ## Changes
 

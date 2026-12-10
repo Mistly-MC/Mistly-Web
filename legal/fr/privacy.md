@@ -1,10 +1,10 @@
 +++
 title = "Politique de confidentialité"
 description = "Ce que le site et le launcher Mistly envoient, ce que nous gardons, combien de temps, et vos droits."
-updated = "2026-11-11"
+updated = "2026-12-10"
 +++
 
-Mistly n'a ni compte utilisateur, ni publicité, ni outil de mesure d'audience. Nous collectons le moins possible, et presque tout reste en mémoire quelques minutes. Cette page détaille chaque cas.
+Mistly n'a ni compte à créer, ni publicité, ni outil de mesure d'audience. Nous collectons le moins possible, et cette page détaille chaque cas. En bref : avec un compte Microsoft, votre **profil Minecraft et votre statut en ligne** sont envoyés au réseau Mistly (visibles de vos amis et de l'équipe Mistly), même sans télémétrie ; vos **logs et plantages ne partent jamais sans votre accord**.
 
 ## Responsable du traitement
 
@@ -36,7 +36,7 @@ Le pseudo Minecraft saisi dans la boutique est envoyé à l'**API de Mojang** (e
 ### Mises à jour et compteur de joueurs
 
 - Le launcher demande au site si une nouvelle version existe.
-- Tant que Mistly est ouvert, il envoie toutes les minutes un signe de vie : un **identifiant tiré au hasard à chaque démarrage** (rien qui reste d'une session à l'autre ni qui relie à votre compte) et le fait qu'une partie soit en cours ou non. Cela sert au nombre de joueurs en ligne affiché sur le site. Rien n'est écrit : le site l'oublie après 3 minutes.
+- Tant que Mistly est ouvert, il envoie toutes les minutes un signe de vie anonyme : un **identifiant de votre PC qui change chaque jour** (tiré au hasard, sans lien avec votre compte ; deux launchers ouverts sur le même PC comptent une fois) et le fait qu'une partie soit en cours ou non. Cela sert au nombre de launchers ouverts affiché sur le site. Seuls des nombres sont écrits (le plus haut de chaque jour) : le site oublie l'identifiant après 3 minutes.
 
 ### Télémétrie (seulement si vous l'acceptez)
 
@@ -59,10 +59,24 @@ Mistly Client, le mod en jeu du launcher, permet aux joueurs Mistly de se reconn
 
 - votre compte est vérifié comme le ferait un serveur Minecraft : votre **pseudo** est vérifié auprès de **Mojang**, qui nous renvoie votre **UUID** Minecraft. Votre jeton Minecraft ne quitte jamais votre jeu ;
 - le jeu envoie toutes les minutes un signe de vie avec les **cosmétiques Mistly portés** ;
-- pour la cape « early player », réservée aux premiers joueurs, nous gardons votre **UUID** et la **date de votre première connexion** à Mistly Client. Rien d'autre (ni pseudo, ni adresse IP) ;
+- votre profil (UUID, pseudo, date de première connexion, qui sert aussi à la cape « early player » réservée aux premiers joueurs) est gardé comme décrit dans « Réseau Mistly » ci-dessous. Jamais votre adresse IP ;
 - il demande quels joueurs autour de vous utilisent Mistly (leurs UUID, 100 au plus). Ces listes ne sont pas gardées.
 
 Le reste est en mémoire : un joueur est oublié 3 minutes après son dernier signe de vie, une connexion après une heure d'inactivité. Les comptes hors ligne ne peuvent pas être vérifiés et ne sont pas visibles des autres.
+
+### Réseau Mistly : profil et statut en ligne
+
+Avec un compte Microsoft, le launcher et Mistly Client se connectent au réseau Mistly (amis, messages privés, cosmétiques). Votre compte est prouvé comme le ferait un serveur Minecraft (votre jeton Minecraft ne part que chez Mojang). Cela fonctionne **même si vous refusez la télémétrie**, et le site reçoit alors :
+
+- votre **profil Minecraft** : UUID et pseudo (le skin vient de Mojang) ;
+- votre **statut en ligne** : launcher ouvert et la page affichée (accueil, serveurs, amis…), ou en jeu avec Mistly Client et les cosmétiques portés ;
+- les **dates de première et de dernière connexion**, et le nombre de connexions.
+
+Ce profil et ce statut sont visibles de vos amis et de **l'équipe Mistly**, dans son tableau de bord (aide aux joueurs, cosmétiques, lutte contre les abus et bannissements). Le statut en ligne reste en mémoire et est oublié 3 minutes après le dernier signe de vie ; le profil est gardé tant que vous utilisez Mistly, et vous pouvez en demander la suppression (voir « Vos droits »).
+
+Le réseau garde aussi vos **amis** (des UUID et des dates, tant que l'amitié existe ; une demande sans réponse est oubliée au bout de 30 jours) et vos **messages privés** (200 au plus par conversation, oubliés au bout de 30 jours, effacés si l'amitié est retirée).
+
+**Ce qui n'est jamais collecté sans votre accord** : les logs et la console du jeu, les plantages, et les informations de votre PC (version de Windows, RAM). Ils ne partent qu'avec la télémétrie acceptée ou quand vous cliquez sur « Envoyer les logs ». Les comptes hors ligne ne se connectent pas au réseau Mistly.
 
 ### Compte Microsoft
 
@@ -80,7 +94,7 @@ Le captcha et son état restent en mémoire 10 minutes au plus. Le site garde se
 
 ## Bases légales
 
-- **Intérêt légitime** : faire fonctionner le site, le launcher et Mistly Client, et les protéger contre les abus.
+- **Intérêt légitime** : faire fonctionner le site, le launcher, Mistly Client et le réseau Mistly (amis, statut en ligne, cosmétiques), et les protéger contre les abus.
 - **Consentement** : la télémétrie, que vous pouvez retirer à tout moment dans les options.
 - **Votre demande** : les rapports de logs que vous envoyez et la vérification Discord.
 
@@ -89,9 +103,12 @@ Le captcha et son état restent en mémoire 10 minutes au plus. Le site garde se
 | Donnée | Durée |
 | --- | --- |
 | Adresse IP (limitation des requêtes) | 1 minute à 1 heure, en mémoire |
-| Signe de vie du launcher | 3 minutes, en mémoire |
+| Signe de vie anonyme du launcher | 3 minutes, en mémoire (seulement des nombres par jour sur le disque) |
 | Mistly Client | 3 minutes à 1 heure, en mémoire |
-| Mistly Client : UUID et date de première connexion (cape early player) | tant que la cape early player existe |
+| Réseau Mistly : statut en ligne | 3 minutes, en mémoire |
+| Réseau Mistly : profil (UUID, pseudo, dates de connexion) | tant que vous utilisez Mistly, ou jusqu'à votre demande de suppression |
+| Amis | tant que l'amitié existe (demandes : 30 jours) |
+| Messages privés | 30 jours |
 | Profils de la boutique | 10 minutes environ, en mémoire |
 | Captcha de vérification | 10 minutes, en mémoire |
 | Télémétrie et rapports de logs | 90 jours |
@@ -104,7 +121,7 @@ Nous ne vendons ni ne louons aucune donnée. Elles ne passent que par les servic
 
 ## Vos droits
 
-Vous pouvez demander l'accès à vos données, leur rectification ou leur suppression, et vous opposer à leur traitement, en nous écrivant à [hi@mistly.cc](mailto:hi@mistly.cc) ou sur [Discord](https://discord.mistly.cc). Comme la télémétrie et les rapports ne sont reliés à aucun compte, donnez-nous l'identifiant d'installation ou le code du rapport pour que nous les retrouvions.
+Vous pouvez demander l'accès à vos données, leur rectification ou leur suppression, et vous opposer à leur traitement, en nous écrivant à [hi@mistly.cc](mailto:hi@mistly.cc) ou sur [Discord](https://discord.mistly.cc). Pour votre profil du réseau Mistly, donnez-nous votre pseudo ou votre UUID. Comme la télémétrie et les rapports ne sont reliés à aucun compte, donnez-nous l'identifiant d'installation ou le code du rapport pour que nous les retrouvions.
 
 Vous pouvez aussi adresser une réclamation à la [CNIL](https://www.cnil.fr/fr/plaintes) ou à l'autorité de protection des données de votre pays.
 

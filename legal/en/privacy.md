@@ -1,10 +1,10 @@
 +++
 title = "Privacy policy"
 description = "What the Mistly website and launcher send, what we keep, for how long, and your rights."
-updated = "2026-11-11"
+updated = "2026-12-10"
 +++
 
-Mistly has no user accounts, no ads and no analytics tools. We collect as little as possible, and almost everything stays in memory for a few minutes. This page details each case.
+Mistly has no account to create, no ads and no analytics tools. We collect as little as possible, and this page details each case. In short: with a Microsoft account, your **Minecraft profile and online status** are sent to the Mistly network (visible to your friends and to the Mistly team), even without telemetry; your **logs and crashes are never sent without your consent**.
 
 ## Data controller
 
@@ -36,7 +36,7 @@ The Minecraft username entered in the shop is sent to **Mojang's API** (and, if 
 ### Updates and player count
 
 - The launcher asks the site whether a new version exists.
-- While Mistly is open, it sends a sign of life every minute: an **identifier drawn at random on each start** (nothing that carries over between sessions or links to your account) and whether a game is running. It feeds the number of players online shown on the site. Nothing is written: the site forgets it after 3 minutes.
+- While Mistly is open, it sends an anonymous sign of life every minute: an **identifier of your PC that changes every day** (drawn at random, unrelated to your account; two launchers open on the same PC count once) and whether a game is running. It feeds the number of open launchers shown on the site. Only numbers are written (the highest of each day): the site forgets the identifier after 3 minutes.
 
 ### Telemetry (only if you accept it)
 
@@ -59,10 +59,24 @@ Mistly Client, the launcher's in-game mod, lets Mistly players recognize each ot
 
 - your account is verified the way a Minecraft server does it: your **username** is checked with **Mojang**, which returns your Minecraft **UUID** to us. Your Minecraft token never leaves your game;
 - the game sends a sign of life every minute with the **Mistly cosmetics you wear**;
-- for the "early player" cape, kept for the first players, we keep your **UUID** and the **date you first signed in** to Mistly Client. Nothing else (no username, no IP address);
+- your profile (UUID, username, date of first sign-in, also used for the "early player" cape kept for the first players) is kept as described in "Mistly network" below. Never your IP address;
 - it asks which players around you use Mistly (their UUIDs, 100 at most). These lists are not kept.
 
 The rest stays in memory: a player is forgotten 3 minutes after their last sign of life, a login after one hour of inactivity. Offline accounts cannot be verified and are not shown to others.
+
+### Mistly network: profile and online status
+
+With a Microsoft account, the launcher and Mistly Client connect to the Mistly network (friends, private messages, cosmetics). Your account is proven the way a Minecraft server does it (your Minecraft token only goes to Mojang). This works **even if you decline telemetry**, and the site then receives:
+
+- your **Minecraft profile**: UUID and username (the skin comes from Mojang);
+- your **online status**: launcher open and the page shown (home, servers, friends…), or in game with Mistly Client and the cosmetics you wear;
+- the **dates of your first and last sign-in**, and the number of sign-ins.
+
+This profile and status are visible to your friends and to **the Mistly team**, in its dashboard (player support, cosmetics, fighting abuse and bans). The online status stays in memory and is forgotten 3 minutes after the last sign of life; the profile is kept as long as you use Mistly, and you can ask for it to be deleted (see "Your rights").
+
+The network also keeps your **friends** (UUIDs and dates, as long as the friendship exists; an unanswered request is forgotten after 30 days) and your **private messages** (200 at most per conversation, forgotten after 30 days, erased if the friendship is removed).
+
+**Never collected without your consent**: the game logs and console, crashes, and your PC's information (Windows version, RAM). They are only sent with telemetry accepted or when you click "Send logs". Offline accounts do not connect to the Mistly network.
 
 ### Microsoft account
 
@@ -80,7 +94,7 @@ The captcha and its state stay in memory for 10 minutes at most. For each server
 
 ## Legal bases
 
-- **Legitimate interest**: running the website, the launcher and Mistly Client, and protecting them against abuse.
+- **Legitimate interest**: running the website, the launcher, Mistly Client and the Mistly network (friends, online status, cosmetics), and protecting them against abuse.
 - **Consent**: telemetry, which you can withdraw at any time in the settings.
 - **Your request**: the log reports you send and Discord verification.
 
@@ -89,9 +103,12 @@ The captcha and its state stay in memory for 10 minutes at most. For each server
 | Data | Lifetime |
 | --- | --- |
 | IP address (rate limiting) | 1 minute to 1 hour, in memory |
-| Launcher sign of life | 3 minutes, in memory |
+| Anonymous launcher sign of life | 3 minutes, in memory (only daily numbers on disk) |
 | Mistly Client | 3 minutes to 1 hour, in memory |
-| Mistly Client: UUID and first sign-in date (early player cape) | as long as the early player cape exists |
+| Mistly network: online status | 3 minutes, in memory |
+| Mistly network: profile (UUID, username, sign-in dates) | as long as you use Mistly, or until you ask for deletion |
+| Friends | as long as the friendship exists (requests: 30 days) |
+| Private messages | 30 days |
 | Shop profiles | about 10 minutes, in memory |
 | Verification captcha | 10 minutes, in memory |
 | Telemetry and log reports | 90 days |
