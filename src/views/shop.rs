@@ -229,7 +229,7 @@ pub fn pour_admin() -> Vec<LigneAdmin> {
 }
 
 /// Les nouveautés, les populaires et les diapositives du carrousel.
-const NOUVEAUTES: [&str; 5] = ["hug", "wings", "minime", "bunny", "piggyback"];
+const NOUVEAUTES: [&str; 6] = ["christmas_hat", "hug", "wings", "minime", "bunny", "piggyback"];
 const POPULAIRES: [&str; 7] = ["cape", "elytra", "cloudly", "early", "hug", "bunny", "wave"];
 /// (article, image) : les images sont en 600 × 475
 const CARROUSEL: [(&str, &str); 4] = [("hug", "calin"), ("early", "cape-early"), ("cloudly", "cloudly"), ("minime", "minime")];
@@ -679,7 +679,7 @@ struct Article {
     bientot: bool,
 }
 
-const ARTICLES: [Article; 7] = [
+const ARTICLES: [Article; 8] = [
     Article { thumb: "cape", back: Some("cape"), src: "misty", early: false, bientot: false },
     Article { thumb: "elytra", back: Some("elytra"), src: "misty", early: false, bientot: false },
     // Ailes de brume : portées en plus de la cape (public/models/mist_wings.bbmodel)
@@ -687,6 +687,8 @@ const ARTICLES: [Article; 7] = [
     Article { thumb: "early", back: Some("cape"), src: "early", early: false, bientot: false },
     Article { thumb: "cloudly", back: None, src: "", early: false, bientot: false },
     Article { thumb: "bunny", back: None, src: "", early: false, bientot: true },
+    // Bonnet de Noël (public/models/christmas_hat.bbmodel)
+    Article { thumb: "christmas_hat", back: None, src: "", early: false, bientot: true },
     Article { thumb: "minime", back: Some("pet"), src: "", early: false, bientot: true },
 ];
 
@@ -697,6 +699,7 @@ impl Article {
             "elytra" => &tr.shop_item_elytra,
             "early" => &tr.shop_early_t,
             "bunny" => &tr.shop_bunny_t,
+            "christmas_hat" => &tr.shop_xmas_t,
             "minime" => &tr.shop_minime_t,
             "wings" => &tr.shop_wings_t,
             _ => &tr.shop_cloudly_t,
@@ -708,6 +711,7 @@ impl Article {
             "elytra" => &tr.shop_elytra_p,
             "early" => &tr.shop_early_p,
             "bunny" => &tr.shop_bunny_p,
+            "christmas_hat" => &tr.shop_xmas_p,
             "minime" => &tr.shop_minime_p,
             "wings" => &tr.shop_wings_p,
             _ => &tr.shop_cloudly_p,

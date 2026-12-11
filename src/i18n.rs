@@ -477,6 +477,8 @@ traductions! {
     pub shop_back: String,
     pub shop_bunny_t: String,
     pub shop_bunny_p: String,
+    pub shop_xmas_t: String,
+    pub shop_xmas_p: String,
     pub shop_size: String,
     pub shop_minime_t: String,
     pub shop_minime_p: String,

@@ -1145,7 +1145,7 @@
       flotte = chapeauPorte && !reduce ? requestAnimationFrame(flotter) : 0;
     };
     // le pseudo au-dessus de la tête monte au-dessus du chapeau porté
-    const HAUTEUR_CHAPEAU = { cloudly: 8, bunny: 13 };
+    const HAUTEUR_CHAPEAU = { cloudly: 8, bunny: 13, christmas_hat: 6 };
     const placerPseudo = () => {
       viewer.nameTagYOffset = (viewer.playerObject.ears.visible ? 25 : 20) + (HAUTEUR_CHAPEAU[chapeauPorte] || 0) * tailleChapeau;
       if (viewer.nameTag) viewer.nameTag.position.y = viewer.nameTagYOffset;
@@ -1555,6 +1555,17 @@
         const tons = { o: "#3a4258", k: "#9bb8f0", r: "#4a7fe6", d: "#14275e", w: "#f2f7ff" };
         const px = Math.floor(c.width / 17);
         const ox = (c.width - 15 * px) / 2, oy = (c.height - rows.length * px) / 2;
+        rows.forEach((row, y) => [...row].forEach((ch, x) => {
+          if (!tons[ch]) return;
+          g.fillStyle = tons[ch];
+          g.fillRect(ox + x * px, oy + y * px, px, px);
+        }));
+      } else if (c.dataset.thumb === "christmas_hat") {
+        // Bonnet de Noël : le bonnet rouge, sa bordure blanche et le pompon qui pend
+        const rows = ["...rrrrr....", "..rrrrrrrr..", ".rrrrrrrrrr.", ".dddddddd.dd", "wwwwwwwwwwpp", "ssssssssssps"];
+        const tons = { r: "#cf2420", d: "#a01817", w: "#f4f6fa", s: "#cdd4de", p: "#ffffff" };
+        const px = Math.floor(c.width / 14);
+        const ox = (c.width - 12 * px) / 2, oy = (c.height - rows.length * px) / 2;
         rows.forEach((row, y) => [...row].forEach((ch, x) => {
           if (!tons[ch]) return;
           g.fillStyle = tons[ch];
