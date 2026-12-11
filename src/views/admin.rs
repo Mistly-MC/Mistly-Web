@@ -389,7 +389,7 @@ pub fn accueil(flash: &Flash, c: &Chiffres, en_ligne: &[Ligne], historique: &[(S
                             // un launcher sans profil : compte hors ligne, pas encore connecté au
                             // réseau Mistly, ou version d'avant le réseau dans le launcher
                             (icons::check(), format!("{} with a Mistly profile, {} anonymous", c.identifies.min(c.launchers), c.launchers.saturating_sub(c.identifies))),
-                            (icons::check(), format!("Record: {} at once", c.record)),
+                            (icons::check(), format!("Record: {} launchers open at the same time", c.record)),
                             (icons::check(), format!("Version {}", c.version.as_deref().unwrap_or("?"))),
                         ]))
                         (carte("p-pink", icons::user(), "Mistly Client", c.client.to_string(), Some("n-client"), vec![
@@ -523,8 +523,8 @@ fn joueurs_par_jour(historique: &[(String, crate::presence::Jour)]) -> Markup {
         "labels": historique.iter().map(|j| j.0.clone()).collect::<Vec<_>>(),
         "a": historique.iter().map(|j| j.1.vus).collect::<Vec<_>>(),
         "b": historique.iter().map(|j| j.1.pic).collect::<Vec<_>>(),
-        "na": "players",
-        "nb": "at once (peak)",
+        "na": "launchers opened",
+        "nb": "launchers open at the same time (busiest moment)",
     });
     let jours_connus: Vec<_> = historique.iter().filter(|j| j.1.vus > 0 || j.1.pic > 0).collect();
     let moyenne = if jours_connus.is_empty() { 0 } else { jours_connus.iter().map(|j| j.1.vus).sum::<usize>() / jours_connus.len() };
@@ -533,11 +533,12 @@ fn joueurs_par_jour(historique: &[(String, crate::presence::Jour)]) -> Markup {
         section.ov-panel.ov-chart {
             div.chart-head {
                 div {
-                    h2 { "Players per day" }
+                    h2 { "Launchers per day" }
                     div.legend-line {
-                        span.k-a { i {} "Players (launchers opened that day)" }
-                        span.k-b { i {} "Peak at once" }
+                        span.k-a { i {} "Launchers opened that day" }
+                        span.k-b { i {} "Most launchers open at the same time" }
                     }
+                    p.chart-note { "Blue: how many times the launcher was opened that day (each start counts once, so someone who opens it twice counts twice). Cyan: the busiest moment of the day, how many launchers were open together." }
                 }
                 div.tabs role="group" aria-label="Range" {
                     button type="button" data-jours="7" { "7 days" }
@@ -549,10 +550,10 @@ fn joueurs_par_jour(historique: &[(String, crate::presence::Jour)]) -> Markup {
                 @if jours_connus.len() < 2 { p.empty { "Not enough days yet to draw a curve: the count started with this version of the site." } }
             }
             div.ov-mini {
-                div { span { "Today" } strong { (historique.last().map_or(0, |j| j.1.vus)) } }
-                div { span { "Daily average" } strong { (moyenne) } }
-                div { span { "Best day" } strong { (meilleur) } }
-                div { span { "Peak in game" } strong { (historique.iter().map(|j| j.1.pic_jeu).max().unwrap_or(0)) } }
+                div { span { "Launchers opened today" } strong { (historique.last().map_or(0, |j| j.1.vus)) } }
+                div { span { "Per day (average)" } strong { (moyenne) } }
+                div { span { "Busiest day" } strong { (meilleur) } }
+                div { span { "Most in game at the same time" } strong { (historique.iter().map(|j| j.1.pic_jeu).max().unwrap_or(0)) } }
             }
         }
     }
@@ -573,6 +574,8 @@ fn telemetrie_bloc(t: &Value) -> Markup {
         "labels": jours.iter().map(|j| j.0.clone()).collect::<Vec<_>>(),
         "a": jours.iter().map(|j| j.1).collect::<Vec<_>>(),
         "b": jours.iter().map(|j| j.2).collect::<Vec<_>>(),
+        "na": "launchers sent telemetry",
+        "nb": "events (games started, crashes, reports…)",
     });
     let plantages: u64 = paires(&t["crashes_by_loader"]).iter().map(|x| x.1).sum();
     html! {
@@ -581,9 +584,10 @@ fn telemetrie_bloc(t: &Value) -> Markup {
                 div {
                     h2 { "Activity" }
                     div.legend-line {
-                        span.k-a { i {} "Active installs" }
-                        span.k-b { i {} "Events" }
+                        span.k-a { i {} "Launchers that sent telemetry" }
+                        span.k-b { i {} "Events sent" }
                     }
+                    p.chart-note { "Only launchers that share telemetry. Blue: how many sent something that day. Cyan: how many things they sent (games started, crashes, reports…)." }
                 }
                 div.tabs role="group" aria-label="Range" {
                     button type="button" data-jours="7" { "7 days" }
@@ -595,7 +599,7 @@ fn telemetrie_bloc(t: &Value) -> Markup {
                 @if jours.len() < 2 { p.empty { "Not enough days yet to draw a curve." } }
             }
             div.ov-mini {
-                div { span { "Installs" } strong { (t["installs"].as_u64().unwrap_or(0)) } }
+                div { span { "Launchers with telemetry" } strong { (t["installs"].as_u64().unwrap_or(0)) } }
                 div { span { "Games started" } strong { (t["events"]["game_start"].as_u64().unwrap_or(0)) } }
                 div { span { "Crashes" } strong { (plantages) } }
                 div { span { "Reports" } strong { (t["reports"].as_u64().unwrap_or(0)) } }

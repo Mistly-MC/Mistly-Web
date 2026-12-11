@@ -138,6 +138,7 @@ body.admin.login-page{display:block}
 .legend-line{display:flex;gap:16px;margin-top:6px;font-size:12.5px;color:var(--sub)}
 .legend-line span{display:inline-flex;align-items:center;gap:7px}
 .legend-line i{width:10px;height:10px;border-radius:50%}
+.chart-note{margin:6px 0 0;max-width:62ch;font-size:12px;line-height:1.45;color:var(--sub)}
 .k-a i{background:var(--lilac)}
 .k-b i{background:var(--peach)}
 .tabs{display:flex;gap:4px}
