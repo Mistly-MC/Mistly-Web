@@ -1005,6 +1005,8 @@
     // exportée en public/assets/capes/early.png). Les vignettes et la cape portée se redessinent
     // quand elle est chargée.
     const versionSite = new URL(document.querySelector('script[src*="site.js"]').src).searchParams.get("v") || "";
+    // Skin de l'aperçu sans pseudo : un mannequin blanc (public/assets/skins/mannequin.png)
+    const SKIN_DEFAUT = `/assets/skins/mannequin.png?v=${versionSite}`;
     const early = document.createElement("canvas");
     early.width = 64; early.height = 32;
     const imageEarly = new Image();
@@ -1145,7 +1147,7 @@
       flotte = chapeauPorte && !reduce ? requestAnimationFrame(flotter) : 0;
     };
     // le pseudo au-dessus de la tête monte au-dessus du chapeau porté
-    const HAUTEUR_CHAPEAU = { cloudly: 8, bunny: 13, christmas_hat: 6 };
+    const HAUTEUR_CHAPEAU = { cloudly: 8, bunny: 13, christmas_hat: 6, witch_hat: 10 };
     const placerPseudo = () => {
       viewer.nameTagYOffset = (viewer.playerObject.ears.visible ? 25 : 20) + (HAUTEUR_CHAPEAU[chapeauPorte] || 0) * tailleChapeau;
       if (viewer.nameTag) viewer.nameTag.position.y = viewer.nameTagYOffset;
@@ -1196,16 +1198,16 @@
     };
     let minimePorte = false, minimeNom = null, bouge = 0;
     const habillerMinime = async nom => {
-      if (!nom || nom === minimeNom) return;
+      if (nom === minimeNom) return;
       minimeNom = nom;
-      const info = await fetch(`/player/${nom}`).then(r => r.ok ? r.json() : null).catch(() => null);
+      const info = nom ? await fetch(`/player/${nom}`).then(r => r.ok ? r.json() : null).catch(() => null) : null;
       const image = new Image();
       image.onload = () => {
         if (minimeNom !== nom || !viewer.skinTexture) return;
         minime.skin.map = textureDeSkin(image);
         minime.skin.modelType = info?.slim ? "slim" : "default";
       };
-      image.src = `/skin/${nom}`;
+      image.src = nom ? `/skin/${nom}` : SKIN_DEFAUT;
     };
     // Texture d'un skin chargé (image), prête pour un PlayerObject : même genre que celle du joueur
     // (pixels nets, mêmes couleurs). Les anciens skins 64 × 32 sont convertis.
@@ -1277,7 +1279,7 @@
       if (reglageMinime) reglageMinime.hidden = !on;
       if (reglageEpaule) reglageEpaule.hidden = !on;
       if (on) {
-        const nom = champMinime?.value.trim().match(/^[A-Za-z0-9_]{3,16}$/)?.[0] || stage.dataset.name || "MHF_Steve";
+        const nom = champMinime?.value.trim().match(/^[A-Za-z0-9_]{3,16}$/)?.[0] || stage.dataset.name || "";
         habillerMinime(nom);
         placerMinime();
         if (!bouge) bouge = requestAnimationFrame(animerMinime);
@@ -1560,6 +1562,17 @@
           g.fillStyle = tons[ch];
           g.fillRect(ox + x * px, oy + y * px, px, px);
         }));
+      } else if (c.dataset.thumb === "witch_hat") {
+        // Chapeau de sorcière : la pointe repliée, le ruban violet et sa boucle, le grand bord
+        const rows = [".......kk...", "......kkk...", ".....kkkk...", "....kkkk....", "...kkkkkk...", "...vvmmvv...", "kkkkkkkkkkkk", ".dddddddddd."];
+        const tons = { k: "#2f2a3a", d: "#1c1923", v: "#5a3393", m: "#bdb8c6" };
+        const px = Math.floor(c.width / 14);
+        const ox = (c.width - 12 * px) / 2, oy = (c.height - rows.length * px) / 2;
+        rows.forEach((row, y) => [...row].forEach((ch, x) => {
+          if (!tons[ch]) return;
+          g.fillStyle = tons[ch];
+          g.fillRect(ox + x * px, oy + y * px, px, px);
+        }));
       } else if (c.dataset.thumb === "christmas_hat") {
         // Bonnet de Noël : le bonnet rouge, sa bordure blanche et le pompon qui pend
         const rows = ["...rrrrr....", "..rrrrrrrr..", ".rrrrrrrrrr.", ".dddddddd.dd", "wwwwwwwwwwpp", "ssssssssssps"];
@@ -1632,9 +1645,9 @@
         if (res?.ok) info = await res.json();
         else if (studio && res?.status === 404) document.getElementById("pmissing").hidden = false;
       }
-      const skin = (name ? `/skin/${name}` : `/skin/${stage.dataset.skin}`) + bust;
+      const skin = name ? `/skin/${name}${bust}` : SKIN_DEFAUT;
       const model = info ? (info.slim ? "slim" : "default") : "auto-detect";
-      await viewer.loadSkin(skin, { model }).catch(() => viewer.loadSkin("/skin/MHF_Steve").catch(() => {}));
+      await viewer.loadSkin(skin, { model }).catch(() => viewer.loadSkin(SKIN_DEFAUT).catch(() => {}));
       setName(info?.name ?? name);
       ownCape = info?.cape ? `/cape/${info.name}${bust}` : null;
       if (capeBtn) capeBtn.disabled = !ownCape;

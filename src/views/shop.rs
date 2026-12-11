@@ -229,7 +229,7 @@ pub fn pour_admin() -> Vec<LigneAdmin> {
 }
 
 /// Les nouveautés, les populaires et les diapositives du carrousel.
-const NOUVEAUTES: [&str; 6] = ["christmas_hat", "hug", "wings", "minime", "bunny", "piggyback"];
+const NOUVEAUTES: [&str; 7] = ["christmas_hat", "witch_hat", "hug", "wings", "minime", "bunny", "piggyback"];
 const POPULAIRES: [&str; 7] = ["cape", "elytra", "cloudly", "early", "hug", "bunny", "wave"];
 /// (article, image) : les images sont en 600 × 475
 const CARROUSEL: [(&str, &str); 4] = [("hug", "calin"), ("early", "cape-early"), ("cloudly", "cloudly"), ("minime", "minime")];
@@ -531,7 +531,7 @@ pub fn render_objet(p: &Page, o: &Objet, player: Option<&str>, value: &str, inva
                 div.sx-item-grid {
                     div.sx-left {
                         div.sx-stage {
-                            (stage(p, player.unwrap_or("MHF_Steve"), player, false))
+                            (stage(p, player.unwrap_or(""), player, false))
                         }
                         div.sx-panel {
                             h2 { (icons::palette()) (tr.shop_customize) }
@@ -679,7 +679,7 @@ struct Article {
     bientot: bool,
 }
 
-const ARTICLES: [Article; 8] = [
+const ARTICLES: [Article; 9] = [
     Article { thumb: "cape", back: Some("cape"), src: "misty", early: false, bientot: false },
     Article { thumb: "elytra", back: Some("elytra"), src: "misty", early: false, bientot: false },
     // Ailes de brume : portées en plus de la cape (public/models/mist_wings.bbmodel)
@@ -689,6 +689,8 @@ const ARTICLES: [Article; 8] = [
     Article { thumb: "bunny", back: None, src: "", early: false, bientot: true },
     // Bonnet de Noël (public/models/christmas_hat.bbmodel)
     Article { thumb: "christmas_hat", back: None, src: "", early: false, bientot: true },
+    // Chapeau de sorcière (public/models/witch_hat.bbmodel)
+    Article { thumb: "witch_hat", back: None, src: "", early: false, bientot: true },
     Article { thumb: "minime", back: Some("pet"), src: "", early: false, bientot: true },
 ];
 
@@ -700,6 +702,7 @@ impl Article {
             "early" => &tr.shop_early_t,
             "bunny" => &tr.shop_bunny_t,
             "christmas_hat" => &tr.shop_xmas_t,
+            "witch_hat" => &tr.shop_witch_t,
             "minime" => &tr.shop_minime_t,
             "wings" => &tr.shop_wings_t,
             _ => &tr.shop_cloudly_t,
@@ -712,6 +715,7 @@ impl Article {
             "early" => &tr.shop_early_p,
             "bunny" => &tr.shop_bunny_p,
             "christmas_hat" => &tr.shop_xmas_p,
+            "witch_hat" => &tr.shop_witch_p,
             "minime" => &tr.shop_minime_p,
             "wings" => &tr.shop_wings_p,
             _ => &tr.shop_cloudly_p,
@@ -746,7 +750,7 @@ fn emote_texte<'a>(tr: &'a Tr, cle: &str) -> (&'a str, &'a str) {
     }
 }
 
-/// Image de présentation d'un article ou d'une emote, rendue sur le skin EnderMythex
+/// Image de présentation d'un article ou d'une emote, rendue sur le skin mannequin
 /// (public/assets/presentation, 600 × 475, le personnage sans le titre), s'il y en a une.
 fn presentation(cle: &str) -> Option<&'static str> {
     Some(match cle {
@@ -755,6 +759,8 @@ fn presentation(cle: &str) -> Option<&'static str> {
         "elytra" => "elytres-mistly",
         "cloudly" => "cloudly",
         "bunny" => "oreilles-de-lapin",
+        "christmas_hat" => "bonnet-de-noel",
+        "witch_hat" => "chapeau-de-sorciere",
         "minime" => "minime",
         "emote-hug" => "calin",
         "emote-cheer" => "victoire",

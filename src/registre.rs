@@ -64,6 +64,7 @@ pub const CATALOGUE: &[Cosmetique] = &[
     Cosmetique { id: "cloudly", nom: "Cloudly (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "bunny", nom: "Bunny ears (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "christmas_hat", nom: "Christmas hat (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
+    Cosmetique { id: "witch_hat", nom: "Witch hat (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "mist_wings", nom: "Mist wings", place: Place::Ailes, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "minime", nom: "Minime (pet)", place: Place::Familier, regle_par_defaut: Regle::Everyone },
 ];
@@ -464,7 +465,7 @@ mod tests {
             b.players.get_mut(ALEX).unwrap().revoked.insert("misty_cape".into());
         });
         assert!(!r.peut_porter(ALEX, "misty_cape"));
-        assert_eq!(r.permis(ALEX), ["misty_elytra", "early_cape", "cloudly", "bunny", "christmas_hat", "mist_wings", "minime"]);
+        assert_eq!(r.permis(ALEX), ["misty_elytra", "early_cape", "cloudly", "bunny", "christmas_hat", "witch_hat", "mist_wings", "minime"]);
         // sur attribution : seulement ceux à qui on l'a donné ; désactivé : personne
         r.modifier("règle", |b| {
             b.cosmetics.insert("cloudly".into(), Regle::Granted);
