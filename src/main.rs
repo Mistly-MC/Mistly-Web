@@ -334,6 +334,8 @@ async fn main() {
         .route("/api/latest", get(routes::api_latest))
         .route("/api/launcher/channels", get(routes::api_canaux))
         .route("/download/{kind}", get(routes::download))
+        .route("/download/client/{file}", get(routes::download_client))
+        .route("/api/client/release", get(routes::api_client_release))
         .route(
             "/api/presence",
             post(presence::signe).layer(DefaultBodyLimit::max(2 * 1024)),

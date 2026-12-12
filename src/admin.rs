@@ -721,6 +721,7 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
         ("misty-site-releases.json", "Launcher releases cached from GitHub"),
         ("misty-site-client-releases.json", "Mistly Client releases cached from GitHub"),
         ("misty-site-downloads", "Copy of the latest launcher files (served by /download)"),
+        ("misty-site-client-downloads", "Copy of the latest Mistly Client jars (the launcher downloads them here)"),
     ]
     .into_iter()
     .map(|(n, r)| (n, r, taille(n)))

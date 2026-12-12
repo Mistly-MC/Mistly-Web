@@ -19,11 +19,11 @@
 //! toujours complète. Seule la dernière version est gardée.
 //!
 //! GitHub compte chaque copie comme un téléchargement : le miroir note les siennes
-//! (`misty-site-downloads-copies.json`, à côté du dossier des copies) et l'accueil les retire du
+//! (`<dossier>-copies.json`, à côté du dossier des copies) et l'accueil les retire du
 //! total. Sans ça, chaque redémarrage du site sans sa copie (nouveau conteneur, volume non
 //! persistant) ajoutait 3 téléchargements.
 
-use crate::github::{Kind, Release};
+use crate::github::Asset;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -47,7 +47,8 @@ impl Miroir {
             .read_timeout(Duration::from_secs(30))
             .build()
             .expect("client HTTP");
-        let fichier_copies = dossier.with_file_name("misty-site-downloads-copies.json");
+        let nom = dossier.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let fichier_copies = dossier.with_file_name(format!("{nom}-copies.json"));
         let copies = std::fs::read(&fichier_copies)
             .ok()
             .and_then(|o| serde_json::from_slice(&o).ok())
@@ -80,14 +81,14 @@ impl Miroir {
         (meta.is_file() && (taille == 0 || meta.len() == taille)).then_some(chemin)
     }
 
-    /// Télécharge les fichiers de cette version qui manquent, puis supprime les anciens.
-    pub async fn synchroniser(&self, release: &Release) {
+    /// Télécharge ceux de ces fichiers (ceux de la dernière version) qui manquent, puis supprime
+    /// les anciens.
+    pub async fn synchroniser(&self, fichiers: Vec<&Asset>) {
         if tokio::fs::create_dir_all(&self.dossier).await.is_err() {
             return;
         }
         let mut gardes = Vec::new();
-        for kind in [Kind::Setup, Kind::Portable, Kind::Linux] {
-            let Some(asset) = release.asset(kind) else { continue };
+        for asset in fichiers {
             let Some(nom) = nom_sur(&asset.name) else { continue };
             gardes.push(nom.to_string());
             if self.fichier(&asset.name, asset.size).is_some() {

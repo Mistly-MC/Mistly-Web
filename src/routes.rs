@@ -28,6 +28,7 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Json, Response};
 use maud::Markup;
 use serde::Deserialize;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Deserialize, Default)]
@@ -787,6 +788,102 @@ pub async fn download(
         }
     }
     res
+}
+
+/// `/api/client/release` (`?pre=true` : les pré-releases aussi) : la dernière release de Mistly
+/// Client pour le launcher, lue dans le cache du site (GitHub n'est lu que toutes les 5 minutes, par
+/// le site, quel que soit le nombre de launchers) :
+/// `{ "tag", "prerelease", "manifest": <misty-client.json>, "files": { "<nom>": { "url", "size" } } }`.
+/// Les fichiers déjà copiés sur le serveur y sont téléchargés (`/download/client/<nom>`), les autres
+/// chez GitHub.
+pub async fn api_client_release(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    let pre = q.get("pre").is_some_and(|v| v == "true" || v == "1");
+    let releases = state.client_releases.releases().await;
+    let release = releases
+        .as_deref()
+        .and_then(|l| l.iter().filter(|r| !r.draft).find(|r| pre || !r.prerelease))
+        .filter(|r| r.assets.iter().any(|a| a.name == MANIFESTE_CLIENT));
+    let Some(r) = release else {
+        return indisponible();
+    };
+    let Some(manifeste) = manifeste_client(&state, r).await else {
+        return indisponible();
+    };
+    let fichiers: serde_json::Map<String, serde_json::Value> = r
+        .assets
+        .iter()
+        .map(|a| {
+            let url = if state.client_releases.miroir.fichier(&a.name, a.size).is_some() {
+                format!("{}/download/client/{}", state.site_url, a.name)
+            } else {
+                a.browser_download_url.clone()
+            };
+            (a.name.clone(), serde_json::json!({ "url": url, "size": a.size }))
+        })
+        .collect();
+    let mut res = Json(serde_json::json!({
+        "tag": r.tag_name,
+        "prerelease": r.prerelease,
+        "manifest": manifeste,
+        "files": fichiers,
+    }))
+    .into_response();
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=60"));
+    res
+}
+
+/// La liste des jars publiée avec chaque release de Mistly Client.
+const MANIFESTE_CLIENT: &str = "misty-client.json";
+
+/// `misty-client.json` de cette release : la copie du serveur, sinon lu une fois chez GitHub et
+/// gardé en mémoire (une release publiée ne change plus).
+async fn manifeste_client(state: &AppState, r: &github::Release) -> Option<serde_json::Value> {
+    static LUS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, serde_json::Value>>> =
+        std::sync::LazyLock::new(Default::default);
+    if let Some(m) = LUS.lock().unwrap().get(&r.tag_name) {
+        return Some(m.clone());
+    }
+    let asset = r.assets.iter().find(|a| a.name == MANIFESTE_CLIENT)?;
+    let octets = match state.client_releases.miroir.fichier(&asset.name, asset.size) {
+        Some(chemin) => tokio::fs::read(chemin).await.ok()?,
+        None => {
+            let rep = state.client_releases.miroir.http().get(&asset.browser_download_url).send().await.ok()?;
+            rep.error_for_status().ok()?.bytes().await.ok()?.to_vec()
+        }
+    };
+    let m: serde_json::Value = serde_json::from_slice(&octets).ok()?;
+    LUS.lock().unwrap().insert(r.tag_name.clone(), m.clone());
+    Some(m)
+}
+
+fn indisponible() -> Response {
+    let mut res = (StatusCode::SERVICE_UNAVAILABLE, Json(serde_json::json!({ "error": "unavailable" }))).into_response();
+    res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("60"));
+    res
+}
+
+/// `/download/client/<nom>` : un fichier d'une release de Mistly Client (un jar), depuis la copie du
+/// serveur, sinon une redirection vers GitHub.
+pub async fn download_client(
+    State(state): State<Arc<AppState>>,
+    Path(nom): Path<String>,
+    req: axum::extract::Request,
+) -> Response {
+    let releases = state.client_releases.releases().await;
+    let Some(asset) = releases.as_deref().into_iter().flatten().flat_map(|r| r.assets.iter()).find(|a| a.name == nom) else {
+        return (StatusCode::NOT_FOUND, "Fichier inconnu").into_response();
+    };
+    if let Some(chemin) = state.client_releases.miroir.fichier(&asset.name, asset.size) {
+        use tower::ServiceExt;
+        let Ok(res) = tower_http::services::ServeFile::new(chemin).oneshot(req).await;
+        let mut res = res.map(Body::new);
+        res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=86400, immutable"));
+        return res;
+    }
+    redirection(&asset.browser_download_url)
 }
 
 fn redirection(url: &str) -> Response {

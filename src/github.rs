@@ -167,8 +167,19 @@ pub struct GitHub {
     requete: tokio::sync::Mutex<()>,
     fichier_cache: PathBuf,
     pub miroir: Miroir,
-    /// Copier les fichiers de la dernière version sur le serveur (le launcher oui, Mistly Client non)
-    copie: bool,
+    /// Quels fichiers de la dernière version copier sur le serveur
+    copie: Copie,
+}
+
+/// Les fichiers d'une release que le site copie chez lui (voir `miroir`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Copie {
+    /// Rien : la page des notes de version ne fait que les montrer (l'installateur)
+    Aucune,
+    /// L'installateur, le portable et l'archive Linux (le launcher)
+    Launcher,
+    /// Tous (Mistly Client : ses jars et `misty-client.json`, que le launcher télécharge ici)
+    Tout,
 }
 
 enum Reponse {
@@ -179,20 +190,21 @@ enum Reponse {
 impl GitHub {
     /// Les releases du launcher (copiées sur le serveur pour les téléchargements).
     pub fn new(api_base: String, web_base: String, repo: String, token: Option<String>) -> Self {
-        Self::avec(api_base, web_base, repo, token, "misty-site-releases.json", true)
+        Self::avec(api_base, web_base, repo, token, "misty-site-releases.json", "misty-site-downloads", Copie::Launcher)
     }
 
-    /// Les releases de Mistly Client (le mod en jeu, publié à part) : affichées, pas copiées.
+    /// Les releases de Mistly Client (le mod en jeu, publié à part) : affichées, et les fichiers de
+    /// la dernière copiés ici, d'où le launcher les télécharge (`/api/client/release`).
     pub fn client(api_base: String, web_base: String, repo: String, token: Option<String>) -> Self {
-        Self::avec(api_base, web_base, repo, token, "misty-site-client-releases.json", false)
+        Self::avec(api_base, web_base, repo, token, "misty-site-client-releases.json", "misty-site-client-downloads", Copie::Tout)
     }
 
     /// Les releases de l'installateur Windows (Mistly-Installer) : affichées, pas copiées.
     pub fn installateur(api_base: String, web_base: String, repo: String, token: Option<String>) -> Self {
-        Self::avec(api_base, web_base, repo, token, "misty-site-installer-releases.json", false)
+        Self::avec(api_base, web_base, repo, token, "misty-site-installer-releases.json", "misty-site-installer-downloads", Copie::Aucune)
     }
 
-    fn avec(api_base: String, web_base: String, repo: String, token: Option<String>, cache: &str, copie: bool) -> Self {
+    fn avec(api_base: String, web_base: String, repo: String, token: Option<String>, cache: &str, copies: &str, copie: Copie) -> Self {
         let http = crate::http()
             .user_agent(USER_AGENT)
             .connect_timeout(Duration::from_secs(5))
@@ -221,7 +233,8 @@ impl GitHub {
             etat: Mutex::new(etat),
             requete: tokio::sync::Mutex::new(()),
             fichier_cache,
-            miroir: Miroir::new(dossier.join("misty-site-downloads")),
+            // un dossier par repo : chacun n'y garde que les fichiers de sa dernière version
+            miroir: Miroir::new(dossier.join(copies)),
             copie,
         }
     }
@@ -272,8 +285,15 @@ impl GitHub {
         loop {
             self.rafraichir().await;
             // copie locale des fichiers de la dernière version (ne télécharge que ce qui manque)
-            if let Some(r) = self.en_cache().as_deref().and_then(|l| latest(l)).cloned().filter(|_| self.copie) {
-                self.miroir.synchroniser(&r).await;
+            if let Some(r) = self.en_cache().as_deref().and_then(|l| latest(l)).cloned() {
+                match self.copie {
+                    Copie::Aucune => {}
+                    Copie::Launcher => {
+                        let fichiers = [Kind::Setup, Kind::Portable, Kind::Linux].into_iter().filter_map(|k| r.asset(k)).collect();
+                        self.miroir.synchroniser(fichiers).await;
+                    }
+                    Copie::Tout => self.miroir.synchroniser(r.assets.iter().collect()).await,
+                }
             }
             let echecs = self.etat.lock().unwrap().echecs;
             let attente = if echecs == 0 {
