@@ -589,7 +589,7 @@ pub async fn cosmetiques(State(state): State<Arc<AppState>>, entetes: HeaderMap,
     let Some(uuid) = uuid_normalise(&uuid) else {
         return erreur(StatusCode::BAD_REQUEST, "bad request");
     };
-    Json(json!({ "cosmetics": state.registre.permis(&uuid) })).into_response()
+    Json(json!({ "cosmetics": state.registre.permis(&uuid), "disabled": state.registre.desactives() })).into_response()
 }
 
 /// La tenue d'un corps de requête : seuls les cosmétiques et réglages connus sont gardés (ceux

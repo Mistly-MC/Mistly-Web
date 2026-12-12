@@ -366,6 +366,12 @@ impl Registre {
         CATALOGUE.iter().filter(|c| peut_porter(&base, uuid, c.id, early)).map(|c| c.id).collect()
     }
 
+    /// Les cosmétiques désactivés depuis le tableau de bord : le launcher et le jeu ne les proposent plus.
+    pub fn desactives(&self) -> Vec<&'static str> {
+        let base = self.base.lock().unwrap();
+        CATALOGUE.iter().filter(|c| regle_de(&base, c.id) == Regle::Off).map(|c| c.id).collect()
+    }
+
     /// Copie de la base (pour l'afficher).
     pub fn copie(&self) -> Base {
         self.base.lock().unwrap().clone()
