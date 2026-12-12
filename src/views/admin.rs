@@ -992,6 +992,8 @@ const API: [(&str, &[Route]); 5] = [
         ("POST", "/api/client/players", "token", "Among the given players (those on the same server), who plays with Mistly and what they wear."),
         ("GET", "/api/client/early/{uuid}", "public", "Whether this account gets the early player cape."),
         ("GET", "/api/client/cosmetics/{uuid}", "public", "The cosmetics this account may wear (rules, given or taken cosmetics, bans)."),
+        ("GET", "/api/client/outfit", "token", "The outfit this account chose in the launcher or the game, on any PC."),
+        ("POST", "/api/client/outfit", "token", "Saves the outfit just chosen (back, hat, wings and colour, pet and shoulder); the latest one wins."),
     ]),
     ("Telemetry", &[
         ("POST", "/api/telemetry", "launcher", "One event (game start, game end or crash, update…) from players who accepted telemetry."),

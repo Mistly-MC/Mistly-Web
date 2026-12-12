@@ -25,7 +25,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex, RwLock};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -133,6 +133,30 @@ pub struct Fiche {
     /// Équipe Mistly : une coche bleue à côté de son nom dans le launcher (amis, recherche)
     pub staff: bool,
     pub note: String,
+    /// La tenue choisie dans le launcher ou le jeu, retrouvée sur un autre PC
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub outfit: Option<Tenue>,
+}
+
+/// Ce qu'un compte porte, choisi dans le launcher ou la garde-robe du jeu. Les identifiants sont
+/// ceux du catalogue ; vide : rien à cette place. Gardée même quand un cosmétique est retiré ou
+/// désactivé : il revient tout seul quand il est rendu.
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Tenue {
+    /// Dans le dos : cape ou élytres
+    pub cosmetic: String,
+    pub hat: String,
+    pub wings: String,
+    /// Couleur des ailes (un préréglage du site)
+    pub wings_tint: String,
+    pub pet: String,
+    /// Épaule du familier : `left` ou `right`
+    pub pet_side: String,
+    /// Pseudo dont le familier (Minime) prend le skin
+    pub pet_skin: String,
+    /// Quand le site l'a reçue (millisecondes Unix) : la plus récente l'emporte
+    pub at: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -190,8 +214,18 @@ impl Base {
     }
 }
 
+/// Les cosmétiques désactivés (règle « Disabled ») du registre du site, pour la boutique.
+static DESACTIVES: LazyLock<RwLock<BTreeSet<String>>> = LazyLock::new(Default::default);
+
+/// Ce cosmétique est-il désactivé depuis le tableau de bord ? Il n'apparaît alors plus nulle part.
+pub fn desactive(id: &str) -> bool {
+    DESACTIVES.read().unwrap().contains(id)
+}
+
 pub struct Registre {
     base: Mutex<Base>,
+    /// Le registre du site (pas celui d'un test) : il dit à la boutique ce qui est désactivé
+    publie: bool,
     fichier: Option<PathBuf>,
     /// Des connexions ont changé la base depuis la dernière écriture
     sale: AtomicBool,
@@ -218,11 +252,24 @@ impl Registre {
                 }
                 base
             });
-        Self::avec(base, fichier, std::env::var("EARLY_BEFORE").ok().and_then(|d| date_unix(&d)))
+        let mut r = Self::avec(base, fichier, std::env::var("EARLY_BEFORE").ok().and_then(|d| date_unix(&d)));
+        r.publie = true;
+        r.publier();
+        r
+    }
+
+    /// Donne à la boutique la liste des cosmétiques désactivés.
+    fn publier(&self) {
+        if !self.publie {
+            return;
+        }
+        let base = self.base.lock().unwrap();
+        let off = CATALOGUE.iter().filter(|c| regle_de(&base, c.id) == Regle::Off).map(|c| c.id.to_string()).collect();
+        *DESACTIVES.write().unwrap() = off;
     }
 
     pub fn avec(base: Base, fichier: Option<PathBuf>, early_env: Option<u64>) -> Self {
-        Self { base: Mutex::new(base), fichier, sale: AtomicBool::new(false), early_env }
+        Self { base: Mutex::new(base), publie: false, fichier, sale: AtomicBool::new(false), early_env }
     }
 
     /// Écrit la base si des connexions l'ont changée, toutes les 20 secondes.
@@ -342,7 +389,26 @@ impl Registre {
         base.log.drain(..trop);
         drop(base);
         self.ecrire();
+        self.publier();
         r
+    }
+
+    /// La tenue gardée pour ce compte.
+    pub fn tenue(&self, uuid: &str) -> Option<Tenue> {
+        self.base.lock().unwrap().players.get(uuid).and_then(|f| f.outfit.clone())
+    }
+
+    /// Garde la tenue que ce compte vient de choisir (datée de maintenant) et la renvoie.
+    pub fn garder_tenue(&self, uuid: &str, mut tenue: Tenue) -> Tenue {
+        tenue.at = maintenant_ms();
+        let mut base = self.base.lock().unwrap();
+        if !base.players.contains_key(uuid) && base.players.len() >= MAX_FICHES {
+            return tenue;
+        }
+        base.players.entry(uuid.to_string()).or_default().outfit = Some(tenue.clone());
+        drop(base);
+        self.sale.store(true, Ordering::Relaxed);
+        tenue
     }
 
     /// Remplace toute la base (éditeur JSON du tableau de bord). Le journal envoyé est ignoré : on garde le vrai.
@@ -391,6 +457,10 @@ fn peut_porter(base: &Base, uuid: &str, id: &str, early_avant: Option<u64>) -> b
 
 pub fn maintenant() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+fn maintenant_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
 /// "2027-01-01" → secondes Unix à minuit UTC.

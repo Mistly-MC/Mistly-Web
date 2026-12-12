@@ -479,6 +479,7 @@ pub async fn login(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(
             "uuid": avec_tirets(&uuid),
             "early": state.registre.peut_porter(&uuid, EARLY_CAPE),
             "cosmetics": state.registre.permis(&uuid),
+            "outfit": state.registre.tenue(&uuid),
         }))
         .into_response(),
         None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -591,6 +592,49 @@ pub async fn cosmetiques(State(state): State<Arc<AppState>>, entetes: HeaderMap,
     Json(json!({ "cosmetics": state.registre.permis(&uuid) })).into_response()
 }
 
+/// La tenue d'un corps de requête : seuls les cosmétiques et réglages connus sont gardés (ceux
+/// que ce compte n'a pas le droit de porter aussi : ils reviennent quand ils lui sont rendus).
+fn tenue_depuis(corps: &Value) -> crate::registre::Tenue {
+    let extras = Extras::depuis(corps);
+    crate::registre::Tenue {
+        cosmetic: cosmetique_connu(corps["cosmetic"].as_str()).to_string(),
+        hat: chapeau_connu(corps["hat"].as_str()).to_string(),
+        wings: extras.ailes.to_string(),
+        wings_tint: extras.teinte.to_string(),
+        pet: extras.familier.to_string(),
+        pet_side: extras.epaule.to_string(),
+        pet_skin: pseudo(corps["petSkin"].as_str()),
+        at: 0,
+    }
+}
+
+/// `GET /api/client/outfit` (jeton) → `{ "outfit": { "cosmetic": "misty_cape", "hat": "witch_hat", …, "at": 1765… } }`
+/// (`null` : aucune gardée) : la tenue de ce compte, choisie sur n'importe quel PC.
+pub async fn tenue(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
+    let c = &state.client;
+    if !c.autorise(&crate::presence::adresse(&entetes), false) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Some(uuid) = c.compte(&entetes) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    Json(json!({ "outfit": state.registre.tenue(&uuid) })).into_response()
+}
+
+/// `POST /api/client/outfit` (jeton) : `{ "cosmetic": …, "hat": …, "wings": …, "wingsTint": …, "pet": …,
+/// "petSide": …, "petSkin": … }` → `{ "outfit": … }`, gardée et datée par le site (la plus récente l'emporte).
+pub async fn changer_tenue(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
+    let c = &state.client;
+    if !c.autorise(&crate::presence::adresse(&entetes), false) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Some(uuid) = c.compte(&entetes) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let gardee = state.registre.garder_tenue(&uuid, tenue_depuis(&corps));
+    Json(json!({ "outfit": gardee })).into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -601,6 +645,22 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert(header::AUTHORIZATION, format!("Bearer {jeton}").parse().unwrap());
         h
+    }
+
+    #[test]
+    fn tenue_gardee_et_nettoyee() {
+        let r = registre();
+        assert_eq!(r.tenue(ALEX), None);
+        let corps = json!({ "cosmetic": "misty_cape", "hat": "witch_hat", "wings": "mist_wings", "wingsTint": "jade",
+            "pet": "minime", "petSide": "right", "petSkin": "Notch" });
+        let gardee = r.garder_tenue(ALEX, tenue_depuis(&corps));
+        assert!(gardee.at > 0);
+        let t = r.tenue(ALEX).unwrap();
+        assert_eq!((t.cosmetic.as_str(), t.hat.as_str(), t.wings.as_str(), t.wings_tint.as_str()), ("misty_cape", "witch_hat", "mist_wings", "jade"));
+        assert_eq!((t.pet.as_str(), t.pet_side.as_str(), t.pet_skin.as_str()), ("minime", "right", "Notch"));
+        // inconnu ou mal placé : rien à cette place
+        let t = tenue_depuis(&json!({ "cosmetic": "witch_hat", "hat": "<script>", "petSkin": "a b" }));
+        assert_eq!((t.cosmetic.as_str(), t.hat.as_str(), t.pet_skin.as_str()), ("", "", ""));
     }
 
     #[test]

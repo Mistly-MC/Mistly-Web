@@ -171,7 +171,10 @@ impl Objet {
 
 /// Les articles visibles, dans l'ordre de la boutique (sans ceux cachés depuis le tableau de bord).
 pub fn objets() -> Vec<Objet> {
-    objets_tous().into_iter().filter(|o| !crate::boutique::de(o.cle).cache).collect()
+    objets_tous()
+        .into_iter()
+        .filter(|o| !crate::boutique::de(o.cle).cache && !o.article.is_some_and(|a| crate::registre::desactive(a.cosmetique)))
+        .collect()
 }
 
 /// Tous les articles, même cachés.
@@ -677,21 +680,24 @@ struct Article {
     early: bool,
     /// Pas encore dans Mistly Client : seulement dans l'aperçu du site (badge « Bientôt »)
     bientot: bool,
+    /// Son identifiant dans le catalogue du registre : désactivé depuis le tableau de bord, il
+    /// n'est plus dans la boutique
+    cosmetique: &'static str,
 }
 
 const ARTICLES: [Article; 9] = [
-    Article { thumb: "cape", back: Some("cape"), src: "misty", early: false, bientot: false },
-    Article { thumb: "elytra", back: Some("elytra"), src: "misty", early: false, bientot: false },
+    Article { thumb: "cape", back: Some("cape"), src: "misty", early: false, bientot: false, cosmetique: "misty_cape" },
+    Article { thumb: "elytra", back: Some("elytra"), src: "misty", early: false, bientot: false, cosmetique: "misty_elytra" },
     // Ailes de brume : portées en plus de la cape (public/models/mist_wings.bbmodel)
-    Article { thumb: "wings", back: Some("wings"), src: "", early: false, bientot: true },
-    Article { thumb: "early", back: Some("cape"), src: "early", early: false, bientot: false },
-    Article { thumb: "cloudly", back: None, src: "", early: false, bientot: false },
-    Article { thumb: "bunny", back: None, src: "", early: false, bientot: true },
+    Article { thumb: "wings", back: Some("wings"), src: "", early: false, bientot: true, cosmetique: "mist_wings" },
+    Article { thumb: "early", back: Some("cape"), src: "early", early: false, bientot: false, cosmetique: "early_cape" },
+    Article { thumb: "cloudly", back: None, src: "", early: false, bientot: false, cosmetique: "cloudly" },
+    Article { thumb: "bunny", back: None, src: "", early: false, bientot: true, cosmetique: "bunny" },
     // Bonnet de Noël (public/models/christmas_hat.bbmodel)
-    Article { thumb: "christmas_hat", back: None, src: "", early: false, bientot: true },
+    Article { thumb: "christmas_hat", back: None, src: "", early: false, bientot: true, cosmetique: "christmas_hat" },
     // Chapeau de sorcière (public/models/witch_hat.bbmodel)
-    Article { thumb: "witch_hat", back: None, src: "", early: false, bientot: true },
-    Article { thumb: "minime", back: Some("pet"), src: "", early: false, bientot: true },
+    Article { thumb: "witch_hat", back: None, src: "", early: false, bientot: true, cosmetique: "witch_hat" },
+    Article { thumb: "minime", back: Some("pet"), src: "", early: false, bientot: true, cosmetique: "minime" },
 ];
 
 impl Article {
