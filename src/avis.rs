@@ -193,6 +193,33 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Jso
     Json(json!({ "ok": true })).into_response()
 }
 
+/// `POST /api/mistid/feedback` (jeton d'accès Mist ID) : l'avis donné dans l'introduction de
+/// id.mistly.cc. Un avis par Mist ID, limité par compte (les envois viennent tous du serveur de
+/// Mistly ID).
+pub async fn envoyer_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
+    if !state.mistid.actif() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let jeton = entetes.get(axum::http::header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let Some(r) = jeton.and_then(|j| state.mistid.verifier(j, crate::registre::maintenant())) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let Some(sub) = r["sub"].as_str().filter(|s| !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let installation = format!("mistid-{sub}");
+    if trop(&installation) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    let Some(note) = corps["rating"].as_u64().filter(|n| (1..=5).contains(n)) else { return mauvaise() };
+    let texte = nettoyer(corps["text"].as_str().unwrap_or(""), MAX_TEXTE);
+    let langue = nettoyer(corps["lang"].as_str().unwrap_or(""), 12);
+    if !deposer(None, installation, note as u8, texte, "Mist ID".into(), langue) {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
+    Json(json!({ "ok": true })).into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

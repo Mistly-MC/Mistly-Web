@@ -92,6 +92,8 @@ The Mist ID is the Mistly account, and it is **optional**. It mainly gives offli
 
 - You sign in with **Google** (`openid` permission: only an account identifier) or **Discord** (`identify` permission: identifier and username). We receive neither your password, nor your email address, nor your real name; no Google or Discord token is kept.
 - We keep: the Mist ID identifier, the display name and the username (you can change both), the identifier of the linked Google or Discord account, the offline Minecraft usernames you link to it (3 at most) and, if you sign in to your Mist ID in the launcher with a Microsoft account, that premium Minecraft account (username and UUID, checked with Mojang; 3 at most).
+- Launcher sync (only if you turn it on): the launcher's settings and list of profiles (no password or token), 40 KiB at most, to get them back on another computer. Deleted as soon as you turn sync off or delete the Mist ID. Your choice for the launcher's anonymous statistics is kept too.
+- The rating given on your first visit to id.mistly.cc (score and text, optional) is sent to mistly.cc, like launcher feedback.
 - On your profile, id.mistly.cc shows your skin and your Mistly cosmetics: it asks mistly.cc for them on your behalf, only when you open the page.
 - The launcher keeps its sign-in token in your system's vault (Windows Credential Manager, Linux keyring); on the Mist ID side, only its fingerprint is kept.
 - From `id.mistly.cc`, you can download your data, sign out all your devices and **delete your Mist ID**. If a Mist ID is banned, a fingerprint of its Google and Discord identifiers is kept, even after deletion, so another one cannot be created.
