@@ -19,6 +19,8 @@
 //!   « rejoint » un identifiant de serveur tiré au hasard auprès de Mojang (`joinServer`), le site
 //!   le vérifie chez Mojang (`hasJoined`) et rend un jeton. Personne ne peut donc se faire passer
 //!   pour un autre, et le jeton Minecraft du joueur ne quitte jamais son jeu.
+//! - `POST /api/client/login/mistid` : la même chose pour un compte Minecraft hors ligne rattaché
+//!   à un Mist ID (id.mistly.cc), prouvé par un jeton d'accès signé par Mistly ID (`mistid.rs`).
 //! - `POST /api/client/presence` (jeton) : signe de vie toutes les minutes, avec ce qui est porté
 //!   (dans le dos : cape ou élytres ; sur la tête : chapeau ; les ailes et leur couleur ; le
 //!   familier, son épaule et le pseudo du joueur dont il porte le skin).
@@ -480,6 +482,45 @@ pub async fn login(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(
             "early": state.registre.peut_porter(&uuid, EARLY_CAPE),
             "cosmetics": state.registre.permis(&uuid),
             "outfit": state.registre.tenue(&uuid),
+        }))
+        .into_response(),
+        None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// `POST /api/client/login/mistid` : un compte Minecraft **hors ligne** rattaché à un Mist ID
+/// (id.mistly.cc). `Authorization: Bearer <jeton d'accès Mist ID>` et `{ "name": "<pseudo>" }` :
+/// le pseudo doit être dans le jeton (signé par Mistly ID, voir `mistid.rs`). Même réponse que
+/// `/login`, pour l'UUID hors ligne du pseudo. Un Mist ID banni ne reçoit plus de jeton chez
+/// Mistly ID ; le compte hors ligne se bannit aussi ici, comme les autres.
+pub async fn login_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
+    let c = &state.client;
+    if !c.autorise(&crate::presence::adresse(&entetes), true) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    if !state.mistid.actif() {
+        return erreur(StatusCode::NOT_FOUND, "mist id off");
+    }
+    let jeton = entetes.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let nom = corps["name"].as_str().filter(|n| (3..=16).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
+    let (Some(jeton), Some(nom)) = (jeton, nom) else {
+        return erreur(StatusCode::BAD_REQUEST, "bad request");
+    };
+    let Some(compte) = state.mistid.compte(jeton, nom, crate::registre::maintenant()) else {
+        return erreur(StatusCode::UNAUTHORIZED, "not verified");
+    };
+    if !state.registre.connexion(&compte.uuid, &compte.pseudo) {
+        return erreur(StatusCode::FORBIDDEN, "banned");
+    }
+    let uuid = compte.uuid;
+    match c.ouvrir(&uuid) {
+        Some(jeton) => Json(json!({
+            "token": jeton,
+            "uuid": avec_tirets(&uuid),
+            "early": state.registre.peut_porter(&uuid, EARLY_CAPE),
+            "cosmetics": state.registre.permis(&uuid),
+            "outfit": state.registre.tenue(&uuid),
+            "offline": true,
         }))
         .into_response(),
         None => StatusCode::SERVICE_UNAVAILABLE.into_response(),

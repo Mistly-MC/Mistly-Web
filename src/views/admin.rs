@@ -990,6 +990,7 @@ const API: [(&str, &[Route]); 5] = [
     ]),
     ("Mistly Client (in game)", &[
         ("POST", "/api/client/login", "game", "The game proves its account like on a Minecraft server (joinServer / hasJoined at Mojang) and gets a token. The Minecraft token never leaves the game."),
+        ("POST", "/api/client/login/mistid", "launcher", "An offline Minecraft account linked to a Mist ID (id.mistly.cc) gets a token: the Mist ID access token is checked with the Mistly ID public key only."),
         ("POST", "/api/client/presence", "token", "Heartbeat every minute with what the player wears (back: cape or elytra; head: hat)."),
         ("POST", "/api/client/players", "token", "Among the given players (those on the same server), who plays with Mistly and what they wear."),
         ("GET", "/api/client/early/{uuid}", "public", "Whether this account gets the early player cape."),

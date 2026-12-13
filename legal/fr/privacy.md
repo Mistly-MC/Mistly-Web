@@ -1,10 +1,10 @@
 +++
 title = "Politique de confidentialité"
 description = "Ce que le site et le launcher Mistly envoient, ce que nous gardons, combien de temps, et vos droits."
-updated = "2026-12-10"
+updated = "2026-12-13"
 +++
 
-Mistly n'a ni compte à créer, ni publicité, ni outil de mesure d'audience. Nous collectons le moins possible, et cette page détaille chaque cas. En bref : avec un compte Microsoft, votre **profil Minecraft et votre statut en ligne** sont envoyés au réseau Mistly (visibles de vos amis et de l'équipe Mistly), même sans télémétrie ; vos **logs et plantages ne partent jamais sans votre accord**.
+Mistly ne vous oblige à créer aucun compte (le Mist ID est facultatif), et n'a ni publicité ni outil de mesure d'audience. Nous collectons le moins possible, et cette page détaille chaque cas. En bref : avec un compte Microsoft, votre **profil Minecraft et votre statut en ligne** sont envoyés au réseau Mistly (visibles de vos amis et de l'équipe Mistly), même sans télémétrie ; vos **logs et plantages ne partent jamais sans votre accord**.
 
 ## Responsable du traitement
 
@@ -86,6 +86,16 @@ Le launcher demande parfois ce que vous pensez de Mistly. Seulement si vous cliq
 
 La connexion à votre compte Microsoft se fait directement entre le launcher et Microsoft. Le site n'en reçoit rien.
 
+## Mist ID (id.mistly.cc)
+
+Le Mist ID est le compte Mistly, **facultatif**. Il sert surtout à donner le réseau Mistly (amis, messages, statut en ligne) aux comptes Minecraft hors ligne, et à pouvoir bannir un tricheur ou un harceleur pour de bon. Il est géré par un service à part du site, sur `id.mistly.cc`.
+
+- Vous vous connectez avec **Google** (autorisation `openid` : seulement un identifiant de compte) ou **Discord** (autorisation `identify` : identifiant et pseudo). Nous ne recevons ni votre mot de passe, ni votre adresse email, ni votre nom réel ; aucun jeton Google ou Discord n'est gardé.
+- Nous gardons : l'identifiant du Mist ID, le nom affiché (modifiable), l'identifiant du compte Google ou Discord lié, et les pseudos Minecraft hors ligne que vous y liez (3 au plus).
+- Le launcher garde son jeton de connexion dans le coffre de votre système (Gestionnaire d'identifiants Windows, trousseau Linux) ; côté Mist ID, seule son empreinte est gardée.
+- Depuis `id.mistly.cc`, vous pouvez télécharger vos données, déconnecter tous vos appareils et **supprimer votre Mist ID**. Si un Mist ID est banni, une empreinte de ses identifiants Google et Discord est gardée, même après suppression, pour empêcher d'en recréer un.
+- Pour vérifier qu'un pseudo hors ligne n'est pas celui d'un compte premium, il est envoyé à Mojang.
+
 ## Vérification Discord (Mistly Bot)
 
 Sur les serveurs Discord qui utilisent Mistly Bot, la vérification des nouveaux membres passe par le site :
@@ -114,6 +124,8 @@ Le captcha et son état restent en mémoire 10 minutes au plus. Le site garde se
 | Amis | tant que l'amitié existe (demandes : 30 jours) |
 | Messages privés | 30 jours |
 | Profils de la boutique | 10 minutes environ, en mémoire |
+| Mist ID (compte, comptes liés, pseudos hors ligne) | tant que vous le gardez ; supprimé dès que vous le supprimez |
+| Connexion du launcher au Mist ID | 60 jours sans utilisation |
 | Captcha de vérification | 10 minutes, en mémoire |
 | Télémétrie et rapports de logs | 90 jours |
 | Configuration des serveurs Discord | tant que le serveur utilise Mistly Bot |
@@ -121,7 +133,7 @@ Le captcha et son état restent en mémoire 10 minutes au plus. Le site garde se
 
 ## Partage des données
 
-Nous ne vendons ni ne louons aucune donnée. Elles ne passent que par les services nécessaires au fonctionnement : l'hébergeur (netcup, en Allemagne), Cloudflare, Mojang (vérification des comptes et skins), mc-heads.net (skins, en secours), GitHub (fichiers du launcher) et Discord (vérification, salon privé de l'équipe). Certains de ces services sont situés aux États-Unis.
+Nous ne vendons ni ne louons aucune donnée. Elles ne passent que par les services nécessaires au fonctionnement : l'hébergeur (netcup, en Allemagne), Cloudflare, Mojang (vérification des comptes et skins), mc-heads.net (skins, en secours), GitHub (fichiers du launcher), Discord (vérification, connexion au Mist ID, salon privé de l'équipe) et Google (connexion au Mist ID). Certains de ces services sont situés aux États-Unis.
 
 ## Vos droits
 

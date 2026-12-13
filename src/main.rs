@@ -55,6 +55,9 @@
 //!   dépôts ; chaque bug signalé ouvre une issue dans le dépôt de sa partie
 //! - Sous-domaines raccourcis : `donate.<domaine>` redirige vers `DONATE_URL`, `discord.<domaine>`
 //!   vers le serveur Discord
+//! - `MISTID_PUBLIC_KEY` (facultatif) : clé publique de Mistly ID (id.mistly.cc), pour le réseau
+//!   des comptes hors ligne rattachés à un Mist ID (`mistid.rs`) ; `MISTID_ISSUER` si l'adresse
+//!   de Mistly ID n'est pas `https://id.mistly.cc`
 //! - `TELEMETRY_TOKEN` (facultatif, 16 caractères ou plus) : ouvre la lecture de la télémétrie
 //!   (`/api/telemetry/summary`, `/api/telemetry/report/{code}`) avec `Authorization: Bearer …`
 
@@ -62,6 +65,7 @@ mod admin;
 mod amis;
 mod avis;
 mod messages;
+mod mistid;
 mod todo;
 mod boutique;
 mod bot;
@@ -135,6 +139,8 @@ pub struct AppState {
     pub discord: Arc<discord::Discord>,
     /// Bug tracker (/bugs, /report-bug), avec connexion Discord.
     pub bugs: bugs::Bugs,
+    /// Vérification des jetons Mist ID (comptes hors ligne sur le réseau Mistly).
+    pub mistid: mistid::MistId,
 }
 
 /// Content-Security-Policy de toutes les pages (une route peut mettre la sienne, plus stricte) :
@@ -233,6 +239,7 @@ async fn main() {
         presence: Arc::new(presence::Presence::new()),
         packs: Arc::new(packs::Packs::new()),
         client: client::Client::new(),
+        mistid: mistid::MistId::new(),
         amis: amis::Amis::new(),
         messages: messages::Messages::new(),
         registre: Arc::new(registre::Registre::new()),
@@ -345,6 +352,7 @@ async fn main() {
         .route("/api/packs", post(packs::creer).layer(DefaultBodyLimit::max(packs::TAILLE_MAX)))
         .route("/api/packs/{code}", get(packs::lire))
         .route("/api/client/login", post(client::login).layer(DefaultBodyLimit::max(1024)))
+        .route("/api/client/login/mistid", post(client::login_mistid).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/presence", post(client::presence).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/players", post(client::joueurs).layer(DefaultBodyLimit::max(8 * 1024)))
         .route("/api/client/emote", post(client::emote).layer(DefaultBodyLimit::max(1024)))

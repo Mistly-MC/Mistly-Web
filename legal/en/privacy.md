@@ -1,10 +1,10 @@
 +++
 title = "Privacy policy"
 description = "What the Mistly website and launcher send, what we keep, for how long, and your rights."
-updated = "2026-12-10"
+updated = "2026-12-13"
 +++
 
-Mistly has no account to create, no ads and no analytics tools. We collect as little as possible, and this page details each case. In short: with a Microsoft account, your **Minecraft profile and online status** are sent to the Mistly network (visible to your friends and to the Mistly team), even without telemetry; your **logs and crashes are never sent without your consent**.
+Mistly does not make you create any account (the Mist ID is optional), and has no ads and no analytics tools. We collect as little as possible, and this page details each case. In short: with a Microsoft account, your **Minecraft profile and online status** are sent to the Mistly network (visible to your friends and to the Mistly team), even without telemetry; your **logs and crashes are never sent without your consent**.
 
 ## Data controller
 
@@ -86,6 +86,16 @@ The launcher sometimes asks what you think of Mistly. Only if you click **Submit
 
 Signing in to your Microsoft account happens directly between the launcher and Microsoft. The site receives nothing from it.
 
+## Mist ID (id.mistly.cc)
+
+The Mist ID is the Mistly account, and it is **optional**. It mainly gives offline Minecraft accounts the Mistly network (friends, messages, online status), and lets us ban a cheater or a harasser for good. It is run by a service separate from the website, on `id.mistly.cc`.
+
+- You sign in with **Google** (`openid` permission: only an account identifier) or **Discord** (`identify` permission: identifier and username). We receive neither your password, nor your email address, nor your real name; no Google or Discord token is kept.
+- We keep: the Mist ID identifier, the display name (you can change it), the identifier of the linked Google or Discord account, and the offline Minecraft usernames you link to it (3 at most).
+- The launcher keeps its sign-in token in your system's vault (Windows Credential Manager, Linux keyring); on the Mist ID side, only its fingerprint is kept.
+- From `id.mistly.cc`, you can download your data, sign out all your devices and **delete your Mist ID**. If a Mist ID is banned, a fingerprint of its Google and Discord identifiers is kept, even after deletion, so another one cannot be created.
+- To check that an offline username is not a premium account's, it is sent to Mojang.
+
 ## Discord verification (Mistly Bot)
 
 On Discord servers that use Mistly Bot, new members are verified through the site:
@@ -114,6 +124,8 @@ The captcha and its state stay in memory for 10 minutes at most. For each server
 | Friends | as long as the friendship exists (requests: 30 days) |
 | Private messages | 30 days |
 | Shop profiles | about 10 minutes, in memory |
+| Mist ID (account, linked accounts, offline usernames) | as long as you keep it; erased as soon as you delete it |
+| Launcher sign-in to the Mist ID | 60 days without use |
 | Verification captcha | 10 minutes, in memory |
 | Telemetry and log reports | 90 days |
 | Discord server configuration | as long as the server uses Mistly Bot |
@@ -121,7 +133,7 @@ The captcha and its state stay in memory for 10 minutes at most. For each server
 
 ## Sharing
 
-We do not sell or rent any data. It only goes through the services needed to run Mistly: the host (netcup, in Germany), Cloudflare, Mojang (account verification and skins), mc-heads.net (skins, as a fallback), GitHub (launcher files) and Discord (verification, the team's private channel). Some of these services are located in the United States.
+We do not sell or rent any data. It only goes through the services needed to run Mistly: the host (netcup, in Germany), Cloudflare, Mojang (account verification and skins), mc-heads.net (skins, as a fallback), GitHub (launcher files), Discord (verification, Mist ID sign-in, the team's private channel) and Google (Mist ID sign-in). Some of these services are located in the United States.
 
 ## Your rights
 

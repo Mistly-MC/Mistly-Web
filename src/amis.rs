@@ -26,7 +26,8 @@
 //!   demande envoyée (et effacer la conversation, voir `messages.rs`).
 //! - `GET /api/client/friends` donne aussi les messages non lus : `"unread": { uuid: n }`, et le
 //!   dernier non lu de chaque ami : `"latest": { uuid: { "id", "text" } }` (notification du launcher).
-//! - Chaque joueur a `"staff": true` s'il fait partie de l'équipe Mistly (tableau de bord).
+//! - Chaque joueur a `"staff": true` s'il fait partie de l'équipe Mistly (tableau de bord), et
+//!   `"offline": true` si c'est un compte hors ligne rattaché à un Mist ID.
 //!
 //! Tout est gardé dans `amis.json` (dans `MISTY_CACHE_DIR`) : seulement des UUID et des dates.
 
@@ -205,6 +206,10 @@ fn joueurs(state: &AppState, uuids: Vec<String>) -> Vec<Value> {
             let mut j = json!({ "uuid": avec_tirets(&u), "name": nom });
             if staff {
                 j["staff"] = json!(true);
+            }
+            // compte hors ligne (Mist ID) : le launcher le montre « non vérifié »
+            if crate::mistid::hors_ligne(&u) {
+                j["offline"] = json!(true);
             }
             j
         })
