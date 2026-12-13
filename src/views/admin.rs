@@ -21,6 +21,9 @@ use crate::registre::{Cosmetique, Entree, Fiche as FicheBase, Place, Regle};
 use maud::{DOCTYPE, Markup, PreEscaped, html};
 use serde_json::Value;
 
+/// La liste de tous les Mist ID (page de l'équipe d'id.mistly.cc, réservée aux Mist ID de `MISTID_ADMINS`).
+const MISTID_ADMIN: &str = "https://id.mistly.cc/admin";
+
 pub struct Flash<'a> {
     pub ok: Option<&'a str>,
     pub err: Option<&'a str>,
@@ -242,6 +245,8 @@ fn shell(titre: &str, onglet: Option<Onglet>, flash: Option<&Flash>, corps: Mark
                             }
                         }
                         div.rail-foot {
+                            // les Mist ID : leur liste est sur id.mistly.cc, service à part (rien n'en vient ici)
+                            a href=(MISTID_ADMIN) target="_blank" rel="noopener" aria-label="Mist ID users" { (icons::id_card()) span.tip { "Mist ID users" } }
                             a href=(site("/")) target="_blank" rel="noopener" aria-label="View site" { (icons::globe()) span.tip { "View site" } }
                         }
                     }
@@ -429,6 +434,10 @@ pub fn accueil(flash: &Flash, c: &Chiffres, en_ligne: &[Ligne], historique: &[(S
                         }
                     }
                     @if let Some(t) = telemetrie { (repartition(t)) }
+                    div.side-sec {
+                        div.side-head { h2 { "Mist ID" } a.more href=(MISTID_ADMIN) target="_blank" rel="noopener" { "All users" } }
+                        p.empty { "Every Mist ID account (search, premium and offline names, launcher, ban) is listed on id.mistly.cc/admin, for the team's Mist IDs only. Mist ID is a separate service: mistly.cc never gets its accounts." }
+                    }
                     div.side-sec {
                         div.side-head { h2 { "Open a report" } }
                         form.quick method="get" action="/admin/reports" {
