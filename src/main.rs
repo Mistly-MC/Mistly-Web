@@ -353,6 +353,7 @@ async fn main() {
         .route("/api/packs/{code}", get(packs::lire))
         .route("/api/client/login", post(client::login).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/login/mistid", post(client::login_mistid).layer(DefaultBodyLimit::max(1024)))
+        .route("/api/mistid/cosmetics", get(client::cosmetiques_mistid))
         .route("/api/client/presence", post(client::presence).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/players", post(client::joueurs).layer(DefaultBodyLimit::max(8 * 1024)))
         .route("/api/client/emote", post(client::emote).layer(DefaultBodyLimit::max(1024)))

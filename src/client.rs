@@ -39,7 +39,7 @@
 //! gardées, aucune adresse IP n'est conservée (elle ne sert qu'à limiter le débit, une minute).
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rand::Rng;
@@ -486,6 +486,42 @@ pub async fn login(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(
         .into_response(),
         None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// `GET /api/mistid/cosmetics?name=<pseudo>` (`Authorization: Bearer <jeton d'accès Mist ID>`) :
+/// pour la page du compte sur id.mistly.cc, les cosmétiques d'un compte Minecraft rattaché au
+/// Mist ID (hors ligne ou premium prouvé) : le catalogue, ceux que ce compte peut porter et sa tenue.
+/// Seul le titulaire du Mist ID la voit (la tenue ne sort pas autrement que par le jeu).
+pub async fn cosmetiques_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(q): Query<HashMap<String, String>>) -> Response {
+    if !state.client.autorise(&crate::presence::adresse(&entetes), false) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    if !state.mistid.actif() {
+        return erreur(StatusCode::NOT_FOUND, "mist id off");
+    }
+    let jeton = entetes.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let nom = q.get("name").map(String::as_str).filter(|n| (3..=16).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
+    let (Some(jeton), Some(nom)) = (jeton, nom) else {
+        return erreur(StatusCode::BAD_REQUEST, "bad request");
+    };
+    let Some(uuid) = state.mistid.minecraft(jeton, nom, crate::registre::maintenant()) else {
+        return erreur(StatusCode::UNAUTHORIZED, "not verified");
+    };
+    let place = |p: Place| match p {
+        Place::Dos => "back",
+        Place::Tete => "head",
+        Place::Ailes => "wings",
+        Place::Familier => "pet",
+    };
+    let catalogue: Vec<Value> = crate::registre::CATALOGUE.iter().map(|c| json!({ "id": c.id, "name": c.nom, "place": place(c.place) })).collect();
+    Json(json!({
+        "uuid": avec_tirets(&uuid),
+        "catalogue": catalogue,
+        "unlocked": state.registre.permis(&uuid),
+        "disabled": state.registre.desactives(),
+        "outfit": state.registre.tenue(&uuid),
+    }))
+    .into_response()
 }
 
 /// `POST /api/client/login/mistid` : un compte Minecraft **hors ligne** rattaché à un Mist ID

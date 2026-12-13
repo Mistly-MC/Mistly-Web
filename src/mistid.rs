@@ -98,6 +98,22 @@ impl MistId {
     }
 }
 
+impl MistId {
+    /// Le compte Minecraft `pseudo` de ce jeton : hors ligne (`mc`, version 3) ou premium
+    /// prouvé chez Mojang par Mistly ID (`premium`, version 4). Rend son UUID (32 hex).
+    pub fn minecraft(&self, jeton: &str, pseudo: &str, maintenant: u64) -> Option<String> {
+        let r = self.verifier(jeton, maintenant)?;
+        for (liste, version) in [("mc", b'3'), ("premium", b'4')] {
+            let Some(l) = r[liste].as_array() else { continue };
+            if let Some(m) = l.iter().find(|m| m["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(pseudo))) {
+                let uuid = crate::client::uuid_normalise(m["uuid"].as_str()?)?;
+                return (uuid.as_bytes()[12] == version).then_some(uuid);
+            }
+        }
+        None
+    }
+}
+
 /// Un UUID de compte hors ligne (version 3) ; les comptes premium sont en version 4.
 pub fn hors_ligne(uuid_hex: &str) -> bool {
     uuid_hex.len() == 32 && uuid_hex.as_bytes()[12] == b'3'
@@ -134,6 +150,23 @@ mod tests {
         assert!(m.compte(&j, "Autre", 500).is_none());
         assert!(m.compte(&j, "Alex_hl", 1000).is_none());
         assert!(m.compte(&j, "Alex_hl", 10).is_none());
+    }
+
+    #[test]
+    fn comptes_minecraft_du_jeton() {
+        let paire = Ed25519KeyPair::from_seed_unchecked(&[7u8; 32]).unwrap();
+        let m = MistId::avec(paire.public_key().as_ref().to_vec(), "https://id.example");
+        let mut r = revendications();
+        r["premium"] = json!([{ "name": "Notch", "uuid": "069a79f4-44e9-4726-a5be-fca90e38aaf5" }]);
+        let j = signer(&paire, "EdDSA", &r);
+        assert_eq!(m.minecraft(&j, "alex_hl", 500).as_deref(), Some("b50ad385829d3141a2167e7d7539ba7f"));
+        assert_eq!(m.minecraft(&j, "notch", 500).as_deref(), Some("069a79f444e94726a5befca90e38aaf5"));
+        assert!(m.minecraft(&j, "Autre", 500).is_none());
+        // un premium n'ouvre pas le réseau par la porte des comptes hors ligne
+        assert!(m.compte(&j, "Notch", 500).is_none());
+        // une version d'UUID qui ne va pas avec sa liste est refusée
+        r["premium"] = json!([{ "name": "Faux", "uuid": "b50ad385-829d-3141-a216-7e7d7539ba7f" }]);
+        assert!(m.minecraft(&signer(&paire, "EdDSA", &r), "Faux", 500).is_none());
     }
 
     #[test]

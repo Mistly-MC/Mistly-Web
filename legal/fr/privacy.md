@@ -91,7 +91,8 @@ La connexion à votre compte Microsoft se fait directement entre le launcher et 
 Le Mist ID est le compte Mistly, **facultatif**. Il sert surtout à donner le réseau Mistly (amis, messages, statut en ligne) aux comptes Minecraft hors ligne, et à pouvoir bannir un tricheur ou un harceleur pour de bon. Il est géré par un service à part du site, sur `id.mistly.cc`.
 
 - Vous vous connectez avec **Google** (autorisation `openid` : seulement un identifiant de compte) ou **Discord** (autorisation `identify` : identifiant et pseudo). Nous ne recevons ni votre mot de passe, ni votre adresse email, ni votre nom réel ; aucun jeton Google ou Discord n'est gardé.
-- Nous gardons : l'identifiant du Mist ID, le nom affiché (modifiable), l'identifiant du compte Google ou Discord lié, et les pseudos Minecraft hors ligne que vous y liez (3 au plus).
+- Nous gardons : l'identifiant du Mist ID, le nom affiché et le nom d'utilisateur (modifiables), l'identifiant du compte Google ou Discord lié, les pseudos Minecraft hors ligne que vous y liez (3 au plus) et, si vous vous connectez au Mist ID dans le launcher avec un compte Microsoft, ce compte Minecraft premium (pseudo et UUID, vérifiés auprès de Mojang ; 3 au plus).
+- Sur votre profil, id.mistly.cc affiche votre skin et vos cosmétiques Mistly : il les demande à mistly.cc pour vous, seulement quand vous ouvrez la page.
 - Le launcher garde son jeton de connexion dans le coffre de votre système (Gestionnaire d'identifiants Windows, trousseau Linux) ; côté Mist ID, seule son empreinte est gardée.
 - Depuis `id.mistly.cc`, vous pouvez télécharger vos données, déconnecter tous vos appareils et **supprimer votre Mist ID**. Si un Mist ID est banni, une empreinte de ses identifiants Google et Discord est gardée, même après suppression, pour empêcher d'en recréer un.
 - Pour vérifier qu'un pseudo hors ligne n'est pas celui d'un compte premium, il est envoyé à Mojang.
