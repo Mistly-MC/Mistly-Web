@@ -153,7 +153,7 @@ pub fn liste(p: &Page, l: &Liste) -> Markup {
                 }
                 p.ct-note {
                     @if let Some(c) = &l.connecte {
-                        (t(p, "Connecté avec Discord : ", "Signed in with Discord: ")) strong { (c.nom) } ". "
+                        (t(p, "Connecté avec Mist ID : ", "Signed in with Mist ID: ")) strong { (c.nom) } ". "
                     }
                     (t(p, "Les rapports abusifs (spam, insultes, faux bugs) mènent à un bannissement du bug tracker.", "Abusive reports (spam, insults, fake bugs) get you banned from the bug tracker."))
                 }
@@ -226,9 +226,9 @@ fn message(p: &Page, code: &str) -> Option<(bool, &'static str)> {
     let fr = p.lang == Lang::Fr;
     let m = |a: &'static str, b: &'static str| Some((false, if fr { a } else { b }));
     match code {
-        "login" => m("Connecte-toi avec Discord pour signaler un bug.", "Sign in with Discord to report a bug."),
-        "login_cancel" => m("Connexion Discord annulée.", "Discord sign-in cancelled."),
-        "login_fail" => m("La connexion avec Discord n'a pas marché. Réessaie.", "Signing in with Discord failed. Try again."),
+        "login" => m("Connecte-toi avec ton Mist ID pour signaler un bug.", "Sign in with your Mist ID to report a bug."),
+        "login_cancel" => m("Connexion Mist ID annulée.", "Mist ID sign-in cancelled."),
+        "login_fail" => m("La connexion avec Mist ID n'a pas marché. Réessaie.", "Signing in with Mist ID failed. Try again."),
         "banned" => m("Ce compte ne peut plus signaler de bugs.", "This account can no longer report bugs."),
         "title" => m("Le titre est trop court (5 caractères au moins).", "The title is too short (at least 5 characters)."),
         "description" => m("Décris le problème un peu plus (20 caractères au moins).", "Describe the problem a bit more (at least 20 characters)."),
@@ -274,7 +274,7 @@ pub fn formulaire(p: &Page, actif: bool, compte: Option<&Auteur>, banni: Option<
                     form.bg-form method="post" action="/report-bug" enctype="multipart/form-data" data-bug-form {
                         div.bg-account {
                             img src=(c.avatar_url()) alt="" width="32" height="32" referrerpolicy="no-referrer";
-                            span { (t(p, "Connecté avec Discord : ", "Signed in with Discord: ")) strong { (c.nom) } }
+                            span { (t(p, "Connecté avec Mist ID : ", "Signed in with Mist ID: ")) strong { (c.nom) } }
                             button.btn.sm.ghost type="submit" form="bg-logout" { (t(p, "Se déconnecter", "Sign out")) }
                         }
                         label.bg-field {
@@ -309,17 +309,17 @@ pub fn formulaire(p: &Page, actif: bool, compte: Option<&Auteur>, banni: Option<
                             div.bg-previews data-bug-previews {}
                         }
                         div.bg-submit {
-                            p.muted { (t(p, "Ton pseudo et ton avatar Discord sont affichés avec le rapport. Les métadonnées des images (position GPS…) sont retirées.", "Your Discord name and avatar are shown with the report. Image metadata (GPS location…) is removed.")) }
+                            p.muted { (t(p, "Ton nom Mist ID (et la tête de ton compte premium) est affiché avec le rapport. Les métadonnées des images (position GPS…) sont retirées.", "Your Mist ID name (and your premium account's head) is shown with the report. Image metadata (GPS location…) is removed.")) }
                             button.btn.play type="submit" { (icons::bug()) span { (t(p, "Envoyer le rapport", "Send the report")) } }
                         }
                     }
                     form #bg-logout method="post" action="/bugs/logout" {}
                 } @else {
                     div.bg-card.center {
-                        (icons::discord())
-                        h2 { (t(p, "Connecte-toi avec Discord", "Sign in with Discord")) }
-                        p { (t(p, "Pour éviter le spam, chaque rapport est lié à un compte Discord. Mistly ne voit que ton pseudo et ton avatar.", "To avoid spam, each report is tied to a Discord account. Mistly only sees your name and avatar.")) }
-                        a.btn.play.bg-discord href="/bugs/login?next=/report-bug" { (icons::discord()) span { (t(p, "Continuer avec Discord", "Continue with Discord")) } }
+                        (icons::id_card())
+                        h2 { (t(p, "Connecte-toi avec ton Mist ID", "Sign in with your Mist ID")) }
+                        p { (t(p, "Pour éviter le spam, chaque rapport est lié à un Mist ID, le compte Mistly (Google ou Discord). Mistly ne garde que ton nom.", "To avoid spam, each report is tied to a Mist ID, the Mistly account (Google or Discord). Mistly only keeps your name.")) }
+                        a.btn.play href="/bugs/login?next=/report-bug" { (icons::id_card()) span { (t(p, "Continuer avec Mist ID", "Continue with Mist ID")) } }
                     }
                 }
                 p.ct-note {

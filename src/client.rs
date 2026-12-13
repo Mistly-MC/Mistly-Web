@@ -524,6 +524,65 @@ pub async fn cosmetiques_mistid(State(state): State<Arc<AppState>>, entetes: Hea
     .into_response()
 }
 
+/// La tenue après avoir équipé (`porter`) ou retiré le cosmétique `id` : seule sa place change.
+/// None : cosmétique inconnu, ou que ce compte ne peut pas porter.
+fn tenue_changee(mut t: crate::registre::Tenue, id: &str, porter: bool, permis: bool) -> Option<crate::registre::Tenue> {
+    let c = crate::registre::cosmetique(id)?;
+    if porter && !permis {
+        return None;
+    }
+    let valeur = if porter { c.id.to_string() } else { String::new() };
+    let place = match c.place {
+        Place::Dos => &mut t.cosmetic,
+        Place::Tete => &mut t.hat,
+        Place::Ailes => &mut t.wings,
+        Place::Familier => &mut t.pet,
+    };
+    // retirer : seulement s'il est bien celui porté à cette place
+    if !porter && place != c.id {
+        return Some(t);
+    }
+    *place = valeur;
+    match c.place {
+        Place::Ailes if porter && t.wings_tint.is_empty() => t.wings_tint = TEINTES[0].to_string(),
+        Place::Ailes if !porter => t.wings_tint.clear(),
+        Place::Familier if porter && t.pet_side.is_empty() => t.pet_side = EPAULES[1].to_string(),
+        Place::Familier if !porter => {
+            t.pet_side.clear();
+            t.pet_skin.clear();
+        }
+        _ => {}
+    }
+    Some(t)
+}
+
+/// `POST /api/mistid/outfit` (`Authorization: Bearer <jeton d'accès Mist ID>`) :
+/// `{ "name": "<pseudo>", "id": "<cosmétique>", "equip": true|false }` → `{ "outfit": … }`. Depuis
+/// la page du compte sur id.mistly.cc : équipe ou retire un cosmétique d'un compte Minecraft du
+/// Mist ID. La tenue est datée comme celles du launcher : la plus récente l'emporte partout.
+pub async fn equiper_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
+    if !state.client.autorise(&crate::presence::adresse(&entetes), false) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    if !state.mistid.actif() {
+        return erreur(StatusCode::NOT_FOUND, "mist id off");
+    }
+    let jeton = entetes.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let nom = corps["name"].as_str().filter(|n| (3..=16).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
+    let (Some(jeton), Some(nom), Some(id), Some(porter)) = (jeton, nom, corps["id"].as_str(), corps["equip"].as_bool()) else {
+        return erreur(StatusCode::BAD_REQUEST, "bad request");
+    };
+    let Some(uuid) = state.mistid.minecraft(jeton, nom, crate::registre::maintenant()) else {
+        return erreur(StatusCode::UNAUTHORIZED, "not verified");
+    };
+    let permis = state.registre.peut_porter(&uuid, id) && !state.registre.desactives().contains(&id);
+    let actuelle = state.registre.tenue(&uuid).unwrap_or_default();
+    let Some(nouvelle) = tenue_changee(actuelle, id, porter, permis) else {
+        return erreur(StatusCode::FORBIDDEN, "not allowed");
+    };
+    Json(json!({ "outfit": state.registre.garder_tenue(&uuid, nouvelle) })).into_response()
+}
+
 /// `POST /api/client/login/mistid` : un compte Minecraft **hors ligne** rattaché à un Mist ID
 /// (id.mistly.cc). `Authorization: Bearer <jeton d'accès Mist ID>` et `{ "name": "<pseudo>" }` :
 /// le pseudo doit être dans le jeton (signé par Mistly ID, voir `mistid.rs`). Même réponse que
@@ -722,6 +781,24 @@ mod tests {
         let mut h = HeaderMap::new();
         h.insert(header::AUTHORIZATION, format!("Bearer {jeton}").parse().unwrap());
         h
+    }
+
+    #[test]
+    fn tenue_changee_depuis_mist_id() {
+        let t = tenue_changee(crate::registre::Tenue::default(), "witch_hat", true, true).unwrap();
+        assert_eq!(t.hat, "witch_hat");
+        // un autre cosmétique de la même place le remplace ; le dos ne bouge pas
+        let t = tenue_changee(crate::registre::Tenue { cosmetic: "misty_cape".into(), ..t }, "bunny", true, true).unwrap();
+        assert_eq!((t.hat.as_str(), t.cosmetic.as_str()), ("bunny", "misty_cape"));
+        // retirer un cosmétique qui n'est pas porté ne change rien
+        assert_eq!(tenue_changee(t.clone(), "witch_hat", false, true).unwrap().hat, "bunny");
+        assert_eq!(tenue_changee(t.clone(), "bunny", false, true).unwrap().hat, "");
+        // inconnu, ou pas le droit de le porter : refusé (retirer reste permis)
+        assert!(tenue_changee(t.clone(), "<script>", true, true).is_none());
+        assert!(tenue_changee(t.clone(), "mist_wings", true, false).is_none());
+        assert!(tenue_changee(t.clone(), "bunny", false, false).is_some());
+        let ailes = tenue_changee(t, "mist_wings", true, true).unwrap();
+        assert_eq!((ailes.wings.as_str(), ailes.wings_tint.as_str()), ("mist_wings", "misty"));
     }
 
     #[test]

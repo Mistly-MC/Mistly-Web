@@ -134,7 +134,16 @@ impl Discord {
             "url": lien,
             "description": description,
             "color": ROUGE,
-            "author": { "name": format!("{} (Discord {})", b.auteur.nom, b.auteur.id), "icon_url": b.auteur.avatar_url() },
+            "author": {
+                "name": match b.auteur.id.strip_prefix(crate::bugs::PREFIXE_MISTID) {
+                    Some(id) => format!("{} (Mist ID {id})", b.auteur.nom),
+                    None => format!("{} (Discord {})", b.auteur.nom, b.auteur.id),
+                },
+                "icon_url": match b.auteur.avatar_url() {
+                    u if u.starts_with('/') => format!("{site}{u}"),
+                    u => u,
+                },
+            },
             "fields": [
                 { "name": "Partie", "value": b.categorie.nom().0, "inline": true },
                 { "name": "Version", "value": b.version.as_deref().unwrap_or("—"), "inline": true },

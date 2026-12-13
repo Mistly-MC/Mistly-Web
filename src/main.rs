@@ -46,9 +46,8 @@
 //!   (`/admin`) : joueurs, cosmétiques donnés ou retirés, bannissements, rapports de logs
 //! - `DISCORD_WEBHOOK` (facultatif) : webhook d'un salon privé de l'équipe, qui reçoit les rapports
 //!   de logs et le résumé quotidien de la télémétrie
-//! - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` (facultatifs) : connexion Discord du bug tracker
-//!   (`/report-bug`) ; `DISCORD_REDIRECT_URI` si l'adresse de retour n'est pas
-//!   `<SITE_URL>/bugs/auth/callback`. Sans elles, on voit les bugs mais on ne peut pas en signaler
+//! - le bug tracker (`/report-bug`) se connecte par Mist ID (`MISTID_PUBLIC_KEY`, `MISTID_ISSUER`,
+//!   retour sur `<SITE_URL>/bugs/auth/callback`). Sans la clé, on voit les bugs mais on ne peut pas en signaler
 //! - `GITHUB_APP_ID` et `GITHUB_APP_PRIVATE_KEY` (facultatifs) : Mistly Bot, la GitHub App qui ouvre les
 //!   issues des rapports de bug à son nom (voir `bot.rs`)
 //! - `GITHUB_ISSUES_TOKEN` (facultatif, sinon `GITHUB_TOKEN`) : jeton qui peut écrire les issues des
@@ -354,6 +353,7 @@ async fn main() {
         .route("/api/client/login", post(client::login).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/login/mistid", post(client::login_mistid).layer(DefaultBodyLimit::max(1024)))
         .route("/api/mistid/cosmetics", get(client::cosmetiques_mistid))
+        .route("/api/mistid/outfit", post(client::equiper_mistid).layer(DefaultBodyLimit::max(1024)))
         .route("/api/mistid/feedback", post(avis::envoyer_mistid).layer(DefaultBodyLimit::max(16 * 1024)))
         .route("/api/client/presence", post(client::presence).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/players", post(client::joueurs).layer(DefaultBodyLimit::max(8 * 1024)))

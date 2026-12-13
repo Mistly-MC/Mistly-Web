@@ -15,12 +15,11 @@
 //! tout le monde voit les bugs signalés et leur avancement (`/bugs`, `/bugs/<n>`). L'équipe les
 //! trie depuis le tableau de bord (`/admin/bugs`) : statut, réponse, masquer, supprimer, bannir.
 //!
-//! Pour signaler, il faut se connecter avec Discord (OAuth2, portée `identify` seulement) : chaque
-//! rapport a un auteur, qu'on peut bannir en cas d'abus. Variables d'environnement :
-//! - `DISCORD_CLIENT_ID` et `DISCORD_CLIENT_SECRET` : l'application Discord (Developer Portal,
-//!   OAuth2). Sans elles, la liste reste visible mais on ne peut pas signaler.
-//! - `DISCORD_REDIRECT_URI` (facultatif, `<SITE_URL>/bugs/auth/callback` par défaut) : à
-//!   déclarer aussi dans les « Redirects » de l'application Discord.
+//! Pour signaler, il faut se connecter avec son Mist ID (id.mistly.cc, client `mistly-web` :
+//! code d'autorisation + PKCE S256, retour exact sur `<SITE_URL>/bugs/auth/callback`) : chaque
+//! rapport a un auteur, qu'on peut bannir en cas d'abus. Le jeton d'accès reçu est vérifié avec la
+//! clé publique (`MISTID_PUBLIC_KEY`, voir `mistid.rs`) puis oublié. Sans cette clé, la liste reste
+//! visible mais on ne peut pas signaler. Les rapports d'avant (comptes Discord) gardent leur auteur.
 //!
 //! Sécurité :
 //! - pas de base SQL : tout est gardé dans `bugs/bugs.json` (dans `MISTY_CACHE_DIR`), lu et écrit
@@ -31,8 +30,9 @@
 //!   5 Mo chacune, 4 au plus ; enregistrées sous un nom aléatoire, servies avec leur vrai type,
 //!   `nosniff` et une CSP qui interdit tout script. Les métadonnées EXIF (position GPS…) des PNG
 //!   et JPEG sont retirées ;
-//! - session : cookie signé (HMAC-SHA256), `HttpOnly`, `Secure`, `SameSite=Lax`, 7 jours ; le
-//!   jeton Discord n'est jamais gardé. Le paramètre `state` d'OAuth2 empêche une connexion forcée ;
+//! - session : cookie signé (HMAC-SHA256, clé tirée au hasard et gardée dans `bugs/session.key`),
+//!   `HttpOnly`, `Secure`, `SameSite=Lax`, 7 jours ; le jeton Mist ID n'est jamais gardé. Le
+//!   paramètre `state` d'OAuth2 empêche une connexion forcée, PKCE le vol du code ;
 //!   les formulaires vérifient l'en-tête `Origin` ;
 //! - débit : 3 rapports par 10 minutes et 10 par jour pour un compte, 20 par jour pour une adresse.
 //!
@@ -78,6 +78,10 @@ pub const PAR_PAGE: usize = 20;
 
 const COOKIE: &str = "mistly_bugs";
 const COOKIE_ETAT: &str = "mistly_bugs_state";
+/// Le client du site chez Mistly ID (`APPLICATIONS` de Mistly-ID, `src/oauth.rs`).
+const CLIENT_MISTID: &str = "mistly-web";
+/// Devant l'identifiant d'un auteur connecté par Mist ID (les anciens sont des identifiants Discord).
+pub const PREFIXE_MISTID: &str = "mistid:";
 const SESSION: u64 = 7 * 24 * 3600;
 
 // ---------- Données ----------
@@ -157,19 +161,27 @@ impl Categorie {
     }
 }
 
-/// Un compte Discord (seulement ce qui sert à l'afficher et à le bannir).
+/// Un compte Mist ID (`mistid:<id>`), ou Discord pour les rapports d'avant : seulement ce qui sert
+/// à l'afficher et à le bannir.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Auteur {
-    /// Identifiant Discord (chiffres)
+    /// `mistid:<Mist ID>`, ou identifiant Discord (chiffres)
     pub id: String,
     pub nom: String,
-    /// Empreinte de l'avatar Discord (`cdn.discordapp.com/avatars/<id>/<avatar>.png`)
+    /// Mist ID : pseudo du compte premium (sa tête sert d'avatar). Discord : empreinte de l'avatar.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar: Option<String>,
 }
 
 impl Auteur {
+    /// L'avatar : une adresse de ce site (`/…`) ou de Discord.
     pub fn avatar_url(&self) -> String {
+        if self.id.starts_with(PREFIXE_MISTID) {
+            return match &self.avatar {
+                Some(p) => format!("/head/{p}"),
+                None => "/assets/icone.png".into(),
+            };
+        }
         match &self.avatar {
             Some(a) => format!("https://cdn.discordapp.com/avatars/{}/{a}.png?size=64", self.id),
             None => "https://cdn.discordapp.com/embed/avatars/0.png".into(),
@@ -289,10 +301,11 @@ fn contenu_issue(b: &Bug, site: &str) -> (String, String) {
     (titre, corps)
 }
 
-/// Application Discord pour la connexion.
+/// La connexion Mist ID.
 struct OAuth {
-    client_id: String,
-    secret: String,
+    /// `https://id.mistly.cc` (`MISTID_ISSUER`)
+    emetteur: String,
+    /// `<SITE_URL>/bugs/auth/callback`
     redirection: String,
 }
 
@@ -323,18 +336,11 @@ impl Bugs {
             )
         };
         let lire = |cle: &str| std::env::var(cle).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-        let oauth = match (lire("DISCORD_CLIENT_ID"), lire("DISCORD_CLIENT_SECRET")) {
-            (Some(client_id), Some(secret)) if client_id.bytes().all(|b| b.is_ascii_digit()) => Some(OAuth {
-                client_id,
-                secret,
-                redirection: lire("DISCORD_REDIRECT_URI").unwrap_or_else(|| format!("{site_url}/bugs/auth/callback")),
-            }),
-            (Some(_), Some(_)) => {
-                eprintln!("DISCORD_CLIENT_ID doit être l'identifiant (chiffres) de l'application : connexion Discord désactivée");
-                None
-            }
-            _ => None,
-        };
+        // comme `mistid.rs` : sans la clé publique, pas de connexion
+        let oauth = lire("MISTID_PUBLIC_KEY").map(|_| OAuth {
+            emetteur: lire("MISTID_ISSUER").unwrap_or_else(|| "https://id.mistly.cc".into()).trim_end_matches('/').to_string(),
+            redirection: format!("{site_url}/bugs/auth/callback"),
+        });
         let mut bugs = Self::avec(dossier, oauth);
         bugs.issues = Issues::depuis_env();
         bugs
@@ -349,14 +355,7 @@ impl Bugs {
         if let Some(d) = &dossier {
             let _ = std::fs::create_dir_all(d.join("images"));
         }
-        let cle = match &oauth {
-            Some(o) => Sha256::digest(format!("mistly-bugs-session:{}", o.secret)).to_vec(),
-            None => {
-                let mut c = vec![0u8; 32];
-                rand::rng().fill(&mut c[..]);
-                c
-            }
-        };
+        let cle = cle_de_session(dossier.as_deref());
         let http = crate::http()
             .user_agent("misty-site (bug tracker)")
             .timeout(Duration::from_secs(15))
@@ -365,7 +364,7 @@ impl Bugs {
         Self { donnees: RwLock::new(donnees), dossier, oauth, issues: None, cle, http, debit: Mutex::default() }
     }
 
-    /// La connexion Discord est réglée : on peut signaler.
+    /// La connexion Mist ID est réglée : on peut signaler.
     pub fn actif(&self) -> bool {
         self.oauth.is_some()
     }
@@ -576,6 +575,24 @@ impl Bugs {
 }
 
 // ---------- Outils ----------
+
+/// La clé des sessions : tirée au hasard une fois, gardée dans `bugs/session.key` (les sessions
+/// survivent à un redémarrage). Sans dossier (tests) ou illisible : une nouvelle à chaque fois.
+fn cle_de_session(dossier: Option<&std::path::Path>) -> Vec<u8> {
+    let chemin = dossier.map(|d| d.join("session.key"));
+    if let Some(c) = chemin.as_ref().and_then(|c| std::fs::read(c).ok()).filter(|c| c.len() == 32) {
+        return c;
+    }
+    let mut c = vec![0u8; 32];
+    rand::rng().fill(&mut c[..]);
+    if let Some(chemin) = &chemin {
+        let tmp = chemin.with_extension("tmp");
+        if std::fs::write(&tmp, &c).is_ok() {
+            let _ = std::fs::rename(&tmp, chemin);
+        }
+    }
+    c
+}
 
 /// Comparaison en temps constant.
 fn egal(a: &str, b: &str) -> bool {
@@ -971,24 +988,33 @@ pub async fn image(State(state): State<Arc<AppState>>, Path(nom): Path<String>) 
     res
 }
 
-// ---------- Connexion Discord ----------
+// ---------- Connexion Mist ID ----------
 
-/// `/bugs/login` : vers la page d'autorisation de Discord.
+/// Le vérificateur PKCE (RFC 7636) : 43 caractères tirés au hasard, et son défi S256.
+fn pkce() -> (String, String) {
+    let mut alea = [0u8; 32];
+    rand::rng().fill(&mut alea);
+    let verifieur = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(alea);
+    let defi = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(verifieur.as_bytes()));
+    (verifieur, defi)
+}
+
+/// `/bugs/login` : vers la page « Se connecter avec Mist ID » d'id.mistly.cc.
 pub async fn connexion(State(state): State<Arc<AppState>>, Query(q): Query<Filtres>) -> Response {
     let Some(o) = &state.bugs.oauth else { return redirection("/report-bug") };
     let mut alea = [0u8; 24];
     rand::rng().fill(&mut alea);
     let etat = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(alea);
+    let (verifieur, defi) = pkce();
     let suite = retour_valide(q.next.as_deref()).to_string();
     let url = format!(
-        "https://discord.com/oauth2/authorize?client_id={}&response_type=code&scope=identify&prompt=none&redirect_uri={}&state={}",
-        o.client_id,
+        "{}/oauth/authorize?response_type=code&client_id={CLIENT_MISTID}&redirect_uri={}&state={etat}&code_challenge={defi}&code_challenge_method=S256",
+        o.emetteur,
         encoder(&o.redirection),
-        etat
     );
     let mut res = redirection(&url);
-    // l'état et la page de retour, signés, pour 10 minutes
-    let valeur = format!("{etat}~{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&suite));
+    // l'état, le vérificateur PKCE et la page de retour, signés, pour 10 minutes (HttpOnly)
+    let valeur = format!("{etat}~{verifieur}~{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(&suite));
     let sig = state.bugs.signer(&valeur);
     ajouter_cookie(&mut res, format!("{COOKIE_ETAT}={valeur}.{sig}; Path=/bugs/auth; Max-Age=600; HttpOnly; Secure; SameSite=Lax"));
     res
@@ -1001,7 +1027,17 @@ pub struct Retour {
     error: Option<String>,
 }
 
-/// `/bugs/auth/callback` : Discord revient ici avec un code, échangé contre le compte.
+/// L'auteur d'un jeton d'accès Mist ID vérifié : `mistid:<sub>`, son nom, et son compte premium
+/// (pour la tête de l'avatar) s'il en a un.
+fn auteur_mistid(r: &serde_json::Value) -> Option<Auteur> {
+    let sub = r["sub"].as_str().filter(|s| !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'))?;
+    let nom = r["name"].as_str().or(r["username"].as_str()).unwrap_or("Mist ID");
+    let tete = r["premium"].as_array().and_then(|l| l.first()).and_then(|p| p["name"].as_str()).filter(|n| (3..=16).contains(&n.len()) && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
+    Some(Auteur { id: format!("{PREFIXE_MISTID}{sub}"), nom: nettoyer(nom, 40, false), avatar: tete.map(str::to_string) })
+}
+
+/// `/bugs/auth/callback` : Mistly ID revient ici avec un code, échangé contre un jeton d'accès
+/// (vérifié avec la clé publique, puis oublié : rien n'est gardé que la session signée).
 pub async fn rappel(State(state): State<Arc<AppState>>, Query(r): Query<Retour>, entetes: HeaderMap) -> Response {
     let Some(o) = &state.bugs.oauth else { return redirection("/report-bug") };
     let effacer = |mut res: Response| {
@@ -1014,7 +1050,10 @@ pub async fn rappel(State(state): State<Arc<AppState>>, Query(r): Query<Retour>,
     let (Some(code), Some(etat)) = (r.code, r.state) else { return effacer(erreur("login_fail")) };
     let Some(valeur) = cookie(&entetes, COOKIE_ETAT) else { return effacer(erreur("login_fail")) };
     let Some((contenu, sig)) = valeur.rsplit_once('.') else { return effacer(erreur("login_fail")) };
-    let Some((etat_attendu, suite)) = contenu.split_once('~') else { return effacer(erreur("login_fail")) };
+    let mut parties = contenu.splitn(3, '~');
+    let (Some(etat_attendu), Some(verifieur), Some(suite)) = (parties.next(), parties.next(), parties.next()) else {
+        return effacer(erreur("login_fail"));
+    };
     if !egal(&state.bugs.signer(contenu), sig) || !egal(etat_attendu, &etat) {
         return effacer(erreur("login_fail"));
     }
@@ -1027,52 +1066,35 @@ pub async fn rappel(State(state): State<Arc<AppState>>, Query(r): Query<Retour>,
     if code.len() > 200 {
         return effacer(erreur("login_fail"));
     }
-    let jeton = state
+    let reponse = state
         .bugs
         .http
-        .post("https://discord.com/api/oauth2/token")
+        .post(format!("{}/oauth/token", o.emetteur))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .body(formulaire_url(&[
-            ("client_id", o.client_id.as_str()),
-            ("client_secret", o.secret.as_str()),
             ("grant_type", "authorization_code"),
+            ("client_id", CLIENT_MISTID),
             ("code", code.as_str()),
             ("redirect_uri", o.redirection.as_str()),
+            ("code_verifier", verifieur),
         ]))
         .send()
         .await;
-    let jeton: Option<String> = match jeton {
+    let jeton: Option<String> = match reponse {
         Ok(r) if r.status().is_success() => r.json::<serde_json::Value>().await.ok().and_then(|v| v["access_token"].as_str().map(str::to_string)),
         Ok(r) => {
-            eprintln!("Discord OAuth : réponse {}", r.status());
+            eprintln!("Mist ID (bugs) : réponse {}", r.status());
             None
         }
         Err(e) => {
-            eprintln!("Discord OAuth : {e}");
+            eprintln!("Mist ID (bugs) : {e}");
             None
         }
     };
-    let Some(jeton) = jeton else { return effacer(erreur("login_fail")) };
-    let moi = state.bugs.http.get("https://discord.com/api/users/@me").bearer_auth(&jeton).send().await;
-    let moi: Option<serde_json::Value> = match moi {
-        Ok(r) if r.status().is_success() => r.json().await.ok(),
-        _ => None,
-    };
-    // le jeton n'est plus utile : il est révoqué tout de suite (rien n'est gardé)
-    let _ = state
-        .bugs
-        .http
-        .post("https://discord.com/api/oauth2/token/revoke")
-        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-        .body(formulaire_url(&[("client_id", o.client_id.as_str()), ("client_secret", o.secret.as_str()), ("token", jeton.as_str())]))
-        .send()
-        .await;
-    let Some(moi) = moi else { return effacer(erreur("login_fail")) };
-    let id = moi["id"].as_str().filter(|i| !i.is_empty() && i.len() <= 25 && i.bytes().all(|b| b.is_ascii_digit()));
-    let Some(id) = id else { return effacer(erreur("login_fail")) };
-    let nom = moi["global_name"].as_str().or(moi["username"].as_str()).unwrap_or("Discord");
-    let avatar = moi["avatar"].as_str().filter(|a| a.len() <= 64 && a.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
-    let auteur = Auteur { id: id.to_string(), nom: nettoyer(nom, 40, false), avatar: avatar.map(str::to_string) };
+    let revendications = jeton.and_then(|j| state.mistid.verifier(&j, maintenant()));
+    // seulement un jeton délivré à ce site
+    let revendications = revendications.filter(|r| r["client_id"].as_str() == Some(CLIENT_MISTID));
+    let Some(auteur) = revendications.as_ref().and_then(auteur_mistid) else { return effacer(erreur("login_fail")) };
     let mut res = effacer(redirection(&suite));
     ajouter_cookie(&mut res, format!("{COOKIE}={}; Path=/; Max-Age={SESSION}; HttpOnly; Secure; SameSite=Lax", state.bugs.session(&auteur)));
     res
@@ -1093,7 +1115,23 @@ mod tests {
     use super::*;
 
     fn bugs() -> Bugs {
-        Bugs::avec(None, Some(OAuth { client_id: "1".into(), secret: "secret".into(), redirection: "http://localhost/cb".into() }))
+        Bugs::avec(None, Some(OAuth { emetteur: "https://id.example".into(), redirection: "http://localhost/cb".into() }))
+    }
+
+    #[test]
+    fn auteur_d_un_mist_id() {
+        let r = serde_json::json!({ "sub": "Ab_c-1", "name": "Joueur", "premium": [{ "name": "Notch" }] });
+        let a = auteur_mistid(&r).unwrap();
+        assert_eq!((a.id.as_str(), a.nom.as_str()), ("mistid:Ab_c-1", "Joueur"));
+        assert_eq!(a.avatar_url(), "/head/Notch");
+        // sans compte premium : le logo du site ; un sub étrange est refusé
+        let r = serde_json::json!({ "sub": "x", "username": "moi", "premium": [{ "name": "../x" }] });
+        assert_eq!(auteur_mistid(&r).unwrap().avatar_url(), "/assets/icone.png");
+        assert!(auteur_mistid(&serde_json::json!({ "sub": "a/b" })).is_none());
+        // PKCE : défi = SHA-256 du vérificateur, en base64url
+        let (v, d) = pkce();
+        assert_eq!(v.len(), 43);
+        assert_eq!(d, base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(v.as_bytes())));
     }
 
     #[test]

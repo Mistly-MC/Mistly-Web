@@ -1394,9 +1394,9 @@ pub fn bugs(flash: &Flash, liste: &[crate::bugs::Bug], statut: Option<crate::bug
         Some(Onglet::Bugs),
         Some(flash),
         html! {
-            (entete("Bugs", Some("Reports sent from mistly.cc/report-bug (Discord sign-in). Change their status, reply publicly, hide, delete or ban the author.")))
+            (entete("Bugs", Some("Reports sent from mistly.cc/report-bug (Mist ID sign-in). Change their status, reply publicly, hide, delete or ban the author.")))
             @if !actif {
-                div.flash.err role="alert" { (icons::alert()) span { "Discord sign-in is not set (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET): players can't report bugs yet." } }
+                div.flash.err role="alert" { (icons::alert()) span { "Mist ID sign-in is not set (MISTID_PUBLIC_KEY): players can't report bugs yet." } }
             }
             div.toolbar {
                 span.muted {
@@ -1488,7 +1488,7 @@ pub fn bug(flash: &Flash, b: &crate::bugs::Bug, banni: bool) -> Markup {
                     div { span { "Area" } strong { (b.categorie.nom().1) } }
                     div { span { "Version" } strong.mono { (b.version.as_deref().unwrap_or("—")) } }
                     div { span { "Author" } strong { (b.auteur.nom) } }
-                    div { span { "Discord ID" } strong.mono { (b.auteur.id) } }
+                    div { span { "Author ID" } strong.mono { (b.auteur.id) } }
                     div { span { "Sent" } strong { (date(b.cree)) } }
                     div { span { "Updated" } strong { (date(b.maj)) } }
                     div { span { "Visible" } strong { @if b.masque { "Hidden" } @else { "Yes" } } }

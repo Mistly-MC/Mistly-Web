@@ -920,7 +920,7 @@ pub async fn agir_bug(State(state): State<Arc<AppState>>, entetes: HeaderMap, Pa
             let Some(bug) = b.bug(id) else { return retour("/admin/bugs", false, "This bug no longer exists.") };
             let raison = a.reason.as_deref().unwrap_or("");
             let nom = b.bannir(&bug.auteur.id, raison, a.hide_all.is_some()).unwrap_or_default();
-            (format!("Banned {nom} (Discord {}) from the bug tracker: {raison}", bug.auteur.id), "Author banned.", ici.clone())
+            (format!("Banned {nom} ({}) from the bug tracker: {raison}", bug.auteur.id), "Author banned.", ici.clone())
         }
         _ => return retour(&ici, false, "Unknown action."),
     };
@@ -937,7 +937,7 @@ pub async fn debannir_bug(State(state): State<Arc<AppState>>, entetes: HeaderMap
     garde!(state, entetes, post);
     let ip = crate::presence::adresse(&entetes);
     let Some(nom) = state.bugs.debannir(d.discord.trim()) else { return retour("/admin/bugs", false, "This account isn't banned.") };
-    state.registre.modifier_par(Some(&ip), &format!("Unbanned {nom} (Discord {}) from the bug tracker", d.discord.trim()), |_| ());
+    state.registre.modifier_par(Some(&ip), &format!("Unbanned {nom} ({}) from the bug tracker", d.discord.trim()), |_| ());
     retour("/admin/bugs", true, "Account unbanned.")
 }
 
