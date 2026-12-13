@@ -556,6 +556,26 @@ fn tenue_changee(mut t: crate::registre::Tenue, id: &str, porter: bool, permis: 
     Some(t)
 }
 
+/// `POST /api/mistid/signout` (`Authorization: Bearer <jeton d'accès Mist ID>`) : depuis les
+/// services connectés d'id.mistly.cc, déconnecte ce Mist ID du bug tracker de ce site.
+pub async fn deconnecter_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
+    if !state.client.autorise(&crate::presence::adresse(&entetes), false) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    }
+    if !state.mistid.actif() {
+        return erreur(StatusCode::NOT_FOUND, "mist id off");
+    }
+    let jeton = entetes.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let Some(r) = jeton.and_then(|j| state.mistid.verifier(j, crate::registre::maintenant())) else {
+        return erreur(StatusCode::UNAUTHORIZED, "invalid token");
+    };
+    let Some(sub) = r["sub"].as_str().filter(|s| !s.is_empty() && s.len() <= 64) else {
+        return erreur(StatusCode::UNAUTHORIZED, "invalid token");
+    };
+    state.bugs.deconnecter_mistid(sub);
+    StatusCode::NO_CONTENT.into_response()
+}
+
 /// `POST /api/mistid/outfit` (`Authorization: Bearer <jeton d'accès Mist ID>`) :
 /// `{ "name": "<pseudo>", "id": "<cosmétique>", "equip": true|false }` → `{ "outfit": … }`. Depuis
 /// la page du compte sur id.mistly.cc : équipe ou retire un cosmétique d'un compte Minecraft du

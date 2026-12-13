@@ -230,6 +230,10 @@ struct Donnees {
     /// Identifiant Discord → bannissement
     #[serde(default)]
     bannis: BTreeMap<String, Banni>,
+    /// `mistid:<id>` → date de la déconnexion demandée depuis id.mistly.cc : les sessions
+    /// ouvertes avant ne valent plus
+    #[serde(default)]
+    deconnexions: BTreeMap<String, u64>,
 }
 
 /// Ouverture des issues GitHub : Mistly Bot ou jeton, et dépôt de chaque partie.
@@ -540,6 +544,18 @@ impl Bugs {
 
     // ---------- Session ----------
 
+    /// Déconnecte ce Mist ID du bug tracker partout (« Sign out » de mistly.cc dans les services
+    /// connectés d'id.mistly.cc) : ses sessions ouvertes jusqu'ici ne valent plus.
+    pub fn deconnecter_mistid(&self, mistid: &str) {
+        let cle = format!("{PREFIXE_MISTID}{mistid}");
+        let t = maintenant();
+        self.modifier(|d| {
+            // les plus vieilles ne servent plus (une session dure SESSION)
+            d.deconnexions.retain(|_, v| *v + SESSION > t);
+            d.deconnexions.insert(cle, t);
+        });
+    }
+
     fn signer(&self, texte: &str) -> String {
         let mut mac = Hmac::<Sha256>::new_from_slice(&self.cle).expect("HMAC accepte toute clé");
         mac.update(texte.as_bytes());
@@ -563,7 +579,12 @@ impl Bugs {
             return None;
         }
         let corps: serde_json::Value = serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(b64).ok()?).ok()?;
-        if corps["fin"].as_u64()? <= maintenant() {
+        let fin = corps["fin"].as_u64()?;
+        if fin <= maintenant() {
+            return None;
+        }
+        let id = corps["id"].as_str()?;
+        if self.donnees.read().unwrap().deconnexions.get(id).is_some_and(|&t| fin.saturating_sub(SESSION) <= t) {
             return None;
         }
         Some(Auteur {
@@ -1200,6 +1221,23 @@ mod tests {
         h.insert(header::COOKIE, HeaderValue::from_str(&format!("{COOKIE}={faux}.{sig}")).unwrap());
         assert_eq!(b.connecte(&h), None);
         assert!(!corps.is_empty());
+    }
+
+    #[test]
+    fn deconnexion_depuis_mist_id() {
+        let b = bugs();
+        let a = Auteur { id: "mistid:Ab_c-1".into(), nom: "Joueur".into(), avatar: None };
+        let autre = Auteur { id: "mistid:Autre".into(), nom: "Autre".into(), avatar: None };
+        let cookie = |a: &Auteur| {
+            let mut h = HeaderMap::new();
+            h.insert(header::COOKIE, HeaderValue::from_str(&format!("{COOKIE}={}", b.session(a))).unwrap());
+            h
+        };
+        let (h, h_autre) = (cookie(&a), cookie(&autre));
+        b.deconnecter_mistid("Ab_c-1");
+        // la session ouverte avant ne vaut plus, celle d'un autre Mist ID si
+        assert_eq!(b.connecte(&h), None);
+        assert_eq!(b.connecte(&h_autre), Some(autre));
     }
 
     #[test]
