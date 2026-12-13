@@ -802,10 +802,13 @@ pub async fn api_client_release(
 ) -> Response {
     let pre = q.get("pre").is_some_and(|v| v == "true" || v == "1");
     let releases = state.client_releases.releases().await;
-    let release = releases
-        .as_deref()
-        .and_then(|l| l.iter().filter(|r| !r.draft).find(|r| pre || !r.prerelease))
-        .filter(|r| r.assets.iter().any(|a| a.name == MANIFESTE_CLIENT));
+    // la plus récente qui a déjà sa liste de jars : juste après une publication, le workflow de la
+    // release met une dizaine de minutes à les joindre, et la précédente sert encore
+    let release = releases.as_deref().and_then(|l| {
+        l.iter()
+            .filter(|r| !r.draft && (pre || !r.prerelease))
+            .find(|r| r.assets.iter().any(|a| a.name == MANIFESTE_CLIENT))
+    });
     let Some(r) = release else {
         return indisponible();
     };
