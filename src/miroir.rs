@@ -37,6 +37,11 @@ pub struct Miroir {
     /// Fichier des copies faites par le site : nom du fichier → nombre de copies
     fichier_copies: PathBuf,
     copies: Mutex<HashMap<String, u64>>,
+    /// Fichier des sources des copies : nom du fichier → adresse GitHub d'où il vient. Un même nom
+    /// revient à chaque release (`misty-client.json`), souvent avec la même taille : seule
+    /// l'adresse (qui contient la version) dit si la copie est celle de la release voulue.
+    fichier_sources: PathBuf,
+    sources: Mutex<HashMap<String, String>>,
 }
 
 impl Miroir {
@@ -53,7 +58,12 @@ impl Miroir {
             .ok()
             .and_then(|o| serde_json::from_slice(&o).ok())
             .unwrap_or_default();
-        Self { dossier, http, fichier_copies, copies: Mutex::new(copies) }
+        let fichier_sources = dossier.with_file_name(format!("{nom}-sources.json"));
+        let sources = std::fs::read(&fichier_sources)
+            .ok()
+            .and_then(|o| serde_json::from_slice(&o).ok())
+            .unwrap_or_default();
+        Self { dossier, http, fichier_copies, copies: Mutex::new(copies), fichier_sources, sources: Mutex::new(sources) }
     }
 
     /// Téléchargements de ce fichier faits par le site lui-même (comptés par GitHub, pas par un joueur).
@@ -74,11 +84,24 @@ impl Miroir {
         &self.http
     }
 
-    /// La copie locale d'un fichier, si elle est complète.
-    pub fn fichier(&self, nom: &str, taille: u64) -> Option<PathBuf> {
-        let chemin = self.dossier.join(nom_sur(nom)?);
+    /// La copie locale de ce fichier de release, si elle est complète et vient bien de lui (même
+    /// adresse GitHub : pas le fichier du même nom d'une release précédente).
+    pub fn fichier(&self, asset: &Asset) -> Option<PathBuf> {
+        let nom = nom_sur(&asset.name)?;
+        if self.sources.lock().unwrap().get(nom) != Some(&asset.browser_download_url) {
+            return None;
+        }
+        let chemin = self.dossier.join(nom);
         let meta = std::fs::metadata(&chemin).ok()?;
-        (meta.is_file() && (taille == 0 || meta.len() == taille)).then_some(chemin)
+        (meta.is_file() && (asset.size == 0 || meta.len() == asset.size)).then_some(chemin)
+    }
+
+    fn noter_source(&self, nom: &str, url: &str) {
+        let mut sources = self.sources.lock().unwrap();
+        sources.insert(nom.to_string(), url.to_string());
+        if let Ok(json) = serde_json::to_vec(&*sources) {
+            let _ = std::fs::write(&self.fichier_sources, json);
+        }
     }
 
     /// Télécharge ceux de ces fichiers (ceux de la dernière version) qui manquent, puis supprime
@@ -91,7 +114,7 @@ impl Miroir {
         for asset in fichiers {
             let Some(nom) = nom_sur(&asset.name) else { continue };
             gardes.push(nom.to_string());
-            if self.fichier(&asset.name, asset.size).is_some() {
+            if self.fichier(asset).is_some() {
                 continue;
             }
             match self.telecharger(&asset.browser_download_url, nom, asset.size).await {
@@ -142,6 +165,7 @@ impl Miroir {
         match resultat {
             Ok(()) => {
                 tokio::fs::rename(&tmp, self.dossier.join(nom)).await.map_err(|e| e.to_string())?;
+                self.noter_source(nom, url);
                 Ok(n)
             }
             Err(e) => {
@@ -164,6 +188,32 @@ fn nom_sur(nom: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copie_d_une_autre_release_refusee() {
+        let base = std::env::temp_dir().join("misty-site-test-sources");
+        let _ = std::fs::remove_dir_all(&base);
+        let m = Miroir::new(base.join("misty-site-client-downloads"));
+        std::fs::create_dir_all(base.join("misty-site-client-downloads")).unwrap();
+        // misty-client.json de la 1.0.41, de la même taille que celui de la 1.0.44
+        std::fs::write(base.join("misty-site-client-downloads/misty-client.json"), b"{\"version\":\"1.0.41\"}").unwrap();
+        let asset = |tag: &str| Asset {
+            name: "misty-client.json".into(),
+            size: 20,
+            browser_download_url: format!("https://github.com/Mistly-MC/Mistly-Client/releases/download/{tag}/misty-client.json"),
+            content_type: None,
+            download_count: 0,
+        };
+        // copie sans source connue : pas sûre
+        assert!(m.fichier(&asset("1.0.44")).is_none());
+        m.noter_source("misty-client.json", &asset("1.0.41").browser_download_url);
+        assert!(m.fichier(&asset("1.0.41")).is_some());
+        assert!(m.fichier(&asset("1.0.44")).is_none());
+        // redémarrage : les sources sont relues
+        let m = Miroir::new(base.join("misty-site-client-downloads"));
+        assert!(m.fichier(&asset("1.0.41")).is_some());
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn noms_refuses() {

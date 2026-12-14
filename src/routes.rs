@@ -755,7 +755,7 @@ pub async fn download(
         .unwrap_or_else(|| "application/octet-stream".into());
 
     // 1. copie locale (reprise des téléchargements interrompus gérée par ServeFile)
-    if let Some(chemin) = state.github.miroir.fichier(&asset.name, asset.size) {
+    if let Some(chemin) = state.github.miroir.fichier(&asset) {
         use tower::ServiceExt;
         let Ok(res) = tower_http::services::ServeFile::new(chemin).oneshot(req).await;
         let mut res = res.map(Body::new);
@@ -819,7 +819,7 @@ pub async fn api_client_release(
         .assets
         .iter()
         .map(|a| {
-            let url = if state.client_releases.miroir.fichier(&a.name, a.size).is_some() {
+            let url = if state.client_releases.miroir.fichier(a).is_some() {
                 format!("{}/download/client/{}", state.site_url, a.name)
             } else {
                 a.browser_download_url.clone()
@@ -850,7 +850,7 @@ async fn manifeste_client(state: &AppState, r: &github::Release) -> Option<serde
         return Some(m.clone());
     }
     let asset = r.assets.iter().find(|a| a.name == MANIFESTE_CLIENT)?;
-    let octets = match state.client_releases.miroir.fichier(&asset.name, asset.size) {
+    let octets = match state.client_releases.miroir.fichier(asset) {
         Some(chemin) => tokio::fs::read(chemin).await.ok()?,
         None => {
             let rep = state.client_releases.miroir.http().get(&asset.browser_download_url).send().await.ok()?;
@@ -858,6 +858,11 @@ async fn manifeste_client(state: &AppState, r: &github::Release) -> Option<serde
         }
     };
     let m: serde_json::Value = serde_json::from_slice(&octets).ok()?;
+    // la liste d'une autre release (copie périmée) : jamais servie, les jars n'y correspondraient pas
+    if m["version"].as_str().is_some_and(|v| v != r.tag_name.trim_start_matches('v')) {
+        eprintln!("Mistly Client : {MANIFESTE_CLIENT} de la release {} ne correspond pas à son tag", r.tag_name);
+        return None;
+    }
     LUS.lock().unwrap().insert(r.tag_name.clone(), m.clone());
     Some(m)
 }
@@ -879,7 +884,7 @@ pub async fn download_client(
     let Some(asset) = releases.as_deref().into_iter().flatten().flat_map(|r| r.assets.iter()).find(|a| a.name == nom) else {
         return (StatusCode::NOT_FOUND, "Fichier inconnu").into_response();
     };
-    if let Some(chemin) = state.client_releases.miroir.fichier(&asset.name, asset.size) {
+    if let Some(chemin) = state.client_releases.miroir.fichier(asset) {
         use tower::ServiceExt;
         let Ok(res) = tower_http::services::ServeFile::new(chemin).oneshot(req).await;
         let mut res = res.map(Body::new);
