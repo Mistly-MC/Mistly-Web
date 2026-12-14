@@ -91,6 +91,7 @@ mod serveurs;
 mod skins;
 mod status;
 mod telemetrie;
+mod tri;
 mod views;
 
 use axum::Router;
@@ -384,7 +385,7 @@ async fn main() {
         .route("/admin/docs", get(admin::docs))
         .route("/admin/todo", get(admin::todo).post(admin::changer_todo).layer(DefaultBodyLimit::max(4 * 1024)))
         .route("/admin/reviews", get(admin::avis).post(admin::supprimer_avis).layer(DefaultBodyLimit::max(4 * 1024)))
-        .route("/admin/reports", get(admin::rapports))
+        .route("/admin/reports", get(admin::rapports).post(admin::trier_rapport).layer(DefaultBodyLimit::max(4 * 1024)))
         .route("/admin/bugs", get(admin::bugs))
         .route("/admin/bugs/unban", post(admin::debannir_bug).layer(DefaultBodyLimit::max(4 * 1024)))
         .route("/admin/bugs/{id}", get(admin::bug).post(admin::agir_bug).layer(DefaultBodyLimit::max(16 * 1024)))

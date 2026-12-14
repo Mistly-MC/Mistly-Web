@@ -1330,12 +1330,19 @@ pub fn avis(flash: &Flash, avis: &[crate::avis::Avis], noms: &[Option<String>]) 
 
 // ---------- Rapports ----------
 
-pub fn rapports(erreur: Option<&str>, recents: &[Value], detail: Option<&Value>) -> Markup {
-    let flash = Flash { ok: None, err: erreur };
+pub fn rapports(flash: &Flash, recents: &[Value], detail: Option<&Value>, filtres: &crate::admin::FiltresRapports) -> Markup {
+    use crate::tri::{CAUSES, TRIS, nom_cause, nom_tri};
+    // une puce de filtre : son nom, son nombre, et l'adresse qui l'active (ou la retire si active)
+    let puce = |filtre: &'static str, valeur: Option<&str>, nom: &str, actif: bool| {
+        let n = filtres.compte(filtre, valeur.unwrap_or(""));
+        html! {
+            a.tag.(if actif { "on" } else { "" }) href=(filtres.lien(filtre, valeur)) { (nom) " " span.muted { (n) } }
+        }
+    };
     shell(
         "Log reports",
         Some(Onglet::Rapports),
-        Some(&flash),
+        Some(flash),
         html! {
             (entete("Log reports", Some("Sent by players with “Send logs” in the console, or automatically after a crash.")))
             form.search.wide method="get" action="/admin/reports" {
@@ -1356,6 +1363,22 @@ pub fn rapports(erreur: Option<&str>, recents: &[Value], detail: Option<&Value>)
                             }
                         }
                         @if let Some(t) = r["received"].as_u64() { div { span { "Received" } strong { (date(t)) } } }
+                        div { span { "Cause" } strong { (nom_cause(r["cause"].as_str().unwrap_or("other"))) @if let Some(m) = r["culprit"].as_str() { " · " span.mono { (m) } } } }
+                    }
+                    @let code = r["code"].as_str().unwrap_or("");
+                    @let tri = r["triage"].as_str().unwrap_or("");
+                    div.toolbar {
+                        span.muted { "Sorted: " strong { (nom_tri(tri).unwrap_or("not yet")) } }
+                        div {
+                            @for (t, nom) in TRIS {
+                                form method="post" action="/admin/reports" style="display:inline" {
+                                    input type="hidden" name="code" value=(code);
+                                    input type="hidden" name="triage" value=(if tri == t { "" } else { t });
+                                    button.btn.sm.(if tri == t { "on" } else { "" }) type="submit" { @if tri == t { "Unmark " (nom) } @else { "Mark " (nom) } }
+                                }
+                                " "
+                            }
+                        }
                     }
                     div.logbar {
                         span.muted { "Log" }
@@ -1367,18 +1390,41 @@ pub fn rapports(erreur: Option<&str>, recents: &[Value], detail: Option<&Value>)
                     pre.logview { (r["log"].as_str().unwrap_or("")) }
                 }
             } @else {
+                div.toolbar { span.muted {
+                    (puce("reason", None, "All", filtres.reason.is_none()))
+                    " " (puce("reason", Some("crash"), "Crash", filtres.reason.as_deref() == Some("crash")))
+                    " " (puce("reason", Some("manual"), "Manual", filtres.reason.as_deref() == Some("manual")))
+                } }
+                div.toolbar { span.muted {
+                    (puce("triage", None, "Any status", filtres.triage.is_none()))
+                    " " (puce("triage", Some("open"), "To sort", filtres.triage.as_deref() == Some("open")))
+                    @for (t, nom) in TRIS {
+                        " " (puce("triage", Some(t), nom, filtres.triage.as_deref() == Some(t)))
+                    }
+                } }
+                div.toolbar { span.muted {
+                    (puce("cause", None, "Every cause", filtres.cause.is_none()))
+                    @for (c, nom) in CAUSES {
+                        @if filtres.compte("cause", c) > 0 || filtres.cause.as_deref() == Some(c) {
+                            " " (puce("cause", Some(c), nom, filtres.cause.as_deref() == Some(c)))
+                        }
+                    }
+                } }
                 section.panel.flush {
                     @if recents.is_empty() {
                         p.empty { "No reports." }
                     } @else {
+                        @if filtres.total > recents.len() { p.muted { "Showing the " (recents.len()) " most recent of " (filtres.total) "." } }
                         table.tbl {
-                            thead { tr { th { "Code" } th { "Reason" } th { "Game" } th { "Last line" } th.num { "Received" } } }
+                            thead { tr { th { "Code" } th { "Reason" } th { "Cause" } th { "Sorted" } th { "Game" } th { "Last line" } th.num { "Received" } } }
                             tbody {
                                 @for r in recents {
                                     @let code = r["code"].as_str().unwrap_or("?");
                                     tr {
                                         td { a.mono href=(format!("/admin/reports?code={code}")) { (code) } }
                                         td { span.tag.(if r["reason"].as_str() == Some("crash") { "bad" } else { "" }) { (r["reason"].as_str().unwrap_or("—")) } }
+                                        td.muted { (nom_cause(r["cause"].as_str().unwrap_or("other"))) @if let Some(m) = r["culprit"].as_str() { br; span.mono { (m) } } }
+                                        td { @if let Some(n) = r["triage"].as_str().and_then(nom_tri) { span.tag.(if r["triage"].as_str() == Some("fixed") { "on" } else { "" }) { (n) } } @else { span.muted { "—" } } }
                                         td.muted { (r["game"].as_str().unwrap_or("—")) }
                                         td.muted.clip.mono { (r["last"].as_str().unwrap_or("")) }
                                         td.num.muted { @if let Some(t) = r["received"].as_u64() { (il_y_a(t)) } }

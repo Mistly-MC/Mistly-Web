@@ -946,16 +946,94 @@ pub async fn debannir_bug(State(state): State<Arc<AppState>>, entetes: HeaderMap
 #[derive(Deserialize, Default)]
 pub struct Code {
     code: Option<String>,
+    /// crash ou manual
+    reason: Option<String>,
+    /// fixed, useless, ou open (pas encore trié)
+    triage: Option<String>,
+    /// cause reconnue (`tri::CAUSES`)
+    cause: Option<String>,
+    ok: Option<String>,
+    err: Option<String>,
+}
+
+/// Filtres de la liste des rapports, et leur nombre de rapports chacun.
+#[derive(Default)]
+pub struct FiltresRapports {
+    pub reason: Option<String>,
+    pub triage: Option<String>,
+    pub cause: Option<String>,
+    /// (filtre, valeur) → nombre, sur les rapports lus
+    pub comptes: std::collections::HashMap<(&'static str, String), usize>,
+    pub total: usize,
+}
+
+impl FiltresRapports {
+    /// L'adresse de la liste avec un filtre changé (None : retiré), les autres gardés.
+    pub fn lien(&self, filtre: &str, valeur: Option<&str>) -> String {
+        let mut p = Vec::new();
+        for (nom, v) in [("reason", &self.reason), ("triage", &self.triage), ("cause", &self.cause)] {
+            let v = if nom == filtre { valeur } else { v.as_deref() };
+            if let Some(v) = v {
+                p.push(format!("{nom}={}", encoder(v)));
+            }
+        }
+        if p.is_empty() { "/admin/reports".to_string() } else { format!("/admin/reports?{}", p.join("&")) }
+    }
+
+    pub fn compte(&self, filtre: &'static str, valeur: &str) -> usize {
+        self.comptes.get(&(filtre, valeur.to_string())).copied().unwrap_or(0)
+    }
+}
+
+/// Code d'un rapport saisi (`abcd234` → `MR-ABCD234`), s'il est valide.
+fn code_rapport(saisi: &str) -> Option<String> {
+    let code = saisi.trim().to_ascii_uppercase();
+    let code = if code.starts_with("MR-") { code } else { format!("MR-{code}") };
+    crate::telemetrie::code_valide(&code).then_some(code)
+}
+
+#[derive(Deserialize)]
+pub struct TriRapport {
+    code: String,
+    /// fixed, useless, ou vide pour retirer le tri
+    triage: String,
+}
+
+/// `POST /admin/reports` : trie un rapport à la main (corrigé, inutile, ou plus trié).
+pub async fn trier_rapport(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(t): Form<TriRapport>) -> Response {
+    garde!(state, entetes, post);
+    let Some(code) = code_rapport(&t.code) else { return retour("/admin/reports", false, "Invalid report code.") };
+    let tri = crate::tri::nom_tri(&t.triage).map(|_| t.triage.clone());
+    let chemin = state.telemetrie.dossier().join("reports").join(format!("{code}.json"));
+    let Ok(o) = tokio::fs::read(&chemin).await else { return retour("/admin/reports", false, &format!("No report {code}.")) };
+    let mut v: serde_json::Value = serde_json::from_slice(&o).unwrap_or_default();
+    let Some(objet) = v.as_object_mut() else { return retour("/admin/reports", false, "Unreadable report.") };
+    match &tri {
+        Some(t) => objet.insert("triage".into(), serde_json::json!(t)),
+        None => objet.remove("triage"),
+    };
+    // l'heure de modification du fichier sert à l'ordre de la liste : la garder
+    let date = std::fs::metadata(&chemin).and_then(|m| m.modified()).ok();
+    if tokio::fs::write(&chemin, v.to_string()).await.is_err() {
+        return retour(&format!("/admin/reports?code={code}"), false, "Could not save the report.");
+    }
+    if let Some(d) = date {
+        let _ = std::fs::File::options().write(true).open(&chemin).and_then(|f| f.set_modified(d));
+    }
+    let ip = crate::presence::adresse(&entetes);
+    let nom = tri.as_deref().and_then(crate::tri::nom_tri).unwrap_or("not sorted");
+    state.registre.modifier_par(Some(&ip), &format!("Report {code} marked {nom}"), |_| ());
+    retour(&format!("/admin/reports?code={code}"), true, &format!("Marked {nom}."))
 }
 
 pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(q): Query<Code>) -> Response {
     garde!(state, entetes);
+    let flash = vue::Flash { ok: q.ok.as_deref(), err: q.err.as_deref() };
     let dossier = state.telemetrie.dossier().join("reports");
-    if let Some(code) = q.code.as_deref().map(|c| c.trim().to_ascii_uppercase()).filter(|c| !c.is_empty()) {
-        let code = if code.starts_with("MR-") { code } else { format!("MR-{code}") };
-        if !crate::telemetrie::code_valide(&code) {
-            return page(vue::rapports(Some("Invalid code (MR- followed by 7 characters)."), &[], None));
-        }
+    if let Some(saisi) = q.code.as_deref().filter(|c| !c.trim().is_empty()) {
+        let Some(code) = code_rapport(saisi) else {
+            return page(vue::rapports(&vue::Flash { ok: None, err: Some("Invalid code (MR- followed by 7 characters).") }, &[], None, &FiltresRapports::default()));
+        };
         return match tokio::fs::read(dossier.join(format!("{code}.json"))).await {
             Ok(o) => {
                 let mut v: serde_json::Value = serde_json::from_slice(&o).unwrap_or_default();
@@ -963,11 +1041,20 @@ pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Qu
                 if let Some(l) = v["log"].as_str().map(crate::telemetrie::masquer) {
                     v["log"] = serde_json::json!(l);
                 }
-                page(vue::rapports(None, &[], Some(&v)))
+                let (cause, detail) = crate::tri::cause(v["log"].as_str().unwrap_or(""));
+                v["cause"] = serde_json::json!(cause);
+                v["culprit"] = serde_json::json!(detail);
+                page(vue::rapports(&flash, &[], Some(&v), &FiltresRapports::default()))
             }
-            Err(_) => page(vue::rapports(Some(&format!("No report {code}.")), &[], None)),
+            Err(_) => page(vue::rapports(&vue::Flash { ok: None, err: Some(&format!("No report {code}.")) }, &[], None, &FiltresRapports::default())),
         };
     }
+    let mut filtres = FiltresRapports {
+        reason: q.reason.filter(|r| matches!(r.as_str(), "crash" | "manual")),
+        triage: q.triage.filter(|t| t == "open" || crate::tri::nom_tri(t).is_some()),
+        cause: q.cause.filter(|c| crate::tri::CAUSES.iter().any(|x| x.0 == c)),
+        ..Default::default()
+    };
     let recents = tokio::task::spawn_blocking(move || {
         let mut fichiers: Vec<(std::time::SystemTime, std::path::PathBuf)> = std::fs::read_dir(&dossier)
             .into_iter()
@@ -976,18 +1063,23 @@ pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Qu
             .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
             .collect();
         fichiers.sort_by_key(|f| std::cmp::Reverse(f.0));
-        fichiers.truncate(60);
+        // les 90 derniers jours tiennent largement dans ces 600 rapports
+        fichiers.truncate(600);
         let l: Vec<(std::time::SystemTime, serde_json::Value)> = fichiers
             .into_iter()
             .map(|(t, p)| (t, std::fs::read(p).ok().and_then(|o| serde_json::from_slice(&o).ok()).unwrap_or_default()))
             .collect();
         l.into_iter()
             .map(|(_, mut v)| {
-                // la liste n'a pas besoin du journal, seulement de sa dernière ligne utile
-                let fin = v["log"].as_str().and_then(|l| l.lines().rev().find(|x| !x.trim().is_empty())).unwrap_or("").chars().take(160).collect::<String>();
+                // la liste n'a pas besoin du journal : sa dernière ligne utile et la cause reconnue
+                let log = v["log"].as_str().unwrap_or("");
+                let fin = log.lines().rev().find(|x| !x.trim().is_empty()).unwrap_or("").chars().take(160).collect::<String>();
+                let (cause, detail) = crate::tri::cause(log);
                 if let Some(o) = v.as_object_mut() {
                     o.remove("log");
                     o.insert("last".into(), fin.into());
+                    o.insert("cause".into(), cause.into());
+                    o.insert("culprit".into(), serde_json::json!(detail));
                 }
                 v
             })
@@ -995,7 +1087,34 @@ pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Qu
     })
     .await
     .unwrap_or_default();
-    page(vue::rapports(None, &recents, None))
+    // chaque filtre compte les rapports qui passent les deux autres
+    let valeur = |r: &serde_json::Value, f: &str| -> String {
+        match f {
+            "reason" => r["reason"].as_str().unwrap_or("").to_string(),
+            "triage" => r["triage"].as_str().unwrap_or("open").to_string(),
+            _ => r["cause"].as_str().unwrap_or("other").to_string(),
+        }
+    };
+    let choisi = |f: &str| match f {
+        "reason" => filtres.reason.clone(),
+        "triage" => filtres.triage.clone(),
+        _ => filtres.cause.clone(),
+    };
+    let passe = |r: &serde_json::Value, sauf: &str| ["reason", "triage", "cause"].iter().filter(|f| **f != sauf).all(|f| choisi(f).is_none_or(|c| c == valeur(r, f)));
+    let mut comptes = std::collections::HashMap::new();
+    for r in &recents {
+        for f in ["reason", "triage", "cause"] {
+            if passe(r, f) {
+                *comptes.entry((f, valeur(r, f))).or_insert(0) += 1;
+                *comptes.entry((f, String::new())).or_insert(0) += 1;
+            }
+        }
+    }
+    let mut liste: Vec<serde_json::Value> = recents.iter().filter(|r| passe(r, "")).cloned().collect();
+    filtres.total = liste.len();
+    filtres.comptes = comptes;
+    liste.truncate(150);
+    page(vue::rapports(&flash, &liste, None, &filtres))
 }
 
 // ---------- Journal et base ----------
