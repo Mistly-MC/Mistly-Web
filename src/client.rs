@@ -74,7 +74,10 @@ const TEINTES: &[&str] = &["misty", "crimson", "amethyst", "jade", "gold", "shad
 /// Épaules où s'assoit le familier.
 const EPAULES: &[&str] = &["left", "right"];
 /// Emotes de Mistly Client (celles de la roue).
-const EMOTES: &[&str] = &["wave", "clap", "dance", "cheer", "facepalm", "hug"];
+const EMOTES: &[&str] = &["wave", "clap", "dance", "cheer", "facepalm", "hug", "piggyback", "carry"];
+/// Emotes à deux : elles nomment l'autre joueur (« piggyback » : monter sur son dos, « carry » : le
+/// porter, une fois la demande acceptée dans son jeu).
+const EMOTES_A_DEUX: &[&str] = &["piggyback", "carry"];
 /// Une emote jouée plus longtemps est oubliée (elle tourne en boucle tant que le joueur ne bouge pas).
 const EMOTE_MAX: Duration = Duration::from_secs(600);
 /// Pages du launcher qu'un ami peut voir (« Dans le launcher · Serveurs »).
@@ -183,10 +186,18 @@ pub struct Client {
     /// UUID → (dernier signe, page) des joueurs dont le launcher Mistly est ouvert. À part des
     /// joueurs en jeu : le mod n'y voit pas de joueur Mistly (badge, cosmétiques).
     launchers: Mutex<HashMap<String, Launcher>>,
-    /// UUID → (emote jouée en ce moment, début)
-    emotes: Mutex<HashMap<String, (&'static str, Instant)>>,
+    /// UUID → emote jouée en ce moment
+    emotes: Mutex<HashMap<String, EmoteJouee>>,
     /// (adresse, sorte de requête) → (début de la minute, compte), seulement pour limiter le débit
     debits: Mutex<HashMap<(String, bool), (Instant, u32)>>,
+}
+
+/// Une emote en cours : laquelle, depuis quand, et avec qui (emotes à deux).
+#[derive(Clone, Debug, PartialEq)]
+struct EmoteJouee {
+    id: &'static str,
+    debut: Instant,
+    avec: Option<String>,
 }
 
 impl Client {
@@ -333,17 +344,30 @@ impl Client {
         self.emotes.lock().unwrap().remove(uuid);
     }
 
-    /// Le joueur lance cette emote (vide : il l'arrête).
-    fn lance_emote(&self, uuid: String, emote: &str) {
+    /// Le joueur lance cette emote (vide : il l'arrête). `avec` : l'autre joueur d'une emote à
+    /// deux (obligatoire pour elles, ignoré pour les autres).
+    fn lance_emote(&self, uuid: String, emote: &str, avec: Option<&str>) {
         let mut e = self.emotes.lock().unwrap();
         if e.len() > MAX_JETONS {
-            e.retain(|_, (_, debut)| debut.elapsed() < EMOTE_MAX);
+            e.retain(|_, j| j.debut.elapsed() < EMOTE_MAX);
         }
-        match EMOTES.iter().find(|id| **id == emote) {
+        let id = EMOTES.iter().find(|id| **id == emote).copied();
+        let avec = match id {
+            Some(id) if EMOTES_A_DEUX.contains(&id) => match avec.and_then(uuid_normalise).filter(|a| *a != uuid) {
+                Some(a) => Some(a),
+                // une emote à deux sans l'autre joueur : arrêtée
+                None => {
+                    e.remove(&uuid);
+                    return;
+                }
+            },
+            _ => None,
+        };
+        match id {
             Some(id) => {
-                // la même emote relancée garde son début
-                if e.get(&uuid).map(|(deja, _)| *deja) != Some(*id) {
-                    e.insert(uuid, (id, Instant::now()));
+                // la même emote relancée (avec le même joueur) garde son début
+                if e.get(&uuid).map(|j| (j.id, j.avec.as_deref())) != Some((id, avec.as_deref())) {
+                    e.insert(uuid, EmoteJouee { id, debut: Instant::now(), avec });
                 }
             }
             None => {
@@ -353,7 +377,8 @@ impl Client {
     }
 
     /// Parmi ces UUID, ceux en ligne qui jouent une emote :
-    /// `{ "<uuid avec tirets>": { "emote": "wave", "age": <millisecondes depuis son début> } }`.
+    /// `{ "<uuid avec tirets>": { "emote": "wave", "age": <millisecondes depuis son début> } }`, et
+    /// `"with": "<uuid avec tirets>"` pour une emote à deux.
     fn emotes_de(&self, uuids: &[String]) -> Map<String, Value> {
         let joueurs = self.joueurs.lock().unwrap();
         let emotes = self.emotes.lock().unwrap();
@@ -361,8 +386,12 @@ impl Client {
             .iter()
             .filter(|u| joueurs.get(*u).is_some_and(|j| j.vu.elapsed() < EN_LIGNE))
             .filter_map(|u| {
-                let (emote, debut) = emotes.get(u).filter(|(_, debut)| debut.elapsed() < EMOTE_MAX)?;
-                Some((avec_tirets(u), json!({ "emote": emote, "age": debut.elapsed().as_millis() as u64 })))
+                let j = emotes.get(u).filter(|j| j.debut.elapsed() < EMOTE_MAX)?;
+                let mut v = json!({ "emote": j.id, "age": j.debut.elapsed().as_millis() as u64 });
+                if let Some(avec) = &j.avec {
+                    v["with"] = Value::String(avec_tirets(avec));
+                }
+                Some((avec_tirets(u), v))
             })
             .collect()
     }
@@ -692,7 +721,8 @@ pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Jso
 }
 
 /// `POST /api/client/emote` (jeton) : `{ "emote": "wave" }` quand le joueur lance une emote en jeu,
-/// `{ "emote": "" }` quand elle s'arrête. Une emote inconnue compte comme arrêtée.
+/// `{ "emote": "" }` quand elle s'arrête. Une emote inconnue compte comme arrêtée. Une emote à deux
+/// nomme l'autre joueur : `{ "emote": "piggyback", "with": "<uuid>" }`.
 pub async fn emote(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
     let c = &state.client;
     if !c.autorise(&crate::presence::adresse(&entetes), false) {
@@ -701,7 +731,7 @@ pub async fn emote(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(
     let Some(uuid) = c.compte(&entetes) else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    c.lance_emote(uuid, corps["emote"].as_str().unwrap_or(""));
+    c.lance_emote(uuid, corps["emote"].as_str().unwrap_or(""), corps["with"].as_str());
     StatusCode::NO_CONTENT.into_response()
 }
 
@@ -916,26 +946,38 @@ mod tests {
         let r = registre();
         let cle = "ec561538-f3fd-461d-aff5-086b22154bce";
         // pas en ligne : son emote n'est pas relayée
-        c.lance_emote(ALEX.to_string(), "wave");
+        c.lance_emote(ALEX.to_string(), "wave", None);
         assert!(c.emotes_de(&[ALEX.to_string()]).is_empty());
         c.signe(&r, ALEX.to_string(), "", "");
         assert_eq!(c.emotes_de(&[ALEX.to_string()])[cle]["emote"], "wave");
         // la même relancée garde son début ; une autre la remplace
-        let avant = c.emotes.lock().unwrap()[ALEX].1;
-        c.lance_emote(ALEX.to_string(), "wave");
-        assert_eq!(c.emotes.lock().unwrap()[ALEX].1, avant);
-        c.lance_emote(ALEX.to_string(), "dance");
+        let avant = c.emotes.lock().unwrap()[ALEX].debut;
+        c.lance_emote(ALEX.to_string(), "wave", None);
+        assert_eq!(c.emotes.lock().unwrap()[ALEX].debut, avant);
+        c.lance_emote(ALEX.to_string(), "dance", None);
         assert_eq!(c.emotes_de(&[ALEX.to_string()])[cle]["emote"], "dance");
         // arrêtée, ou inconnue : plus d'emote
-        c.lance_emote(ALEX.to_string(), "");
+        c.lance_emote(ALEX.to_string(), "", None);
         assert!(c.emotes_de(&[ALEX.to_string()]).is_empty());
-        c.lance_emote(ALEX.to_string(), "dance");
-        c.lance_emote(ALEX.to_string(), "<b>");
+        c.lance_emote(ALEX.to_string(), "dance", None);
+        c.lance_emote(ALEX.to_string(), "<b>", None);
         assert!(c.emotes_de(&[ALEX.to_string()]).is_empty());
         // le jeu fermé : oubliée
-        c.lance_emote(ALEX.to_string(), "hug");
+        c.lance_emote(ALEX.to_string(), "hug", None);
         c.quitte(ALEX);
         assert!(c.emotes.lock().unwrap().is_empty());
+        // à deux : l'autre joueur est relayé ; sans lui (ou soi-même), l'emote est arrêtée
+        c.signe(&r, ALEX.to_string(), "", "");
+        let steve = "8667ba71-b85a-4004-af54-457a9734eed7";
+        c.lance_emote(ALEX.to_string(), "piggyback", Some(steve));
+        assert_eq!(c.emotes_de(&[ALEX.to_string()])[cle]["with"], steve);
+        c.lance_emote(ALEX.to_string(), "carry", None);
+        assert!(c.emotes_de(&[ALEX.to_string()]).is_empty());
+        c.lance_emote(ALEX.to_string(), "carry", Some(cle));
+        assert!(c.emotes_de(&[ALEX.to_string()]).is_empty());
+        // une emote seule n'a pas d'autre joueur
+        c.lance_emote(ALEX.to_string(), "wave", Some(steve));
+        assert!(c.emotes_de(&[ALEX.to_string()])[cle].get("with").is_none());
     }
 
     #[test]
