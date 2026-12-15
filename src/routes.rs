@@ -847,11 +847,13 @@ pub async fn api_client_release(
 const MANIFESTE_CLIENT: &str = "misty-client.json";
 
 /// `misty-client.json` de cette release : la copie du serveur, sinon lu une fois chez GitHub et
-/// gardé en mémoire (une release publiée ne change plus).
+/// gardé en mémoire (une release publiée ne change plus ; « dev-latest » est refaite à chaque build,
+/// d'où sa date de publication dans la clé).
 async fn manifeste_client(state: &AppState, r: &github::Release) -> Option<serde_json::Value> {
     static LUS: std::sync::LazyLock<std::sync::Mutex<HashMap<String, serde_json::Value>>> =
         std::sync::LazyLock::new(Default::default);
-    if let Some(m) = LUS.lock().unwrap().get(&r.tag_name) {
+    let cle = format!("{} {}", r.tag_name, r.published_at.as_deref().unwrap_or(""));
+    if let Some(m) = LUS.lock().unwrap().get(&cle) {
         return Some(m.clone());
     }
     let asset = r.assets.iter().find(|a| a.name == MANIFESTE_CLIENT)?;
@@ -864,12 +866,25 @@ async fn manifeste_client(state: &AppState, r: &github::Release) -> Option<serde
     };
     let m: serde_json::Value = serde_json::from_slice(&octets).ok()?;
     // la liste d'une autre release (copie périmée) : jamais servie, les jars n'y correspondraient pas
-    if m["version"].as_str().is_some_and(|v| v != r.tag_name.trim_start_matches('v')) {
+    if !version_du_tag(m["version"].as_str(), &r.tag_name) {
         eprintln!("Mistly Client : {MANIFESTE_CLIENT} de la release {} ne correspond pas à son tag", r.tag_name);
         return None;
     }
-    LUS.lock().unwrap().insert(r.tag_name.clone(), m.clone());
+    let mut lus = LUS.lock().unwrap();
+    // les listes des builds de dev précédents ne resservent plus
+    lus.retain(|k, _| !k.starts_with(&format!("{} ", r.tag_name)));
+    lus.insert(cle, m.clone());
     Some(m)
+}
+
+/// La version de `misty-client.json` va avec ce tag : la même (sans `v`), ou une version
+/// `x.y.z-dev.n` pour « dev-latest ». Sans version, la liste est acceptée.
+fn version_du_tag(version: Option<&str>, tag: &str) -> bool {
+    match version {
+        None => true,
+        Some(v) if tag == TAG_DEV => v.contains("-dev."),
+        Some(v) => v == tag.trim_start_matches('v'),
+    }
 }
 
 fn indisponible() -> Response {
@@ -1325,6 +1340,16 @@ mod tests_installation {
 
 #[cfg(test)]
 mod tests_raccourcis {
+
+    #[test]
+    fn version_du_manifeste_client() {
+        assert!(version_du_tag(Some("1.0.44"), "1.0.44"));
+        assert!(version_du_tag(Some("1.0.44"), "v1.0.44"));
+        assert!(!version_du_tag(Some("1.0.43"), "1.0.44"));
+        assert!(version_du_tag(Some("1.0.44-dev.1"), "dev-latest"));
+        assert!(!version_du_tag(Some("1.0.44"), "dev-latest"));
+        assert!(version_du_tag(None, "1.0.44"));
+    }
     use super::*;
 
     #[test]
