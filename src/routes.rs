@@ -790,7 +790,8 @@ pub async fn download(
     res
 }
 
-/// `/api/client/release` (`?pre=true` : les pré-releases aussi) : la dernière release de Mistly
+/// `/api/client/release` (`?pre=true` : les pré-releases aussi, `?channel=dev` : le build de
+/// développement) : la dernière release de Mistly
 /// Client pour le launcher, lue dans le cache du site (GitHub n'est lu que toutes les 5 minutes, par
 /// le site, quel que soit le nombre de launchers) :
 /// `{ "tag", "prerelease", "manifest": <misty-client.json>, "files": { "<nom>": { "url", "size" } } }`.
@@ -801,12 +802,16 @@ pub async fn api_client_release(
     Query(q): Query<HashMap<String, String>>,
 ) -> Response {
     let pre = q.get("pre").is_some_and(|v| v == "true" || v == "1");
+    // `?channel=dev` : le build de développement (release « dev-latest », refaite à chaque push
+    // sur main) ; jamais proposé aux autres canaux
+    let dev = q.get("channel").is_some_and(|v| v == "dev");
     let releases = state.client_releases.releases().await;
     // la plus récente qui a déjà sa liste de jars : juste après une publication, le workflow de la
     // release met une dizaine de minutes à les joindre, et la précédente sert encore
     let release = releases.as_deref().and_then(|l| {
         l.iter()
-            .filter(|r| !r.draft && (pre || !r.prerelease))
+            .filter(|r| !r.draft && (pre || dev || !r.prerelease))
+            .filter(|r| (r.tag_name == TAG_DEV) == dev)
             .find(|r| r.assets.iter().any(|a| a.name == MANIFESTE_CLIENT))
     });
     let Some(r) = release else {

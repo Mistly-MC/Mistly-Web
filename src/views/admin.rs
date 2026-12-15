@@ -986,7 +986,7 @@ type Route = (&'static str, &'static str, &'static str, &'static str);
 const API: [(&str, &[Route]); 5] = [
     ("Website & launcher", &[
         ("GET", "/api/latest", "public", "Latest launcher release: version, date, notes and file sizes. Used by the launcher's updater and the website. 503 while GitHub was never reached."),
-        ("GET", "/api/client/release", "public", "Latest Mistly Client release for the launcher (?pre=true: pre-releases too): tag, misty-client.json and the URL of each jar, on this server once copied. Read from the site cache, so launchers never call GitHub. 503 while unknown."),
+        ("GET", "/api/client/release", "public", "Latest Mistly Client release for the launcher (?pre=true: pre-releases too, ?channel=dev: the dev build): tag, misty-client.json and the URL of each jar, on this server once copied. Read from the site cache, so launchers never call GitHub. 503 while unknown."),
         ("GET", "/download/client/{file}", "public", "A Mistly Client jar from the copy on this server, or a redirect to GitHub."),
         ("GET", "/download/{setup|portable|linux}", "public", "Downloads the latest launcher file: server copy first, then relayed from GitHub, then a redirect to GitHub."),
         ("GET", "/status.json", "public", "Every checked service with its state, latency and 30-day uptime."),
