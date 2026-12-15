@@ -29,7 +29,8 @@ Useful variables (all optional):
 - `PORT`: the port to listen on (`3000` by default);
 - `MISTY_CACHE_DIR`: where the site keeps its data (a temporary folder by default);
 - `ADMIN_PASSWORD`: 12 characters or more, opens the team dashboard on `/admin`;
-- `GITHUB_TOKEN`: raises the GitHub API quota used for releases and patch notes.
+- `GITHUB_TOKEN`: raises the GitHub API quota used for releases and patch notes;
+- `MISTLY_SERVER_KEYS`: `name=key,other=key` (keys of 24 characters or more), lets those Minecraft servers ask `GET /api/server/mistly/<uuid>` (`Authorization: Bearer <key>`) whether a player is in game with Mistly Client.
 
 The files in `public/` (CSS, JS, images) are read from disk: refresh the page to see a change. Changes to Rust code, `locales/`, `docs/` or `legal/` need a restart (`cargo run` again).
 

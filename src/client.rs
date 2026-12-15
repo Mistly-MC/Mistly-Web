@@ -29,6 +29,8 @@
 //! - `POST /api/client/emote` (jeton) : l'emote que le joueur lance (ou arrête) en jeu.
 //! - `POST /api/client/emotes` (jeton) : parmi ces joueurs, lesquels jouent une emote, et depuis quand.
 //! - `GET /api/client/early/{uuid}` : ce compte a-t-il droit à la cape early player ?
+//! - `GET /api/server/mistly/{uuid}` (clé de serveur) : ce joueur est-il en jeu avec Mistly
+//!   Client ? Pour un serveur qui n'accepte que les joueurs Mistly (voir `ClesServeurs`).
 //!
 //! - `GET /api/client/cosmetics/{uuid}` : les cosmétiques que ce compte peut porter.
 //! - `/api/client/friends…` (jeton) : les demandes d'ami, voir `amis.rs`.
@@ -188,6 +190,8 @@ pub struct Client {
     launchers: Mutex<HashMap<String, Launcher>>,
     /// UUID → emote jouée en ce moment
     emotes: Mutex<HashMap<String, EmoteJouee>>,
+    /// Clés des serveurs qui peuvent demander si un joueur est en jeu avec Mistly.
+    serveurs: ClesServeurs,
     /// (adresse, sorte de requête) → (début de la minute, compte), seulement pour limiter le débit
     debits: Mutex<HashMap<(String, bool), (Instant, u32)>>,
 }
@@ -208,8 +212,14 @@ impl Client {
             joueurs: Mutex::default(),
             launchers: Mutex::default(),
             emotes: Mutex::default(),
+            serveurs: ClesServeurs::depuis(&std::env::var("MISTLY_SERVER_KEYS").unwrap_or_default()),
             debits: Mutex::default(),
         }
+    }
+
+    /// Ce joueur est-il en jeu avec Mistly Client en ce moment (et pas banni) ?
+    fn en_jeu(&self, registre: &Registre, uuid: &str) -> bool {
+        !registre.banni(uuid) && self.joueurs.lock().unwrap().get(uuid).is_some_and(|j| j.vu.elapsed() < EN_LIGNE)
     }
 
     fn autorise(&self, adresse: &str, login: bool) -> bool {
@@ -445,6 +455,43 @@ impl Client {
             })
             .collect()
     }
+}
+
+/// Clés des serveurs Minecraft partenaires, lues dans `MISTLY_SERVER_KEYS` :
+/// `nom=clé,autre=clé` (une clé par serveur, 24 caractères ou plus, pour pouvoir en retirer une
+/// sans toucher aux autres). Seule l'empreinte SHA-256 de chaque clé est gardée, et la comparaison
+/// se fait sur l'empreinte : le temps de réponse ne dit rien de la clé.
+#[derive(Default)]
+struct ClesServeurs(Vec<(String, [u8; 32])>);
+
+impl ClesServeurs {
+    fn depuis(texte: &str) -> Self {
+        Self(
+            texte
+                .split(',')
+                .filter_map(|e| {
+                    let (nom, cle) = e.trim().split_once('=')?;
+                    let (nom, cle) = (nom.trim(), cle.trim());
+                    if nom.is_empty() || cle.chars().count() < 24 {
+                        eprintln!("MISTLY_SERVER_KEYS : entrée ignorée (nom vide ou clé de moins de 24 caractères)");
+                        return None;
+                    }
+                    Some((nom.to_string(), empreinte(cle)))
+                })
+                .collect(),
+        )
+    }
+
+    /// Le nom du serveur dont c'est la clé.
+    fn serveur(&self, cle: &str) -> Option<&str> {
+        let e = empreinte(cle);
+        self.0.iter().find(|(_, x)| *x == e).map(|(nom, _)| nom.as_str())
+    }
+}
+
+fn empreinte(cle: &str) -> [u8; 32] {
+    use sha2::Digest;
+    sha2::Sha256::digest(cle.as_bytes()).into()
 }
 
 /// UUID écrit avec ou sans tirets → 32 chiffres hexadécimaux en minuscules.
@@ -766,6 +813,32 @@ pub async fn early(State(state): State<Arc<AppState>>, entetes: HeaderMap, axum:
     Json(json!({ "early": state.registre.peut_porter(&uuid, EARLY_CAPE) })).into_response()
 }
 
+/// `GET /api/server/mistly/{uuid}` (`Authorization: Bearer <clé du serveur>`) →
+/// `{ "mistly": true }` si ce joueur est en jeu avec Mistly Client en ce moment (connecté au
+/// réseau Mistly, compte prouvé auprès de Mojang ou par un Mist ID, et pas banni). Pour un
+/// serveur qui n'accepte que les joueurs Mistly : à demander à la connexion, en réessayant
+/// quelques secondes (le réseau Mistly se connecte peu après le lancement du jeu).
+/// 503 si aucune clé n'est configurée, 401 pour une clé absente ou fausse (limitées en débit).
+pub async fn serveur_mistly(State(state): State<Arc<AppState>>, entetes: HeaderMap, axum::extract::Path(uuid): axum::extract::Path<String>) -> Response {
+    let c = &state.client;
+    if c.serveurs.0.is_empty() {
+        return erreur(StatusCode::SERVICE_UNAVAILABLE, "no server keys");
+    }
+    let cle = entetes.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer ")).map(str::trim);
+    if cle.and_then(|k| c.serveurs.serveur(k)).is_none() {
+        if !c.autorise(&crate::presence::adresse(&entetes), true) {
+            return StatusCode::TOO_MANY_REQUESTS.into_response();
+        }
+        return erreur(StatusCode::UNAUTHORIZED, "bad server key");
+    }
+    let Some(uuid) = uuid_normalise(&uuid) else {
+        return erreur(StatusCode::BAD_REQUEST, "bad request");
+    };
+    let mut res = Json(json!({ "mistly": c.en_jeu(&state.registre, &uuid) })).into_response();
+    res.headers_mut().insert(header::CACHE_CONTROL, header::HeaderValue::from_static("no-store"));
+    res
+}
+
 /// `GET /api/client/cosmetics/{uuid}` → `{ "cosmetics": ["misty_cape", …] }` : ce que ce compte
 /// peut porter (le launcher peut griser le reste).
 pub async fn cosmetiques(State(state): State<Arc<AppState>>, entetes: HeaderMap, axum::extract::Path(uuid): axum::extract::Path<String>) -> Response {
@@ -938,6 +1011,28 @@ mod tests {
         c.reverifier(&r, ALEX);
         let j = &c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"];
         assert_eq!((j["wings"].as_str(), j["wingsTint"].as_str(), j["pet"].as_str()), (Some(""), Some(""), Some("minime")));
+    }
+
+    #[test]
+    fn cles_de_serveur() {
+        let k = ClesServeurs::depuis(" eco = 0123456789abcdef01234567 , court=abc, =0123456789abcdef01234567,autre=zyxwvutsrqponmlkjihgfedcba");
+        assert_eq!(k.0.len(), 2);
+        assert_eq!(k.serveur("0123456789abcdef01234567"), Some("eco"));
+        assert_eq!(k.serveur("zyxwvutsrqponmlkjihgfedcba"), Some("autre"));
+        assert_eq!(k.serveur("abc"), None);
+        assert_eq!(k.serveur(""), None);
+        assert!(ClesServeurs::depuis("").0.is_empty());
+    }
+
+    #[test]
+    fn en_jeu_avec_mistly() {
+        let c = Client::new();
+        let r = registre();
+        assert!(!c.en_jeu(&r, ALEX));
+        c.signe(&r, ALEX.to_string(), "", "");
+        assert!(c.en_jeu(&r, ALEX));
+        c.joueurs.lock().unwrap().get_mut(ALEX).unwrap().vu = Instant::now() - EN_LIGNE;
+        assert!(!c.en_jeu(&r, ALEX));
     }
 
     #[test]
