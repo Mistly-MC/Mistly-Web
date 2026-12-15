@@ -363,6 +363,7 @@ async fn main() {
         .route("/api/client/emotes", post(client::emotes).layer(DefaultBodyLimit::max(8 * 1024)))
         .route("/api/client/early/{uuid}", get(client::early))
         .route("/api/client/cosmetics/{uuid}", get(client::cosmetiques))
+        .route("/api/server/mistly/{uuid}", get(client::serveur_mistly))
         .route("/api/client/outfit", get(client::tenue).post(client::changer_tenue).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/servers", get(serveurs::liste))
         .route("/api/feedback", post(avis::envoyer).layer(DefaultBodyLimit::max(16 * 1024)))
