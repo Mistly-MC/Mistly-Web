@@ -224,15 +224,14 @@ const fn z(x0: u32, y0: u32, x1: u32, y1: u32, va: &'static str, sur: &'static [
 /// cartes (amis, news, profil, serveur sponsor). Les icônes sont les mêmes dans toutes les
 /// langues ; `dir` reste pour des captures qui en dépendraient.
 fn zones(_dir: &str) -> Vec<Zone> {
-    let icones: [(u32, &'static str); 8] = [
+    let icones: [(u32, &'static str); 7] = [
         (550, "home"),
         (654, "skin"),
         (706, "profiles"),
         (758, "servers"),
         (810, "friends"),
-        (862, "notes"),
+        (862, "gallery"),
         (914, "settings"),
-        (970, "skin"),
     ];
     let mut v = vec![
         z(24, 18, 64, 58, "home", &[]),
@@ -240,7 +239,6 @@ fn zones(_dir: &str) -> Vec<Zone> {
         z(295, 363, 571, 431, "versions", &["home"]),
         z(380, 20, 456, 56, "horizon", &["home"]),
         z(800, 172, 1140, 315, "friends", &["home"]),
-        z(800, 332, 1140, 484, "notes", &["home"]),
         z(40, 598, 395, 694, "profiles", &["home"]),
         z(785, 598, 1140, 694, "servers", &["home"]),
         // fenêtre de choix (versions, Horizon) : la croix ramène à l'accueil
@@ -258,7 +256,7 @@ fn apercu(p: &Page) -> Markup {
         ("home", &tr.gal_home_t, &tr.gal_home_p),
         ("skin", &tr.gal_skin_t, &tr.gal_skin_p),
         ("profiles", &tr.gal_profiles_t, &tr.gal_profiles_p),
-        ("notes", &tr.gal_notes_t, &tr.gal_notes_p),
+        ("gallery", &tr.gal_gallery_t, &tr.gal_gallery_p),
         ("servers", &tr.gal_servers_t, &tr.gal_servers_p),
         ("friends", &tr.gal_friends_t, &tr.gal_friends_p),
         ("versions", &tr.gal_versions_t, &tr.gal_versions_p),

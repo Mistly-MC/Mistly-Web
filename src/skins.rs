@@ -414,6 +414,10 @@ pub fn tete_png(skin: &[u8], taille: u32) -> Option<Vec<u8>> {
         return None;
     }
     let pixel = |x: u32, y: u32| source.pixel(x, y).unwrap_or(PremultipliedColorU8::TRANSPARENT);
+    // Anciens skins 64 × 32 : un calque du chapeau sans aucun pixel transparent est ignoré, comme
+    // dans Minecraft (sinon la tête de Notch, au chapeau noir opaque, serait toute noire)
+    let chapeau = source.height() > 32
+        || (32..64).any(|x| (0..16).any(|y| pixel(x, y).alpha() < 128));
     let mut tete = Pixmap::new(taille, taille)?;
     let largeur = taille as usize;
     let pixels = tete.pixels_mut();
@@ -421,7 +425,7 @@ pub fn tete_png(skin: &[u8], taille: u32) -> Option<Vec<u8>> {
         for px in 0..taille {
             let (x, y) = (px * 8 / taille, py * 8 / taille);
             let fond = pixel(8 + x, 8 + y);
-            let dessus = pixel(40 + x, 8 + y);
+            let dessus = if chapeau { pixel(40 + x, 8 + y) } else { PremultipliedColorU8::TRANSPARENT };
             // calque du chapeau par-dessus (couleurs prémultipliées : dessus + fond × (1 − alpha))
             let reste = 255 - dessus.alpha() as u32;
             let melange = |d: u8, f: u8| (d as u32 + f as u32 * reste / 255).min(255) as u8;
@@ -468,6 +472,17 @@ mod tests {
         let p = tete.pixel(64, 64).unwrap();
         assert_eq!((p.red(), p.green(), p.alpha()), (255, 0, 255));
         assert!(tete_png(b"pas un png", 128).is_none());
+        // ancien skin 64 × 32 au chapeau noir opaque (Notch) : le visage reste visible
+        let mut ancien = Pixmap::new(64, 32).unwrap();
+        ancien.fill(Color::from_rgba8(0, 0, 0, 255));
+        ancien.fill_rect(
+            resvg::tiny_skia::Rect::from_xywh(8.0, 8.0, 8.0, 8.0).unwrap(),
+            &resvg::tiny_skia::Paint { shader: resvg::tiny_skia::Shader::SolidColor(Color::from_rgba8(0, 200, 0, 255)), ..Default::default() },
+            resvg::tiny_skia::Transform::identity(),
+            None,
+        );
+        let tete = Pixmap::decode_png(&tete_png(&ancien.encode_png().unwrap(), 64).unwrap()).unwrap();
+        assert_eq!(tete.pixel(32, 32).unwrap().green(), 200);
     }
 
     #[test]
