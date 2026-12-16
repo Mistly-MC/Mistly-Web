@@ -23,7 +23,7 @@ time = { version = "0.3.55", features = ["parsing", "formatting", "macros", "ser
 tokio = { version = "1.54.1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 toml = "1.2.0"
 tower = "0.5.3"
-tower-http = { version = "0.7.1", features = ["fs", "compression-gzip", "set-header"] }
+tower-http = { version = "0.7.1", features = ["fs", "compression-br", "compression-gzip", "compression-zstd", "set-header"] }
 
 [profile.release]
 # Binaire plus petit (image Docker plus légère), sans changer la vitesse
