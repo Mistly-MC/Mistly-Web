@@ -28,6 +28,8 @@
 //!   dernier non lu de chaque ami : `"latest": { uuid: { "id", "text" } }` (notification du launcher).
 //! - Chaque joueur a `"staff": true` s'il fait partie de l'équipe Mistly (tableau de bord), et
 //!   `"offline": true` si c'est un compte hors ligne rattaché à un Mist ID.
+//! - Et les amis en commun avec chaque ami : `"mutual": { uuid: [uuid, …] }` (seulement les amis
+//!   qui en ont). On n'y voit que des joueurs qui sont déjà tes amis : rien de la liste d'un autre.
 //!
 //! Tout est gardé dans `amis.json` (dans `MISTY_CACHE_DIR`) : seulement des UUID et des dates.
 
@@ -168,6 +170,20 @@ impl Amis {
         self.base.lock().unwrap().amis.contains(&paire(a, b))
     }
 
+    /// Pour chaque ami de `amis` (ceux d'un joueur), ses amis qui sont aussi dans `amis` : les amis
+    /// que ce joueur et lui ont en commun. Les amis sans aucun en commun n'y sont pas.
+    fn communs(&self, amis: &[String]) -> std::collections::HashMap<String, Vec<String>> {
+        let miens: std::collections::HashSet<&str> = amis.iter().map(String::as_str).collect();
+        let mut communs: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+        for (x, y) in &self.base.lock().unwrap().amis {
+            if miens.contains(x.as_str()) && miens.contains(y.as_str()) {
+                communs.entry(x.clone()).or_default().push(y.clone());
+                communs.entry(y.clone()).or_default().push(x.clone());
+            }
+        }
+        communs
+    }
+
     /// (reçues, envoyées, amis) de ce joueur.
     fn liste(&self, moi: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
         let mut base = self.base.lock().unwrap();
@@ -230,12 +246,19 @@ pub async fn liste(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Re
         .into_iter()
         .map(|(u, (id, texte))| (avec_tirets(&u), json!({ "id": id, "text": texte })))
         .collect();
+    let communs: serde_json::Map<String, Value> = state
+        .amis
+        .communs(&amis)
+        .into_iter()
+        .map(|(u, liste)| (avec_tirets(&u), json!(liste.iter().map(|c| avec_tirets(c)).collect::<Vec<_>>())))
+        .collect();
     Json(json!({
         "incoming": joueurs(&state, recues),
         "outgoing": joueurs(&state, envoyees),
         "friends": joueurs(&state, amis),
         "unread": non_lus,
         "latest": derniers,
+        "mutual": communs,
     }))
     .into_response()
 }
@@ -311,5 +334,24 @@ mod tests {
         assert!(a.repondre(STEVE, ALEX, false));
         assert!(a.liste(ALEX).2.is_empty());
         assert!(!a.repondre(STEVE, ALEX, true));
+    }
+
+    #[test]
+    fn amis_en_commun() {
+        const NOTCH: &str = "069a79f444e94726a5befca90e38aaf5";
+        const JEB: &str = "853c80ef3c3749fdaa49938b674adae6";
+        let a = Amis::new();
+        for (x, y) in [(ALEX, STEVE), (ALEX, NOTCH), (STEVE, NOTCH), (STEVE, JEB)] {
+            a.demander(x, y);
+            a.repondre(y, x, true);
+        }
+        // Alex a Steve et Notch, amis entre eux ; Jeb n'est ami que de Steve
+        let communs = a.communs(&a.liste(ALEX).2);
+        assert_eq!(communs.get(STEVE), Some(&vec![NOTCH.to_string()]));
+        assert_eq!(communs.get(NOTCH), Some(&vec![STEVE.to_string()]));
+        assert_eq!(communs.len(), 2);
+        // Jeb, qu'Alex ne connaît pas, n'apparaît nulle part
+        assert!(communs.values().all(|l| !l.contains(&JEB.to_string())));
+        assert!(a.communs(&a.liste(JEB).2).is_empty());
     }
 }
