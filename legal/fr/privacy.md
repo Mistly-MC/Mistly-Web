@@ -1,7 +1,7 @@
 +++
 title = "Politique de confidentialité"
 description = "Ce que le site et le launcher Mistly envoient, ce que nous gardons, combien de temps, et vos droits."
-updated = "2026-12-13"
+updated = "2026-12-19"
 +++
 
 Mistly ne vous oblige à créer aucun compte (le Mist ID est facultatif), et n'a ni publicité ni outil de mesure d'audience. Nous collectons le moins possible, et cette page détaille chaque cas. En bref : avec un compte Microsoft, votre **profil Minecraft et votre statut en ligne** sont envoyés au réseau Mistly (visibles de vos amis et de l'équipe Mistly), même sans télémétrie ; vos **logs et plantages ne partent jamais sans votre accord**.
@@ -76,6 +76,8 @@ Ce profil et ce statut sont visibles de vos amis et de **l'équipe Mistly**, dan
 
 Le réseau garde aussi vos **amis** (des UUID et des dates, tant que l'amitié existe ; une demande sans réponse est oubliée au bout de 30 jours) et vos **messages privés** (200 au plus par conversation, oubliés au bout de 30 jours, effacés si l'amitié est retirée).
 
+Mistly Client y garde enfin vos **succès** : les progrès Minecraft obtenus avec Mistly, et pour chacun la version, la date et le lieu (le nom de votre monde solo ou l'adresse du serveur). Seul vous les voyez, dans le jeu ; ils sont gardés tant que vous utilisez Mistly, ou jusqu'à votre demande de suppression.
+
 **Ce qui n'est jamais collecté sans votre accord** : les logs et la console du jeu, les plantages, et les informations de votre PC (version de Windows, RAM). Ils ne partent qu'avec la télémétrie acceptée ou quand vous cliquez sur « Envoyer les logs ». Les comptes hors ligne ne se connectent pas au réseau Mistly.
 
 ### Avis (« Qu'est-ce qu'on peut améliorer ? »)
@@ -127,6 +129,7 @@ Le captcha et son état restent en mémoire 10 minutes au plus. Le site garde se
 | Réseau Mistly : profil (UUID, pseudo, dates de connexion) | tant que vous utilisez Mistly, ou jusqu'à votre demande de suppression |
 | Amis | tant que l'amitié existe (demandes : 30 jours) |
 | Messages privés | 30 jours |
+| Succès (progrès obtenus, version, date, lieu) | tant que vous utilisez Mistly, ou jusqu'à votre demande de suppression |
 | Profils de la boutique | 10 minutes environ, en mémoire |
 | Mist ID (compte, comptes liés, pseudos hors ligne) | tant que vous le gardez ; supprimé dès que vous le supprimez |
 | Connexion du launcher au Mist ID | 60 jours sans utilisation |

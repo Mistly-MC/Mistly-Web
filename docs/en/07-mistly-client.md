@@ -47,6 +47,7 @@ Press **Right Shift** in game to arrange the HUD: drag a module to move it, clic
 - **Fullbright**: everything is lit, caves and nights included.
 - **Hitboxes**: shows the hitboxes around you, like `F3 + B`, without opening F3.
 - **Wardrobe**: equip your cosmetics in game. What you equip there is kept by the launcher.
+- **Achievements**: your Minecraft advancements, gathered across every version you play with Mistly Client (1.16.5 and above). For each one, you see in which versions you got it, when and where. An advancement does not count if it is got in creative or spectator, in a flat world or on peaceful, while flying without the right to, with a cheat mod, or after a command that gives it (`/give`, `/advancement`…): only the advancement concerned is refused. They are kept on your Mistly account, and only the ones got from now on count.
 
 ## The Mistly network
 

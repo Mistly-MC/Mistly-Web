@@ -47,6 +47,7 @@ Appuie sur **Maj droite** en jeu pour arranger le HUD : fais glisser un module p
 - **Fullbright** : tout est éclairé, grottes et nuits comprises.
 - **Hitboxes** : affiche les hitboxes autour de toi, comme `F3 + B`, sans ouvrir F3.
 - **Vestiaire** : équipe tes cosmétiques en jeu. Ce que tu y équipes est gardé par le launcher.
+- **Succès** : tes progrès Minecraft, réunis entre toutes les versions où tu joues avec Mistly Client (1.16.5 et plus). Pour chacun, tu vois dans quelles versions tu l'as obtenu, quand et où. Un progrès ne compte pas s'il est obtenu en créatif ou spectateur, dans un monde plat ou en paisible, en volant sans en avoir le droit, avec un mod de triche, ou après une commande qui le donne (`/give`, `/advancement`…) : seul le progrès concerné est refusé. Ils sont gardés sur ton compte Mistly, et seuls ceux obtenus à partir de maintenant comptent.
 
 ## Le réseau Mistly
 

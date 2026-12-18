@@ -1,7 +1,7 @@
 +++
 title = "Privacy policy"
 description = "What the Mistly website and launcher send, what we keep, for how long, and your rights."
-updated = "2026-12-13"
+updated = "2026-12-19"
 +++
 
 Mistly does not make you create any account (the Mist ID is optional), and has no ads and no analytics tools. We collect as little as possible, and this page details each case. In short: with a Microsoft account, your **Minecraft profile and online status** are sent to the Mistly network (visible to your friends and to the Mistly team), even without telemetry; your **logs and crashes are never sent without your consent**.
@@ -76,6 +76,8 @@ This profile and status are visible to your friends and to **the Mistly team**, 
 
 The network also keeps your **friends** (UUIDs and dates, as long as the friendship exists; an unanswered request is forgotten after 30 days) and your **private messages** (200 at most per conversation, forgotten after 30 days, erased if the friendship is removed).
 
+Mistly Client also keeps your **achievements** there: the Minecraft advancements got with Mistly, and for each one the version, the date and the place (the name of your singleplayer world or the server's address). Only you see them, in game; they are kept as long as you use Mistly, or until you ask for deletion.
+
 **Never collected without your consent**: the game logs and console, crashes, and your PC's information (Windows version, RAM). They are only sent with telemetry accepted or when you click "Send logs". Offline accounts do not connect to the Mistly network.
 
 ### Reviews ("What can we improve?")
@@ -127,6 +129,7 @@ The captcha and its state stay in memory for 10 minutes at most. For each server
 | Mistly network: profile (UUID, username, sign-in dates) | as long as you use Mistly, or until you ask for deletion |
 | Friends | as long as the friendship exists (requests: 30 days) |
 | Private messages | 30 days |
+| Achievements (advancements got, version, date, place) | as long as you use Mistly, or until you ask for deletion |
 | Shop profiles | about 10 minutes, in memory |
 | Mist ID (account, linked accounts, offline usernames) | as long as you keep it; erased as soon as you delete it |
 | Launcher sign-in to the Mist ID | 60 days without use |

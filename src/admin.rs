@@ -592,6 +592,7 @@ pub async fn agir(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(u
         }
         ("forget", _) => {
             r.modifier_par(Some(&ip), &format!("Record deleted: {qui}"), |b| b.players.remove(&uuid));
+            state.succes.oublier(&uuid);
             state.client.expulser(&uuid);
             return retour("/admin/players", true, "Record deleted.");
         }

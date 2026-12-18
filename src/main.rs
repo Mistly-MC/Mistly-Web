@@ -64,6 +64,7 @@ mod admin;
 mod amis;
 mod avis;
 mod messages;
+mod succes;
 mod mistid;
 mod todo;
 mod boutique;
@@ -131,6 +132,8 @@ pub struct AppState {
     pub amis: amis::Amis,
     /// Messages privés entre amis (messages.json).
     pub messages: messages::Messages,
+    /// Succès obtenus par chaque joueur, toutes versions confondues (succes.json).
+    pub succes: succes::Succes,
     /// Registre des joueurs : cosmétiques donnés ou retirés, bannissements, notes (joueurs.json).
     pub registre: Arc<registre::Registre>,
     /// Tableau de bord de l'équipe (/admin).
@@ -242,6 +245,7 @@ async fn main() {
         mistid: mistid::MistId::new(),
         amis: amis::Amis::new(),
         messages: messages::Messages::new(),
+        succes: succes::Succes::new(),
         registre: Arc::new(registre::Registre::new()),
         admin: admin::Admin::new(),
         discord: Arc::new(discord::Discord::new()),
@@ -373,6 +377,7 @@ async fn main() {
         .route("/api/client/friends/remove", post(amis::retirer).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/messages/{uuid}", get(messages::lire).post(messages::envoyer).layer(DefaultBodyLimit::max(4 * 1024)))
         .route("/api/client/messages/{uuid}/{id}", delete(messages::supprimer))
+        .route("/api/client/achievements", get(succes::liste).post(succes::envoyer).layer(DefaultBodyLimit::max(64 * 1024)))
         // tableau de bord de l'équipe (ADMIN_PASSWORD)
         .route("/admin", get(admin::accueil))
         .route("/admin/login", get(admin::page_connexion).post(admin::connexion).layer(DefaultBodyLimit::max(4 * 1024)))
