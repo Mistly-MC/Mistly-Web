@@ -61,6 +61,7 @@ pub const CATALOGUE: &[Cosmetique] = &[
     Cosmetique { id: "misty_cape", nom: "Mistly Cape", place: Place::Dos, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "misty_elytra", nom: "Mistly Elytra", place: Place::Dos, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "early_cape", nom: "Early player cape", place: Place::Dos, regle_par_defaut: Regle::Everyone },
+    Cosmetique { id: "team_cape", nom: "Mistly Team cape", place: Place::Dos, regle_par_defaut: Regle::Team },
     Cosmetique { id: "cloudly", nom: "Cloudly (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "bunny", nom: "Bunny ears (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "christmas_hat", nom: "Christmas hat (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
@@ -83,18 +84,21 @@ pub enum Regle {
     Early,
     /// Seulement ceux à qui il a été donné
     Granted,
+    /// L'équipe Mistly (badge staff du tableau de bord), et ceux à qui il a été donné
+    Team,
     /// Personne, même ceux à qui il a été donné
     Off,
 }
 
 impl Regle {
-    pub const TOUTES: [Regle; 4] = [Regle::Everyone, Regle::Early, Regle::Granted, Regle::Off];
+    pub const TOUTES: [Regle; 5] = [Regle::Everyone, Regle::Early, Regle::Granted, Regle::Team, Regle::Off];
 
     pub fn code(self) -> &'static str {
         match self {
             Regle::Everyone => "everyone",
             Regle::Early => "early",
             Regle::Granted => "granted",
+            Regle::Team => "team",
             Regle::Off => "off",
         }
     }
@@ -104,6 +108,7 @@ impl Regle {
             Regle::Everyone => "Everyone",
             Regle::Early => "Early players",
             Regle::Granted => "When given",
+            Regle::Team => "Mistly team",
             Regle::Off => "Disabled",
         }
     }
@@ -457,6 +462,7 @@ fn peut_porter(base: &Base, uuid: &str, id: &str, early_avant: Option<u64>) -> b
             None => true,
             Some(limite) => fiche.and_then(|f| f.first_seen).is_some_and(|vu| vu < limite),
         },
+        Regle::Team => fiche.is_some_and(|f| f.staff),
         Regle::Granted | Regle::Off => false,
     }
 }
@@ -556,6 +562,20 @@ mod tests {
         assert!(r.permis(ALEX).is_empty());
         assert!(!r.connexion(ALEX, "Alex"));
         assert_eq!(r.copie().log.len(), 5);
+    }
+
+    #[test]
+    fn cape_team_pour_l_equipe() {
+        let r = registre(Some(0));
+        r.connexion(ALEX, "Alex");
+        assert!(!r.peut_porter(ALEX, "team_cape"));
+        r.modifier("staff", |b| b.players.get_mut(ALEX).unwrap().staff = true);
+        assert!(r.peut_porter(ALEX, "team_cape"));
+        // désactivée : même l'équipe ne la porte plus
+        r.modifier("règle", |b| {
+            b.cosmetics.insert("team_cape".into(), Regle::Off);
+        });
+        assert!(!r.peut_porter(ALEX, "team_cape"));
     }
 
     #[test]

@@ -873,6 +873,7 @@ pub fn cosmetiques(flash: &Flash, lignes: &[RegleCosmetique], early: &Early) -> 
                             Regle::Everyone => "Every Mistly Client player.",
                             Regle::Early => "Accounts seen before the early players date.",
                             Regle::Granted => "Only players it was given to.",
+                            Regle::Team => "The Mistly team (staff badge), and players it was given to.",
                             Regle::Off => "Nobody, not even those it was given to.",
                         }) }
                     }
