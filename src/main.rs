@@ -377,6 +377,7 @@ async fn main() {
         .route("/api/client/friends/remove", post(amis::retirer).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/messages/{uuid}", get(messages::lire).post(messages::envoyer).layer(DefaultBodyLimit::max(4 * 1024)))
         .route("/api/client/messages/{uuid}/{id}", delete(messages::supprimer))
+        .route("/api/client/messages/{uuid}/typing", post(messages::ecrit))
         .route("/api/client/achievements", get(succes::liste).post(succes::envoyer).layer(DefaultBodyLimit::max(64 * 1024)))
         // tableau de bord de l'équipe (ADMIN_PASSWORD)
         .route("/admin", get(admin::accueil))

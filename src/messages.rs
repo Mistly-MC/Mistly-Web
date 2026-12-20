@@ -26,6 +26,9 @@
 //!   429 avec `retry_after` ; chaque nouvel excès dans les 2 minutes double l'attente (1, 2, 4… s,
 //!   jusqu'à 5 minutes), et tout envoi pendant l'attente est refusé.
 //! - `DELETE /api/client/messages/{uuid}/{id}` (jeton) : supprime un de ses propres messages.
+//! - `POST /api/client/messages/{uuid}/typing` (jeton) → 204 : le joueur est en train d'écrire à cet
+//!   ami. Pendant `ECRIT_SECONDES`, la lecture de la conversation par l'ami a `"typing": true`
+//!   (en mémoire seulement ; un message envoyé l'arrête tout de suite).
 //! - Les non-lus de chaque ami sont dans `GET /api/client/friends` (`"unread": { uuid: n }`).
 //!
 //! Gardés dans `messages.json` (MISTY_CACHE_DIR) : au plus 200 messages par conversation, oubliés
@@ -47,6 +50,9 @@ use crate::registre::maintenant;
 
 /// Longueur d'un message (caractères).
 const MAX_TEXTE: usize = 500;
+/// « En train d'écrire » s'éteint sans nouveau signal pendant ce temps (le launcher en envoie un
+/// toutes les 3 s au plus pendant la frappe).
+const ECRIT_SECONDES: u64 = 6;
 /// Messages gardés par conversation.
 const MAX_PAR_CONVERSATION: usize = 200;
 /// Messages rendus d'un coup.
@@ -110,6 +116,8 @@ pub struct Messages {
     envois: Mutex<HashMap<String, Vec<Envoye>>>,
     /// pénalités de l'anti-spam par joueur : (excès d'affilée, fin de l'attente, dernier excès)
     penalites: Mutex<HashMap<String, (u32, u64, u64)>>,
+    /// « en train d'écrire » : (auteur, destinataire) → date du dernier signal
+    ecrit: Mutex<HashMap<(String, String), u64>>,
     fichier: Option<PathBuf>,
 }
 
@@ -162,7 +170,7 @@ impl Messages {
     pub fn new() -> Self {
         let fichier = (!cfg!(test)).then(|| std::env::var_os("MISTY_CACHE_DIR").map(|d| PathBuf::from(d).join("messages.json"))).flatten();
         let base = fichier.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|o| serde_json::from_slice(&o).ok()).unwrap_or_default();
-        Self { base: Mutex::new(base), envois: Mutex::default(), penalites: Mutex::default(), fichier }
+        Self { base: Mutex::new(base), envois: Mutex::default(), penalites: Mutex::default(), ecrit: Mutex::default(), fichier }
     }
 
     fn ecrire(&self, base: &Base) {
@@ -183,6 +191,20 @@ impl Messages {
             c.messages.retain(|m| m.date >= limite);
             !c.messages.is_empty()
         });
+    }
+
+    /// `de` est en train d'écrire à `a`.
+    fn ecrire_en_cours(&self, de: &str, a: &str) {
+        let t = maintenant();
+        let mut ecrit = self.ecrit.lock().unwrap();
+        // les signaux anciens partent (la table reste petite)
+        ecrit.retain(|_, quand| t.saturating_sub(*quand) <= ECRIT_SECONDES);
+        ecrit.insert((de.to_string(), a.to_string()), t);
+    }
+
+    /// `de` écrit-il à `a` en ce moment ?
+    fn ecrit(&self, de: &str, a: &str) -> bool {
+        self.ecrit.lock().unwrap().get(&(de.to_string(), a.to_string())).is_some_and(|quand| maintenant().saturating_sub(*quand) <= ECRIT_SECONDES)
     }
 
     fn envoyer(&self, de: &str, a: &str, texte: &str) -> Envoi {
@@ -217,6 +239,8 @@ impl Messages {
         // on a lu ce qu'on vient d'écrire
         c.lu.insert(de.to_string(), id);
         self.ecrire(&base);
+        drop(base);
+        self.ecrit.lock().unwrap().remove(&(de.to_string(), a.to_string()));
         Envoi::Ok(id, t)
     }
 
@@ -374,7 +398,21 @@ pub async fn lire(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(u
         return StatusCode::FORBIDDEN.into_response();
     }
     let (liste, vu, supprimes) = state.messages.lire(&moi, &autre, q.after, q.receipts != 0);
-    Json(json!({ "messages": liste.iter().map(en_json).collect::<Vec<_>>(), "seen": vu, "deleted": supprimes })).into_response()
+    let ecrit = state.messages.ecrit(&autre, &moi);
+    Json(json!({ "messages": liste.iter().map(en_json).collect::<Vec<_>>(), "seen": vu, "deleted": supprimes, "typing": ecrit })).into_response()
+}
+
+/// `POST /api/client/messages/{uuid}/typing` : le joueur écrit à cet ami (204).
+pub async fn ecrit(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(uuid): Path<String>) -> Response {
+    let (moi, autre) = match (crate::amis::compte(&state, &entetes), ami_du_chemin(&uuid)) {
+        (Ok(m), Ok(a)) => (m, a),
+        (Err(r), _) | (_, Err(r)) => return r,
+    };
+    if !state.amis.sont_amis(&moi, &autre) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    state.messages.ecrire_en_cours(&moi, &autre);
+    StatusCode::NO_CONTENT.into_response()
 }
 
 pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(uuid): Path<String>, Json(corps): Json<Value>) -> Response {
@@ -482,6 +520,19 @@ mod tests {
         // et oubliée après un moment calme
         assert_eq!(m.penaliser(ALEX, 1, t + 1000), 1);
         assert_eq!(m.penaliser(STEVE, 1, t), 1);
+    }
+
+    #[test]
+    fn en_train_d_ecrire() {
+        let m = Messages::new();
+        assert!(!m.ecrit(ALEX, STEVE));
+        m.ecrire_en_cours(ALEX, STEVE);
+        assert!(m.ecrit(ALEX, STEVE));
+        // dans un seul sens
+        assert!(!m.ecrit(STEVE, ALEX));
+        // le message parti, il n'écrit plus
+        assert!(matches!(m.envoyer(ALEX, STEVE, "salut"), Envoi::Ok(..)));
+        assert!(!m.ecrit(ALEX, STEVE));
     }
 
     #[test]
