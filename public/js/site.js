@@ -503,6 +503,8 @@
       const s2 = dlx.querySelector(".s2");
       s2.textContent = href.includes("linux") ? s2.dataset.linux : href.includes("portable") ? s2.dataset.portable : s2.dataset.setup;
       dlx.querySelector("#dlx-again").href = href;
+      // l'avertissement SmartScreen : seulement pour les fichiers Windows
+      dlx.querySelector("#dlx-warn").hidden = !/\/download\/(setup|msi|portable)/.test(href);
       dlx.classList.remove("done");
       label.textContent = label.dataset.preparing;
       dlx.hidden = false;

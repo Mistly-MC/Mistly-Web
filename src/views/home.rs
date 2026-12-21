@@ -25,8 +25,9 @@ const LOADERS: [&str; 6] = ["Forge", "NeoForge", "Fabric", "Quilt", "OptiFine", 
 /// `linux` : le visiteur est sous Linux, la version Linux passe devant (bouton blanc, carte
 /// recommandée) ; sinon Windows.
 /// `installateurs` : ce que téléchargent les boutons Installer (Windows) et Linux, avec le tag de
-/// leur release (Linux : l'installateur, ou l'archive du launcher s'il n'est pas publié).
-pub fn render(p: &Page, latest: Option<&Release>, installateurs: [Option<&(String, Asset)>; 2], downloads: u64, linux: bool) -> Markup {
+/// leur release (Linux : l'installateur, ou l'archive du launcher s'il n'est pas publié), puis le
+/// paquet MSI de l'installateur Windows s'il est publié.
+pub fn render(p: &Page, latest: Option<&Release>, installateurs: [Option<&(String, Asset)>; 3], downloads: u64, linux: bool) -> Markup {
     let tr = p.tr;
     let main = html! {
         (hero(p, linux))
@@ -367,7 +368,7 @@ fn horizon(p: &Page) -> Markup {
     }
 }
 
-fn download(p: &Page, latest: Option<&Release>, [installateur, installateur_linux]: [Option<&(String, Asset)>; 2], linux: bool) -> Markup {
+fn download(p: &Page, latest: Option<&Release>, [installateur, installateur_linux, msi]: [Option<&(String, Asset)>; 3], linux: bool) -> Markup {
     let tr = p.tr;
     let meta = |kind: Kind| -> Option<String> {
         let r = latest?;
@@ -389,10 +390,22 @@ fn download(p: &Page, latest: Option<&Release>, [installateur, installateur_linu
                 p.blk-lead { (tr.dl_text) }
                 div.cells.c3.dl {
                     @if linux { (carte_linux) }
-                    a.dl-card.main[!linux] href="/download/setup" {
-                        span.top { (icons::download()) (tr.inst_t) @if !linux { span.pill { (tr.recommended) } } }
-                        span.txt { (tr.inst_p) }
-                        @if let Some((tag, a)) = installateur { span.m { (tag) " · " (format::size(tr, a.size)) " · .exe" } }
+                    // la carte entière télécharge le .exe ; avec un MSI publié, on choisit le format en bas
+                    div.dl-card.dl-pair.main[!linux] {
+                        a.dl-stretch href="/download/setup" {
+                            span.top { (icons::download()) (tr.inst_t) @if !linux { span.pill { (tr.recommended) } } }
+                            span.txt { (tr.inst_p) }
+                        }
+                        @if let Some((tag, a)) = installateur {
+                            span.m {
+                                (tag) " · " (format::size(tr, a.size)) " · "
+                                @if msi.is_some() {
+                                    a.dl-fmt href="/download/setup" title=(tr.dl_exe_t) { ".exe" }
+                                    " "
+                                    a.dl-fmt href="/download/msi" title=(tr.dl_msi_t) { ".msi" }
+                                } @else { ".exe" }
+                            }
+                        }
                     }
                     a.dl-card href="/download/portable" {
                         span.top { (icons::archive()) (tr.port_t) }

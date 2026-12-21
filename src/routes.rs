@@ -101,9 +101,11 @@ pub async fn index(
     let linux = visiteur_linux(&headers);
     let installateur = fichier_a_telecharger(&state, Kind::Setup).await;
     let installateur_linux = fichier_a_telecharger(&state, Kind::SetupLinux).await;
+    // le MSI seulement s'il est publié (sinon /download/msi donnerait le .exe)
+    let msi = fichier_a_telecharger(&state, Kind::SetupMsi).await.filter(|(_, a)| Kind::SetupMsi.matches(&a.name));
     let mut res = html_response(
         StatusCode::OK,
-        home::render(&p, latest, [installateur.as_ref(), installateur_linux.as_ref()], downloads, linux),
+        home::render(&p, latest, [installateur.as_ref(), installateur_linux.as_ref(), msi.as_ref()], downloads, linux),
         lang,
         remember,
     );
@@ -516,9 +518,10 @@ pub async fn player(
 /// Le fichier à télécharger pour `kind`, avec le tag de sa release. Les installateurs viennent du
 /// repo Mistly-Installer (`Mistly-Setup-<version>.exe`, `Mistly-Setup-<version>-linux-x86_64.tar.gz`,
 /// publiés à part) ; s'ils sont indisponibles, l'installateur Windows joint aux releases du
-/// launcher, ou (Linux) l'archive du launcher. Le reste vient des releases du launcher.
+/// launcher, ou (Linux) l'archive du launcher. Le MSI (`Mistly-Setup-<version>.msi`) vient seulement
+/// du repo Mistly-Installer ; sans lui, l'installateur .exe. Le reste vient des releases du launcher.
 pub async fn fichier_a_telecharger(state: &AppState, kind: Kind) -> Option<(String, github::Asset)> {
-    if matches!(kind, Kind::Setup | Kind::SetupLinux) {
+    if matches!(kind, Kind::Setup | Kind::SetupLinux | Kind::SetupMsi) {
         let installateurs = state.installer_releases.releases().await;
         if let Some(t) = installateurs
             .as_deref()
@@ -528,7 +531,11 @@ pub async fn fichier_a_telecharger(state: &AppState, kind: Kind) -> Option<(Stri
             return Some(t);
         }
     }
-    let kind = if kind == Kind::SetupLinux { Kind::Linux } else { kind };
+    let kind = match kind {
+        Kind::SetupLinux => Kind::Linux,
+        Kind::SetupMsi => return Box::pin(fichier_a_telecharger(state, Kind::Setup)).await,
+        k => k,
+    };
     let releases = state.github.releases().await;
     releases
         .as_deref()
@@ -728,7 +735,7 @@ fn version_plus_recente(a: &str, b: &str) -> bool {
     cle(a) > cle(b)
 }
 
-/// `/download/setup`, `/download/portable` et `/download/linux` : le fichier de la dernière version, dans l'ordre
+/// `/download/setup`, `/download/msi`, `/download/portable` et `/download/linux` : le fichier de la dernière version, dans l'ordre
 /// 1. la copie sur le serveur (voir `miroir`) ;
 /// 2. sinon, le fichier relayé depuis GitHub (l'utilisateur reste sur le domaine du site) ;
 /// 3. sinon, une redirection vers GitHub : un téléchargement ne finit jamais sur une erreur.

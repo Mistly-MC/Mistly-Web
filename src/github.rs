@@ -82,6 +82,9 @@ pub enum Kind {
     /// L'installateur Linux (repo Mistly-Installer, depuis 1.1.0) :
     /// `Mistly-Setup-<version>-linux-x86_64.tar.gz` ou `Mistly-Setup-linux-x86_64.tar.gz`
     SetupLinux,
+    /// L'installateur Windows en paquet MSI (repo Mistly-Installer, depuis 1.3.0) :
+    /// `Mistly-Setup-<version>.msi` ou `Mistly-Setup.msi`
+    SetupMsi,
 }
 
 impl Kind {
@@ -90,6 +93,7 @@ impl Kind {
             "setup" => Some(Kind::Setup),
             "portable" => Some(Kind::Portable),
             "linux" => Some(Kind::Linux),
+            "msi" => Some(Kind::SetupMsi),
             _ => None,
         }
     }
@@ -112,6 +116,7 @@ impl Kind {
                     && f.ends_with("-linux-x86_64.tar.gz")
             }
             Kind::SetupLinux => f.starts_with("mistly-setup-") && f.ends_with("-linux-x86_64.tar.gz"),
+            Kind::SetupMsi => f.starts_with("mistly-setup") && f.ends_with(".msi"),
         }
     }
 }

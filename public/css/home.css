@@ -164,6 +164,11 @@ main>section:not(.hero):not(.shop-top),main>.hatch{background:var(--bg);position
 .btn.os-soon:active{transform:none}
 .btn.os-soon .ic{width:16px;height:16px}
 .btn.os-soon .badge{margin-left:2px;font-size:10.5px;padding:1px 6px}
+.dl-pair{position:relative}
+.dl-stretch{display:flex;flex-direction:column;gap:8px;flex:1;color:inherit}
+.dl-stretch::after{content:"";position:absolute;inset:0}
+.dl-fmt{position:relative;z-index:1;padding:1px 7px;border:1px solid currentColor;border-radius:6px;color:inherit;transition:background .15s,color .15s}
+.dl-fmt:hover,.dl-fmt:focus-visible{background:var(--on-solid);color:var(--solid);border-color:var(--on-solid)}
 .dl-card.soon{cursor:default;opacity:.75}
 .dl-card.soon:hover{background:var(--bg)}
 .dl-card.soon .badge{margin-left:auto}

@@ -276,6 +276,11 @@ fn telechargement(p: &Page) -> Markup {
                     code.dlx-track {}
                     span.dlx-pct { "0%" }
                 }
+                // Windows : l'exe n'est pas signé, SmartScreen peut le bloquer (masqué pour Linux, site.js)
+                p.dlx-warn #dlx-warn role="note" {
+                    (icons::alert())
+                    span { strong { (tr.dlx_unsigned) } " " (tr.dlx_smartscreen) }
+                }
                 ol.dlx-steps {
                     li { span.n { "01" } (tr.dlx_s1) }
                     li { span.n { "02" } span.s2 data-setup=(tr.dlx_s2_setup) data-portable=(tr.dlx_s2_port) data-linux=(tr.dlx_s2_linux) { (tr.dlx_s2_setup) } }
