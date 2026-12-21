@@ -335,7 +335,8 @@ pub async fn proches(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> 
 
 /// `GET /api/client/profile/{uuid}` (jeton) : la fiche d'un joueur, pour sa page de profil →
 /// `{ "uuid", "name", "staff"?, "offline"?, "friend", "pending", "status": "game" | "launcher" | "offline",
-/// "since"?: secondes de session, "page"?: page du launcher, "server"?: adresse du serveur, "mutual": [uuid…] }`.
+/// "since"?: secondes de session, "activity"?: "menu" | "singleplayer" | "lan" | "server" | "hidden",
+/// "page"?: page du launcher, "server"?: adresse du serveur, "mutual": [uuid…] }`.
 /// Le serveur n'est donné qu'à ses amis (et à lui-même), et seulement s'il le montre.
 pub async fn profil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(uuid): Path<String>) -> Response {
     let moi = match compte(&state, &entetes) {
@@ -355,11 +356,14 @@ pub async fn profil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path
     j["pending"] = json!(demande(&recues, &envoyees, &autre));
     let banni = state.registre.banni(&autre);
     match state.client.en_jeu_sur(&autre).filter(|_| !banni) {
-        Some((serveur, depuis)) => {
+        Some((lieu, depuis)) => {
             j["status"] = json!("game");
             j["since"] = json!(depuis);
-            if (ami || autre == moi) && !serveur.is_empty() {
-                j["server"] = json!(serveur);
+            if !lieu.activite.is_empty() {
+                j["activity"] = json!(lieu.activite);
+            }
+            if (ami || autre == moi) && !lieu.serveur.is_empty() {
+                j["server"] = json!(lieu.serveur);
             }
         }
         None => match state.client.page_launcher(&autre).filter(|_| !banni) {
