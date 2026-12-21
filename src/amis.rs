@@ -34,7 +34,7 @@
 //! Tout est gardé dans `amis.json` (dans `MISTY_CACHE_DIR`) : seulement des UUID et des dates.
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
@@ -297,6 +297,84 @@ pub async fn retirer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Jso
     state.amis.retirer(&moi, &autre);
     state.messages.oublier(&moi, &autre);
     StatusCode::NO_CONTENT.into_response()
+}
+
+/// Où en est la demande d'ami entre moi et ce joueur : `sent` (envoyée par moi), `received`, ou vide.
+fn demande(recues: &[String], envoyees: &[String], autre: &str) -> &'static str {
+    if envoyees.iter().any(|u| u == autre) {
+        "sent"
+    } else if recues.iter().any(|u| u == autre) {
+        "received"
+    } else {
+        ""
+    }
+}
+
+/// `GET /api/client/nearby` (jeton) : les joueurs en jeu avec Mistly sur le même réseau de serveurs
+/// que moi (le lobby et les mini-jeux d'un réseau comptent ensemble), même s'ils ne sont pas dans
+/// la même partie → `{ "players": [{ "uuid", "name", "friend", "pending" }] }`. Vide en solo, ou
+/// quand je cache mon serveur ; ceux qui cachent le leur n'y sont pas non plus.
+pub async fn proches(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
+    let moi = match compte(&state, &entetes) {
+        Ok(m) => m,
+        Err(r) => return r,
+    };
+    let (recues, envoyees, amis) = state.amis.liste(&moi);
+    let autour: Vec<String> = state.client.meme_reseau(&moi).into_iter().filter(|u| !state.registre.banni(u)).collect();
+    let liste: Vec<Value> = autour
+        .iter()
+        .zip(joueurs(&state, autour.clone()))
+        .map(|(u, mut j)| {
+            j["friend"] = json!(amis.contains(u));
+            j["pending"] = json!(demande(&recues, &envoyees, u));
+            j
+        })
+        .collect();
+    Json(json!({ "players": liste })).into_response()
+}
+
+/// `GET /api/client/profile/{uuid}` (jeton) : la fiche d'un joueur, pour sa page de profil →
+/// `{ "uuid", "name", "staff"?, "offline"?, "friend", "pending", "status": "game" | "launcher" | "offline",
+/// "since"?: secondes de session, "page"?: page du launcher, "server"?: adresse du serveur, "mutual": [uuid…] }`.
+/// Le serveur n'est donné qu'à ses amis (et à lui-même), et seulement s'il le montre.
+pub async fn profil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(uuid): Path<String>) -> Response {
+    let moi = match compte(&state, &entetes) {
+        Ok(m) => m,
+        Err(r) => return r,
+    };
+    let Some(autre) = uuid_normalise(&uuid) else {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "bad request" }))).into_response();
+    };
+    if state.registre.fiche(&autre).is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let (recues, envoyees, amis) = state.amis.liste(&moi);
+    let ami = amis.contains(&autre);
+    let mut j = joueurs(&state, vec![autre.clone()]).remove(0);
+    j["friend"] = json!(ami);
+    j["pending"] = json!(demande(&recues, &envoyees, &autre));
+    let banni = state.registre.banni(&autre);
+    match state.client.en_jeu_sur(&autre).filter(|_| !banni) {
+        Some((serveur, depuis)) => {
+            j["status"] = json!("game");
+            j["since"] = json!(depuis);
+            if (ami || autre == moi) && !serveur.is_empty() {
+                j["server"] = json!(serveur);
+            }
+        }
+        None => match state.client.page_launcher(&autre).filter(|_| !banni) {
+            Some(page) => {
+                j["status"] = json!("launcher");
+                j["page"] = json!(page);
+            }
+            None => j["status"] = json!("offline"),
+        },
+    }
+    // les amis que nous avons en commun
+    let (_, _, siens) = state.amis.liste(&autre);
+    let communs: Vec<String> = siens.iter().filter(|u| amis.contains(u)).map(|u| avec_tirets(u)).collect();
+    j["mutual"] = json!(communs);
+    Json(j).into_response()
 }
 
 #[cfg(test)]
