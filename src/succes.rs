@@ -79,6 +79,17 @@ fn lieu_propre(l: &str) -> String {
     if l.is_empty() { "solo".to_string() } else { l.to_string() }
 }
 
+/// Serveurs dont les succès ne comptent pas (on peut s'y faire donner ce qu'on veut) : le domaine
+/// et ses sous-domaines, avec ou sans port.
+const SERVEURS_EXCLUS: &[&str] = &["hyping.fun"];
+
+/// Ce lieu est-il un serveur exclu ?
+fn lieu_exclu(lieu: &str) -> bool {
+    let hote = lieu.rsplit_once(':').filter(|(_, port)| port.bytes().all(|b| b.is_ascii_digit())).map_or(lieu, |(h, _)| h);
+    let hote = hote.trim_end_matches('.').to_ascii_lowercase();
+    SERVEURS_EXCLUS.iter().any(|d| hote == *d || hote.ends_with(&format!(".{d}")))
+}
+
 impl Succes {
     pub fn new() -> Self {
         let fichier = (!cfg!(test)).then(|| std::env::var_os("MISTY_CACHE_DIR").map(|d| PathBuf::from(d).join("succes.json"))).flatten();
@@ -108,6 +119,9 @@ impl Succes {
         let mien = base.entry(moi.to_string()).or_default();
         let mut change = false;
         for (id, version, lieu) in obtenus {
+            if lieu_exclu(lieu) {
+                continue;
+            }
             if !mien.contains_key(id) && mien.len() >= MAX_SUCCES {
                 continue;
             }
@@ -135,8 +149,12 @@ impl Succes {
         let succes: serde_json::Map<String, Value> = base
             .get(moi)
             .map(|m| {
+                // ceux d'un serveur exclu, gardés d'avant, ne se montrent pas
                 m.iter()
-                    .map(|(id, v)| (id.clone(), json!(v.iter().map(|o| json!({ "version": o.version, "date": o.date, "place": o.lieu })).collect::<Vec<_>>())))
+                    .filter_map(|(id, v)| {
+                        let v: Vec<Value> = v.iter().filter(|o| !lieu_exclu(&o.lieu)).map(|o| json!({ "version": o.version, "date": o.date, "place": o.lieu })).collect();
+                        (!v.is_empty()).then(|| (id.clone(), json!(v)))
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -198,6 +216,18 @@ mod tests {
         assert_eq!(versions[1]["version"], "26.3");
         assert!(s.json("personne")["achievements"].as_object().unwrap().is_empty());
         s.oublier(ALEX);
+        assert!(s.json(ALEX)["achievements"].as_object().unwrap().is_empty());
+    }
+
+    #[test]
+    fn ignore_les_serveurs_exclus() {
+        assert!(lieu_exclu("mc.hyping.fun"));
+        assert!(lieu_exclu("MC.Hyping.Fun:25565"));
+        assert!(lieu_exclu("hyping.fun"));
+        assert!(!lieu_exclu("notahyping.fun"));
+        assert!(!lieu_exclu("solo"));
+        let s = Succes::new();
+        s.ajouter(ALEX, &[("minecraft:story/mine_stone".into(), "1.21.11".into(), "mc.hyping.fun".into())]);
         assert!(s.json(ALEX)["achievements"].as_object().unwrap().is_empty());
     }
 

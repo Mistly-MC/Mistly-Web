@@ -372,6 +372,8 @@ async fn main() {
         .route("/api/client/servers", get(serveurs::liste))
         .route("/api/feedback", post(avis::envoyer).layer(DefaultBodyLimit::max(16 * 1024)))
         .route("/api/client/friends", get(amis::liste))
+        .route("/api/client/nearby", get(amis::proches))
+        .route("/api/client/profile/{uuid}", get(amis::profil))
         .route("/api/client/friends/request", post(amis::demander).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/friends/respond", post(amis::repondre).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/friends/remove", post(amis::retirer).layer(DefaultBodyLimit::max(1024)))
