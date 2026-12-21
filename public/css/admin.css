@@ -325,11 +325,13 @@ dialog.confirm::backdrop{background:rgb(5 5 8 / .6);backdrop-filter:blur(3px)}
 .ip{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-family:var(--mono);font-size:11px;font-weight:500;color:var(--lilac);background:rgb(142 170 240 / .12);vertical-align:middle}
 
 /* ---------- To-do ---------- */
-.todo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+.todo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
 .todo-col{--c:var(--lilac);display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:22px;background:var(--card)}
 .todo-col.p-pink{--c:var(--pink)}
 .todo-col.p-peach{--c:var(--peach)}
 .todo-col.p-mint{--c:var(--mint)}
+.todo-col.p-amber{--c:var(--warn)}
+.todo-col.p-coral{--c:var(--bad)}
 .todo-col header{display:flex;align-items:center;gap:10px}
 .todo-col h2{font-size:16px;font-weight:600}
 .todo-n{margin-left:auto;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}

@@ -1217,7 +1217,7 @@ pub fn todo(flash: &Flash, taches: &[crate::todo::Tache]) -> Markup {
         html! {
             (entete("To-do", Some("What's left to do on each project. Every change goes to the log with who made it.")))
             div.todo {
-                @for (p, teinte, ic) in [(Projet::Launcher, "p-lilac", icons::download()), (Projet::Client, "p-pink", icons::sparkles()), (Projet::Web, "p-peach", icons::globe()), (Projet::Cosmetics, "p-mint", icons::shirt())] {
+                @for (p, teinte, ic) in [(Projet::Launcher, "p-lilac", icons::download()), (Projet::Client, "p-pink", icons::sparkles()), (Projet::Web, "p-peach", icons::globe()), (Projet::Installer, "p-amber", icons::package()), (Projet::Id, "p-coral", icons::id_card()), (Projet::Cosmetics, "p-mint", icons::shirt())] {
                     @let a_faire: Vec<&crate::todo::Tache> = taches.iter().filter(|t| t.projet == p && t.fait.is_none()).collect();
                     @let faites: Vec<&crate::todo::Tache> = { let mut f: Vec<_> = taches.iter().filter(|t| t.projet == p && t.fait.is_some()).collect(); f.sort_by_key(|t| std::cmp::Reverse(t.fait)); f };
                     section.todo-col.(teinte) {

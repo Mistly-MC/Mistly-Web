@@ -11,8 +11,8 @@
 //  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
-//! La liste des choses à faire de l'équipe (page « To-do » du tableau de bord), en quatre parties :
-//! Mistly Launcher, Mistly Client, Mistly Web et les cosmétiques.
+//! La liste des choses à faire de l'équipe (page « To-do » du tableau de bord), en six parties :
+//! Mistly Launcher, Mistly Client, Mistly Web, Mistly Installer, Mist ID et les cosmétiques.
 //!
 //! Gardée dans `todo.json` (dans `MISTY_CACHE_DIR`), écrit à chaque changement. Sans ce dossier
 //! (tests), rien n'est écrit. La première fois, la liste part de quelques tâches du projet.
@@ -28,17 +28,21 @@ pub enum Projet {
     Launcher,
     Client,
     Web,
+    Installer,
+    Id,
     Cosmetics,
 }
 
 impl Projet {
-    pub const TOUS: [Projet; 4] = [Projet::Launcher, Projet::Client, Projet::Web, Projet::Cosmetics];
+    pub const TOUS: [Projet; 6] = [Projet::Launcher, Projet::Client, Projet::Web, Projet::Installer, Projet::Id, Projet::Cosmetics];
 
     pub fn code(self) -> &'static str {
         match self {
             Projet::Launcher => "launcher",
             Projet::Client => "client",
             Projet::Web => "web",
+            Projet::Installer => "installer",
+            Projet::Id => "id",
             Projet::Cosmetics => "cosmetics",
         }
     }
@@ -52,6 +56,8 @@ impl Projet {
             Projet::Launcher => "Mistly Launcher",
             Projet::Client => "Mistly Client",
             Projet::Web => "Mistly Web",
+            Projet::Installer => "Mistly Installer",
+            Projet::Id => "Mist ID",
             Projet::Cosmetics => "Cosmetics",
         }
     }
@@ -198,5 +204,13 @@ mod tests {
         assert!(supprimer(id).is_some());
         assert_eq!(liste().len(), avant);
         assert!(supprimer(id).is_none());
+    }
+
+    #[test]
+    fn installateur_et_mist_id() {
+        assert_eq!(Projet::depuis("installer"), Some(Projet::Installer));
+        assert_eq!(Projet::depuis("id"), Some(Projet::Id));
+        assert_eq!(Projet::Id.nom(), "Mist ID");
+        assert_eq!(serde_json::to_string(&Projet::Installer).unwrap(), "\"installer\"");
     }
 }
