@@ -131,17 +131,21 @@ pub enum Categorie {
     Launcher,
     Client,
     Web,
+    Installer,
+    Id,
     Other,
 }
 
 impl Categorie {
-    pub const TOUTES: [Categorie; 4] = [Categorie::Launcher, Categorie::Client, Categorie::Web, Categorie::Other];
+    pub const TOUTES: [Categorie; 6] = [Categorie::Launcher, Categorie::Client, Categorie::Installer, Categorie::Id, Categorie::Web, Categorie::Other];
 
     pub fn code(self) -> &'static str {
         match self {
             Categorie::Launcher => "launcher",
             Categorie::Client => "client",
             Categorie::Web => "web",
+            Categorie::Installer => "installer",
+            Categorie::Id => "id",
             Categorie::Other => "other",
         }
     }
@@ -156,6 +160,8 @@ impl Categorie {
             Categorie::Launcher => ("Mistly Launcher", "Mistly Launcher"),
             Categorie::Client => ("Mistly Client (en jeu)", "Mistly Client (in game)"),
             Categorie::Web => ("Site mistly.cc", "mistly.cc website"),
+            Categorie::Installer => ("Mistly Installer", "Mistly Installer"),
+            Categorie::Id => ("Mist ID (compte Mistly)", "Mist ID (Mistly account)"),
             Categorie::Other => ("Autre", "Other"),
         }
     }
@@ -246,6 +252,8 @@ struct Issues {
     launcher: String,
     client: String,
     site: String,
+    installateur: String,
+    id: String,
 }
 
 impl Issues {
@@ -263,6 +271,8 @@ impl Issues {
             launcher: lire("MISTY_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-Launcher".into()),
             client: lire("CLIENT_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-Client".into()),
             site: lire("WEB_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-Web".into()),
+            installateur: lire("INSTALLER_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-Installer".into()),
+            id: lire("ID_REPO").unwrap_or_else(|| "Mistly-MC/Mistly-ID".into()),
         })
     }
 
@@ -270,6 +280,8 @@ impl Issues {
         match c {
             Categorie::Client => &self.client,
             Categorie::Web => &self.site,
+            Categorie::Installer => &self.installateur,
+            Categorie::Id => &self.id,
             Categorie::Launcher | Categorie::Other => &self.launcher,
         }
     }
@@ -1258,8 +1270,12 @@ mod tests {
         assert!(corps.contains("> ping @\u{2060}team"));
         assert!(corps.contains("https://mistly.cc/bugs/7"));
         assert!(corps.contains("https://mistly.cc/bugs/img/0123456789abcdef0123456789abcdef.png"));
-        let issues = Issues { api: String::new(), app: None, jeton: None, launcher: "l".into(), client: "c".into(), site: "s".into() };
+        let issues = Issues { api: String::new(), app: None, jeton: None, launcher: "l".into(), client: "c".into(), site: "s".into(), installateur: "i".into(), id: "m".into() };
         assert_eq!(issues.depot(Categorie::Client), "c");
+        assert_eq!(issues.depot(Categorie::Installer), "i");
+        assert_eq!(issues.depot(Categorie::Id), "m");
+        assert_eq!(Categorie::depuis("installer"), Some(Categorie::Installer));
+        assert_eq!(Categorie::depuis("id"), Some(Categorie::Id));
         assert_eq!(issues.depot(Categorie::Other), "l");
     }
 

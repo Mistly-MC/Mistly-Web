@@ -11,18 +11,34 @@
 //  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
-//! Messages dans le salon Discord de l'équipe (variable `DISCORD_WEBHOOK`, l'adresse d'un
-//! webhook ; sans elle, rien n'est envoyé) :
-//! - chaque rapport de logs, avec ses erreurs principales et le journal en fichier joint ;
-//! - chaque matin (8 h, heure de Paris en hiver), le résumé de la veille.
+//! Messages Discord, par deux webhooks (sans leur adresse, rien n'est envoyé) :
+//! - `DISCORD_WEBHOOK`, le salon privé de l'équipe : chaque rapport de logs, avec ses erreurs
+//!   principales et le journal en fichier joint, et chaque matin (8 h, heure de Paris en hiver) le
+//!   résumé de la veille ;
+//! - `DISCORD_BUGS_WEBHOOK`, un salon que tout le monde voit : chaque bug signalé sur le site
+//!   (rien de privé : ni identifiant de compte, ni journal).
 
 use serde_json::{Value, json};
 use std::time::Duration;
 use time::OffsetDateTime;
 
 pub struct Discord {
+    /// salon privé de l'équipe : rapports de logs et résumé quotidien
     webhook: Option<String>,
+    /// salon public : les bugs signalés
+    webhook_bugs: Option<String>,
     http: reqwest::Client,
+}
+
+/// L'adresse de webhook Discord de la variable `cle`, si elle en est une.
+fn lire_webhook(cle: &str) -> Option<String> {
+    let webhook = std::env::var(cle).ok().map(|w| w.trim().to_string()).filter(|w| {
+        w.starts_with("https://discord.com/api/webhooks/") || w.starts_with("https://discordapp.com/api/webhooks/")
+    });
+    if webhook.is_none() && std::env::var(cle).is_ok_and(|w| !w.trim().is_empty()) {
+        eprintln!("{cle} ignoré : ce n'est pas une adresse de webhook Discord");
+    }
+    webhook
 }
 
 /// Couleurs des messages.
@@ -32,31 +48,28 @@ const VERT: u32 = 0x13B24C;
 
 impl Discord {
     pub fn new() -> Self {
-        let webhook = std::env::var("DISCORD_WEBHOOK")
-            .ok()
-            .map(|w| w.trim().to_string())
-            .filter(|w| {
-                w.starts_with("https://discord.com/api/webhooks/")
-                    || w.starts_with("https://discordapp.com/api/webhooks/")
-            });
-        if webhook.is_none() && std::env::var_os("DISCORD_WEBHOOK").is_some() {
-            eprintln!("DISCORD_WEBHOOK ignoré : ce n'est pas une adresse de webhook Discord");
-        }
+        let webhook = lire_webhook("DISCORD_WEBHOOK");
+        let webhook_bugs = lire_webhook("DISCORD_BUGS_WEBHOOK");
         let http = crate::http()
             .user_agent("misty-site")
             .timeout(Duration::from_secs(20))
             .build()
             .expect("client HTTP");
-        Self { webhook, http }
+        Self { webhook, webhook_bugs, http }
     }
 
     pub fn actif(&self) -> bool {
         self.webhook.is_some()
     }
 
-    /// Envoie un message (et un fichier joint). Une erreur est seulement notée.
+    /// Envoie un message (et un fichier joint) dans le salon de l'équipe.
     async fn envoyer(&self, message: Value, fichier: Option<(String, Vec<u8>)>) {
         let Some(url) = &self.webhook else { return };
+        self.poster(url, message, fichier).await;
+    }
+
+    /// Envoie un message à un webhook. Une erreur est seulement notée (sans l'adresse, secrète).
+    async fn poster(&self, url: &str, message: Value, fichier: Option<(String, Vec<u8>)>) {
         let requete = match fichier {
             Some((nom, octets)) => {
                 let partie = reqwest::multipart::Part::bytes(octets)
@@ -73,7 +86,7 @@ impl Discord {
         match requete.send().await {
             Ok(r) if r.status().is_success() => {}
             Ok(r) => eprintln!("Discord : réponse {}", r.status()),
-            Err(e) => eprintln!("Discord : {e}"),
+            Err(e) => eprintln!("Discord : {}", e.without_url()),
         }
     }
 
@@ -119,46 +132,13 @@ impl Discord {
             .await;
     }
 
-    /// Un bug vient d'être signalé sur le site (`/report-bug`).
+    /// Un bug vient d'être signalé sur le site (`/report-bug`) : dans le salon public des bugs.
     pub async fn bug(&self, b: &crate::bugs::Bug, site: &str) {
-        if !self.actif() {
-            return;
-        }
-        let lien = format!("{site}/bugs/{}", b.id);
-        let mut description: String = b.description.chars().take(1500).collect();
-        if b.description.chars().count() > 1500 {
-            description.push('…');
-        }
-        let mut embed = json!({
-            "title": format!("🐞 Bug #{} · {}", b.id, b.titre.chars().take(200).collect::<String>()),
-            "url": lien,
-            "description": description,
-            "color": ROUGE,
-            "author": {
-                "name": match b.auteur.id.strip_prefix(crate::bugs::PREFIXE_MISTID) {
-                    Some(id) => format!("{} (Mist ID {id})", b.auteur.nom),
-                    None => format!("{} (Discord {})", b.auteur.nom, b.auteur.id),
-                },
-                "icon_url": match b.auteur.avatar_url() {
-                    u if u.starts_with('/') => format!("{site}{u}"),
-                    u => u,
-                },
-            },
-            "fields": [
-                { "name": "Partie", "value": b.categorie.nom().0, "inline": true },
-                { "name": "Version", "value": b.version.as_deref().unwrap_or("—"), "inline": true },
-                { "name": "Images", "value": b.images.len().to_string(), "inline": true },
-                { "name": "GitHub", "value": b.issue.as_deref().map_or("—".to_string(), |u| format!("[Issue #{}]({u})", u.rsplit('/').next().unwrap_or(""))), "inline": true },
-            ],
-            "footer": { "text": "Bug tracker · à trier dans le tableau de bord (Bugs)" },
-            "timestamp": maintenant_rfc3339(),
-        });
-        if let Some(i) = b.images.first() {
-            embed["image"] = json!({ "url": format!("{site}/bugs/img/{i}") });
-        }
-        let message = json!({ "username": "Mistly", "allowed_mentions": { "parse": [] }, "embeds": [embed] });
-        self.envoyer(message, None).await;
+        let Some(url) = &self.webhook_bugs else { return };
+        let message = message_bug(b, site);
+        self.poster(url, message, None).await;
     }
+
 
     /// Résumé de la veille, chaque jour vers 8 h (7 h UTC).
     pub async fn resume_en_boucle(self: std::sync::Arc<Self>, dossier: std::path::PathBuf) {
@@ -219,6 +199,40 @@ impl Discord {
         });
         self.envoyer(message, None).await;
     }
+}
+
+/// Le message d'un bug pour le salon public : titre, lien, description, partie, version, issue.
+fn message_bug(b: &crate::bugs::Bug, site: &str) -> Value {
+    let lien = format!("{site}/bugs/{}", b.id);
+    let mut description: String = b.description.chars().take(1500).collect();
+    if b.description.chars().count() > 1500 {
+        description.push('…');
+    }
+    let mut embed = json!({
+        "title": format!("🐞 Bug #{} · {}", b.id, b.titre.chars().take(200).collect::<String>()),
+        "url": lien,
+        "description": description,
+        "color": ROUGE,
+        "author": {
+            "name": b.auteur.nom,
+            "icon_url": match b.auteur.avatar_url() {
+                u if u.starts_with('/') => format!("{site}{u}"),
+                u => u,
+            },
+        },
+        "fields": [
+            { "name": "Partie", "value": b.categorie.nom().0, "inline": true },
+            { "name": "Version", "value": b.version.as_deref().unwrap_or("—"), "inline": true },
+            { "name": "Images", "value": b.images.len().to_string(), "inline": true },
+            { "name": "GitHub", "value": b.issue.as_deref().map_or("—".to_string(), |u| format!("[Issue #{}]({u})", u.rsplit('/').next().unwrap_or(""))), "inline": true },
+        ],
+        "footer": { "text": "Bug tracker · mistly.cc/bugs" },
+        "timestamp": maintenant_rfc3339(),
+    });
+    if let Some(i) = b.images.first() {
+        embed["image"] = json!({ "url": format!("{site}/bugs/img/{i}") });
+    }
+    json!({ "username": "Mistly", "allowed_mentions": { "parse": [] }, "embeds": [embed] })
 }
 
 fn maintenant_rfc3339() -> String {

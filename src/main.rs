@@ -45,7 +45,12 @@
 //! - `ADMIN_PASSWORD` (facultatif, 12 caractères ou plus) : ouvre le tableau de bord de l'équipe
 //!   (`/admin`) : joueurs, cosmétiques donnés ou retirés, bannissements, rapports de logs
 //! - `DISCORD_WEBHOOK` (facultatif) : webhook d'un salon privé de l'équipe, qui reçoit les rapports
-//!   de logs et le résumé quotidien de la télémétrie
+//!   de logs et le résumé quotidien de la télémétrie (pas les bugs)
+//! - `DISCORD_BUGS_WEBHOOK` (facultatif) : webhook d'un salon que tout le monde voit, qui reçoit
+//!   chaque bug signalé sur le bug tracker
+//! - `INSTALLER_REPO` (`Mistly-MC/Mistly-Installer`) et `ID_REPO` (`Mistly-MC/Mistly-ID`) : dépôts où
+//!   s'ouvrent les issues des bugs « Mistly Installer » et « Mist ID » (comme `MISTY_REPO`,
+//!   `CLIENT_REPO` et `WEB_REPO` pour les autres)
 //! - le bug tracker (`/report-bug`) se connecte par Mist ID (`MISTID_PUBLIC_KEY`, `MISTID_ISSUER`,
 //!   retour sur `<SITE_URL>/bugs/auth/callback`). Sans la clé, on voit les bugs mais on ne peut pas en signaler
 //! - `GITHUB_APP_ID` et `GITHUB_APP_PRIVATE_KEY` (facultatifs) : Mistly Bot, la GitHub App qui ouvre les
