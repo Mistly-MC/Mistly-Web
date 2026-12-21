@@ -100,8 +100,43 @@ struct Joueur {
     extras: Extras,
     /// Pseudo Minecraft du joueur dont le familier porte le skin (vide : celui du joueur)
     peau_familier: String,
-    /// Adresse du serveur où il joue, telle qu'il l'a tapée (vide : en solo, ou il la cache)
-    serveur: String,
+    /// Où il joue (serveur, menus, solo…) et s'il se montre aux joueurs du même serveur
+    lieu: Lieu,
+}
+
+/// Où joue un joueur en jeu, d'après son signe de vie.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lieu {
+    /// Adresse du serveur, telle qu'il l'a tapée (vide : pas sur un serveur, ou il la cache)
+    pub serveur: String,
+    /// `menu`, `singleplayer`, `lan`, `server` ou `hidden` (sur un serveur qu'il cache) ; vide :
+    /// un jeu plus ancien qui ne le dit pas
+    pub activite: &'static str,
+    /// Il apparaît chez les joueurs Mistly du même serveur
+    pub visible: bool,
+}
+
+impl Lieu {
+    /// Depuis le corps d'un signe de vie : `server`, `activity` et `nearby`.
+    fn depuis(corps: &Value) -> Self {
+        let activite = match corps["activity"].as_str() {
+            Some("menu") => "menu",
+            Some("singleplayer") => "singleplayer",
+            Some("lan") => "lan",
+            Some("server") => "server",
+            Some("hidden") => "hidden",
+            _ => "",
+        };
+        // une adresse ne compte que sur un serveur (ou d'un jeu qui ne dit pas où il est)
+        let serveur = if matches!(activite, "" | "server") { adresse_serveur(corps["server"].as_str()) } else { String::new() };
+        Self { serveur, activite, visible: corps["nearby"].as_bool().unwrap_or(true) }
+    }
+
+    /// Nulle part : pas de serveur.
+    #[cfg(test)]
+    fn aucun() -> Self {
+        Self { serveur: String::new(), activite: "", visible: true }
+    }
 }
 
 /// L'adresse d'un serveur envoyée par le jeu : minuscules, lettres, chiffres, `.-_:`, 64 au plus ;
@@ -306,12 +341,12 @@ impl Client {
     /// Signe de vie sans ailes ni familier.
     #[cfg(test)]
     fn signe(&self, registre: &Registre, uuid: String, cosmetique: &'static str, chapeau: &'static str) {
-        self.signe_tenue(registre, uuid, (cosmetique, chapeau), Extras::default(), String::new(), String::new());
+        self.signe_tenue(registre, uuid, (cosmetique, chapeau), Extras::default(), String::new(), Lieu::aucun());
     }
 
     /// Signe de vie : seuls les cosmétiques que ce compte a le droit de porter sont relayés.
     /// `tenue` : le cosmétique du dos et le chapeau.
-    fn signe_tenue(&self, registre: &Registre, uuid: String, tenue: (&'static str, &'static str), extras: Extras, peau_familier: String, serveur: String) {
+    fn signe_tenue(&self, registre: &Registre, uuid: String, tenue: (&'static str, &'static str), extras: Extras, peau_familier: String, lieu: Lieu) {
         let (cosmetique, chapeau) = tenue;
         let extras = extras.permis(registre, &uuid);
         let peau_familier = if extras.familier.is_empty() { String::new() } else { peau_familier };
@@ -323,7 +358,7 @@ impl Client {
             joueurs.retain(|_, j| j.vu.elapsed() < EN_LIGNE);
         }
         let depuis = joueurs.get(&uuid).filter(|j| j.vu.elapsed() < EN_LIGNE).map_or_else(Instant::now, |j| j.depuis);
-        joueurs.insert(uuid, Joueur { vu: Instant::now(), depuis, cosmetique, chapeau, extras, peau_familier, serveur });
+        joueurs.insert(uuid, Joueur { vu: Instant::now(), depuis, cosmetique, chapeau, extras, peau_familier, lieu });
     }
 
     /// Déconnecte ce compte du réseau Mistly : son jeton ne sert plus et il n'est plus en ligne.
@@ -465,11 +500,11 @@ impl Client {
             .collect()
     }
 
-    /// Où joue ce joueur s'il est en jeu : (adresse du serveur, vide en solo ou cachée ; secondes
-    /// depuis le début de sa session). `None` : pas en jeu.
-    pub fn en_jeu_sur(&self, uuid: &str) -> Option<(String, u64)> {
+    /// Où joue ce joueur s'il est en jeu : (où il est ; secondes depuis le début de sa session).
+    /// `None` : pas en jeu.
+    pub fn en_jeu_sur(&self, uuid: &str) -> Option<(Lieu, u64)> {
         let joueurs = self.joueurs.lock().unwrap();
-        joueurs.get(uuid).filter(|j| j.vu.elapsed() < EN_LIGNE).map(|j| (j.serveur.clone(), j.depuis.elapsed().as_secs()))
+        joueurs.get(uuid).filter(|j| j.vu.elapsed() < EN_LIGNE).map(|j| (j.lieu.clone(), j.depuis.elapsed().as_secs()))
     }
 
     /// La page du launcher ouverte par ce joueur, s'il n'a que le launcher d'ouvert.
@@ -477,11 +512,11 @@ impl Client {
         self.launchers.lock().unwrap().get(uuid).filter(|l| l.vu.elapsed() < EN_LIGNE).map(|l| l.page)
     }
 
-    /// Les joueurs en jeu avec Mistly sur le même réseau que ce joueur (lui compris), 50 au plus ;
-    /// aucun s'il est en solo ou cache son serveur.
+    /// Les joueurs en jeu avec Mistly sur le même réseau que ce joueur (sauf lui), 50 au plus, parmi
+    /// ceux qui se montrent ; aucun s'il est en solo ou cache son serveur.
     pub fn meme_reseau(&self, moi: &str) -> Vec<String> {
         let joueurs = self.joueurs.lock().unwrap();
-        let Some(mien) = joueurs.get(moi).filter(|j| j.vu.elapsed() < EN_LIGNE).map(|j| reseau(&j.serveur)) else {
+        let Some(mien) = joueurs.get(moi).filter(|j| j.vu.elapsed() < EN_LIGNE).map(|j| reseau(&j.lieu.serveur)) else {
             return Vec::new();
         };
         if mien.is_empty() {
@@ -489,7 +524,7 @@ impl Client {
         }
         let mut autres: Vec<String> = joueurs
             .iter()
-            .filter(|(u, j)| *u != moi && j.vu.elapsed() < EN_LIGNE && reseau(&j.serveur) == mien)
+            .filter(|(u, j)| *u != moi && j.vu.elapsed() < EN_LIGNE && j.lieu.visible && reseau(&j.lieu.serveur) == mien)
             .map(|(u, _)| u.clone())
             .collect();
         autres.sort();
@@ -806,7 +841,7 @@ pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Js
             (cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str())),
             extras,
             pseudo(corps["petSkin"].as_str()),
-            adresse_serveur(corps["server"].as_str()),
+            Lieu::depuis(&corps),
         );
     }
     StatusCode::NO_CONTENT.into_response()
@@ -1043,13 +1078,19 @@ mod tests {
         const EVE: &str = "fedcba9876543210fedcba9876543210";
         let c = Client::new();
         let r = registre();
-        c.signe_tenue(&r, ALEX.to_string(), ("", ""), Extras::default(), String::new(), "mc.hypixel.net".into());
-        c.signe_tenue(&r, BOB.to_string(), ("", ""), Extras::default(), String::new(), "play.hypixel.net:25565".into());
-        c.signe_tenue(&r, EVE.to_string(), ("", ""), Extras::default(), String::new(), String::new());
+        const ZOE: &str = "00112233445566778899aabbccddeeff";
+        let sur = |serveur: &str, nearby: bool| Lieu::depuis(&json!({ "activity": "server", "server": serveur, "nearby": nearby }));
+        c.signe_tenue(&r, ALEX.to_string(), ("", ""), Extras::default(), String::new(), sur("mc.hypixel.net", true));
+        c.signe_tenue(&r, BOB.to_string(), ("", ""), Extras::default(), String::new(), sur("play.hypixel.net:25565", true));
+        c.signe_tenue(&r, EVE.to_string(), ("", ""), Extras::default(), String::new(), Lieu::depuis(&json!({ "activity": "hidden", "server": "mc.hypixel.net" })));
+        c.signe_tenue(&r, ZOE.to_string(), ("", ""), Extras::default(), String::new(), sur("hypixel.net", false));
+        // Zoé ne se montre pas : elle voit les autres, eux ne la voient pas
         assert_eq!(c.meme_reseau(ALEX), vec![BOB.to_string()]);
-        // qui cache son serveur ne voit personne et n'est vu par personne
+        assert_eq!(c.meme_reseau(ZOE), vec![BOB.to_string(), ALEX.to_string()]);
+        // qui cache son serveur ne voit personne et n'est vu par personne ; son adresse n'est pas gardée
         assert!(c.meme_reseau(EVE).is_empty());
-        assert_eq!(c.en_jeu_sur(BOB).map(|(s, _)| s), Some("play.hypixel.net:25565".to_string()));
+        assert_eq!(c.en_jeu_sur(EVE).map(|(l, _)| (l.serveur, l.activite)), Some((String::new(), "hidden")));
+        assert_eq!(c.en_jeu_sur(BOB).map(|(l, _)| l.serveur), Some("play.hypixel.net:25565".to_string()));
     }
 
     #[test]
@@ -1080,7 +1121,7 @@ mod tests {
         let c = Client::new();
         let r = registre();
         let corps = json!({ "cosmetic": "misty_cape", "hat": "bunny", "wings": "mist_wings", "wingsTint": "jade", "pet": "minime", "petSide": "right" });
-        c.signe_tenue(&r, ALEX.to_string(), (cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str())), Extras::depuis(&corps), pseudo(Some("Notch")), String::new());
+        c.signe_tenue(&r, ALEX.to_string(), (cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str())), Extras::depuis(&corps), pseudo(Some("Notch")), Lieu::aucun());
         let j = &c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"];
         assert_eq!(j["hat"], "bunny");
         assert_eq!(j["wings"], "mist_wings");
