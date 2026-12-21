@@ -306,11 +306,13 @@ impl Client {
     /// Signe de vie sans ailes ni familier.
     #[cfg(test)]
     fn signe(&self, registre: &Registre, uuid: String, cosmetique: &'static str, chapeau: &'static str) {
-        self.signe_tenue(registre, uuid, cosmetique, chapeau, Extras::default(), String::new(), String::new());
+        self.signe_tenue(registre, uuid, (cosmetique, chapeau), Extras::default(), String::new(), String::new());
     }
 
     /// Signe de vie : seuls les cosmétiques que ce compte a le droit de porter sont relayés.
-    fn signe_tenue(&self, registre: &Registre, uuid: String, cosmetique: &'static str, chapeau: &'static str, extras: Extras, peau_familier: String, serveur: String) {
+    /// `tenue` : le cosmétique du dos et le chapeau.
+    fn signe_tenue(&self, registre: &Registre, uuid: String, tenue: (&'static str, &'static str), extras: Extras, peau_familier: String, serveur: String) {
+        let (cosmetique, chapeau) = tenue;
         let extras = extras.permis(registre, &uuid);
         let peau_familier = if extras.familier.is_empty() { String::new() } else { peau_familier };
         let cosmetique = if registre.peut_porter(&uuid, cosmetique) { cosmetique } else { "" };
@@ -801,8 +803,7 @@ pub async fn presence(State(state): State<Arc<AppState>>, entetes: HeaderMap, Js
         c.signe_tenue(
             &state.registre,
             uuid,
-            cosmetique_connu(corps["cosmetic"].as_str()),
-            chapeau_connu(corps["hat"].as_str()),
+            (cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str())),
             extras,
             pseudo(corps["petSkin"].as_str()),
             adresse_serveur(corps["server"].as_str()),
@@ -1042,9 +1043,9 @@ mod tests {
         const EVE: &str = "fedcba9876543210fedcba9876543210";
         let c = Client::new();
         let r = registre();
-        c.signe_tenue(&r, ALEX.to_string(), "", "", Extras::default(), String::new(), "mc.hypixel.net".into());
-        c.signe_tenue(&r, BOB.to_string(), "", "", Extras::default(), String::new(), "play.hypixel.net:25565".into());
-        c.signe_tenue(&r, EVE.to_string(), "", "", Extras::default(), String::new(), String::new());
+        c.signe_tenue(&r, ALEX.to_string(), ("", ""), Extras::default(), String::new(), "mc.hypixel.net".into());
+        c.signe_tenue(&r, BOB.to_string(), ("", ""), Extras::default(), String::new(), "play.hypixel.net:25565".into());
+        c.signe_tenue(&r, EVE.to_string(), ("", ""), Extras::default(), String::new(), String::new());
         assert_eq!(c.meme_reseau(ALEX), vec![BOB.to_string()]);
         // qui cache son serveur ne voit personne et n'est vu par personne
         assert!(c.meme_reseau(EVE).is_empty());
@@ -1079,7 +1080,7 @@ mod tests {
         let c = Client::new();
         let r = registre();
         let corps = json!({ "cosmetic": "misty_cape", "hat": "bunny", "wings": "mist_wings", "wingsTint": "jade", "pet": "minime", "petSide": "right" });
-        c.signe_tenue(&r, ALEX.to_string(), cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str()), Extras::depuis(&corps), pseudo(Some("Notch")), String::new());
+        c.signe_tenue(&r, ALEX.to_string(), (cosmetique_connu(corps["cosmetic"].as_str()), chapeau_connu(corps["hat"].as_str())), Extras::depuis(&corps), pseudo(Some("Notch")), String::new());
         let j = &c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"];
         assert_eq!(j["hat"], "bunny");
         assert_eq!(j["wings"], "mist_wings");
