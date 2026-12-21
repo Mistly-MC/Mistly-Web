@@ -1118,6 +1118,49 @@ pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Qu
     page(vue::rapports(&flash, &liste, None, &filtres))
 }
 
+/// Une archive zip de tous les rapports : pour chacun, `MR-XXXXXXX.json` (le rapport entier) et
+/// `MR-XXXXXXX.log` (son journal seul). Chat et serveurs masqués, comme à l'affichage.
+pub fn zip_rapports(dossier: &std::path::Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Write;
+    let mut fichiers: Vec<std::path::PathBuf> =
+        std::fs::read_dir(dossier).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+    fichiers.sort();
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    for p in fichiers {
+        let Some(code) = p.file_stem().and_then(|n| n.to_str()).filter(|n| code_rapport(n).as_deref() == Some(*n)) else { continue };
+        let Ok(o) = std::fs::read(&p) else { continue };
+        let mut v: serde_json::Value = serde_json::from_slice(&o).unwrap_or_default();
+        let log = v["log"].as_str().map(crate::telemetrie::masquer);
+        if let Some(l) = &log {
+            v["log"] = serde_json::json!(l);
+        }
+        zip.start_file(format!("{code}.json"), options).map_err(std::io::Error::other)?;
+        zip.write_all(&serde_json::to_vec_pretty(&v).unwrap_or_default())?;
+        if let Some(l) = log {
+            zip.start_file(format!("{code}.log"), options).map_err(std::io::Error::other)?;
+            zip.write_all(l.as_bytes())?;
+        }
+    }
+    Ok(zip.finish().map_err(std::io::Error::other)?.into_inner())
+}
+
+/// `GET /admin/reports.zip` : télécharge tous les rapports d'un coup.
+pub async fn rapports_zip(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
+    garde!(state, entetes);
+    let dossier = state.telemetrie.dossier().join("reports");
+    let Ok(Ok(octets)) = tokio::task::spawn_blocking(move || zip_rapports(&dossier)).await else {
+        return retour("/admin/reports", false, "Could not build the archive.");
+    };
+    let date = time::OffsetDateTime::now_utc().date();
+    let mut res = ([(header::CONTENT_TYPE, "application/zip")], octets).into_response();
+    if let Ok(v) = HeaderValue::from_str(&format!("attachment; filename=\"mistly-reports-{date}.zip\"")) {
+        res.headers_mut().insert(header::CONTENT_DISPOSITION, v);
+    }
+    entetes_prives(res.headers_mut());
+    res
+}
+
 // ---------- Journal et base ----------
 
 pub async fn journal(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
@@ -1178,6 +1221,23 @@ pub async fn enregistrer_base(State(state): State<Arc<AppState>>, entetes: Heade
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn archive_des_rapports() {
+        let dossier = std::env::temp_dir().join(format!("mistly-rapports-{}", std::process::id()));
+        std::fs::create_dir_all(&dossier).unwrap();
+        std::fs::write(dossier.join("MR-ABCD234.json"), br#"{"code":"MR-ABCD234","log":"ligne 1\nligne 2"}"#).unwrap();
+        std::fs::write(dossier.join("pas-un-rapport.json"), b"{}").unwrap();
+        let octets = zip_rapports(&dossier).unwrap();
+        let _ = std::fs::remove_dir_all(&dossier);
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(octets)).unwrap();
+        let mut noms: Vec<String> = archive.file_names().map(|n| n.unwrap().into_owned()).collect();
+        noms.sort();
+        assert_eq!(noms, ["MR-ABCD234.json", "MR-ABCD234.log"]);
+        let mut log = String::new();
+        std::io::Read::read_to_string(&mut archive.by_name("MR-ABCD234.log").unwrap(), &mut log).unwrap();
+        assert!(log.contains("ligne 2"));
+    }
 
     #[test]
     fn sessions_signees() {

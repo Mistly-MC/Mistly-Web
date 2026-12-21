@@ -401,6 +401,7 @@ async fn main() {
         .route("/admin/log", get(admin::journal))
         .route("/admin/database", get(admin::base).post(admin::enregistrer_base).layer(DefaultBodyLimit::max(64 * 1024 * 1024)))
         .route("/admin/database.json", get(admin::base_json))
+        .route("/admin/reports.zip", get(admin::rapports_zip))
         .route(
             "/api/telemetry",
             post(telemetrie::evenement).layer(DefaultBodyLimit::max(32 * 1024)),

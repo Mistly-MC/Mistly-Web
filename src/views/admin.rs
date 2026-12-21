@@ -1027,6 +1027,7 @@ const API: [(&str, &[Route]); 5] = [
         ("GET/POST", "/admin/players · /admin/players/{uuid}", "session", "Player list and record: give or take cosmetics, ban, kick, note, delete."),
         ("GET/POST", "/admin/cosmetics · /admin/shop", "session", "Cosmetic rules, early players date, shop prices and status."),
         ("GET/POST", "/admin/database · /admin/database.json", "session", "Edit or download joueurs.json."),
+        ("GET", "/admin/reports.zip", "session", "Every log report in one zip (.json and .log each)."),
     ]),
 ];
 
@@ -1393,11 +1394,14 @@ pub fn rapports(flash: &Flash, recents: &[Value], detail: Option<&Value>, filtre
                     pre.logview { (r["log"].as_str().unwrap_or("")) }
                 }
             } @else {
-                div.toolbar { span.muted {
-                    (puce("reason", None, "All", filtres.reason.is_none()))
-                    " " (puce("reason", Some("crash"), "Crash", filtres.reason.as_deref() == Some("crash")))
-                    " " (puce("reason", Some("manual"), "Manual", filtres.reason.as_deref() == Some("manual")))
-                } }
+                div.toolbar {
+                    span.muted {
+                        (puce("reason", None, "All", filtres.reason.is_none()))
+                        " " (puce("reason", Some("crash"), "Crash", filtres.reason.as_deref() == Some("crash")))
+                        " " (puce("reason", Some("manual"), "Manual", filtres.reason.as_deref() == Some("manual")))
+                    }
+                    a.btn.sm href="/admin/reports.zip" download { (icons::download()) "Download all reports (zip)" }
+                }
                 div.toolbar { span.muted {
                     (puce("triage", None, "Any status", filtres.triage.is_none()))
                     " " (puce("triage", Some("open"), "To sort", filtres.triage.as_deref() == Some("open")))
