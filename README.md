@@ -17,6 +17,14 @@ Rendered server-side in Rust: pages, translations, patch notes and the pixel-art
 
 [**Website**](https://mistly.cc/) · [**Docs**](https://mistly.cc/docs) · [**Patch notes**](https://mistly.cc/patch-notes) · [**Launcher**](https://github.com/Mistly-MC/Mistly-Launcher) · [**Releases**](https://github.com/Mistly-MC/Mistly-Launcher/releases)
 
+**Live status**
+
+[![Status](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/status.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status)
+[![Website](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/website.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status/history/website)
+[![Docs](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/docs.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status/history/docs)
+[![Shop](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/shop.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status/history/shop)
+[![Bug tracker](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/bug-tracker.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status/history/bug-tracker)
+
 <img src="public/assets/readme/home.png" alt="Mistly home screen" width="800" />
 
 <img src="public/assets/readme/versions.png" alt="Choose a version" width="395" /> <img src="public/assets/readme/discover.png" alt="Discover, with version and loader filters" width="395" />
