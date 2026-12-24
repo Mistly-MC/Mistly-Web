@@ -86,12 +86,17 @@
 .pn-version-hero .sub code{font:14px var(--mono);color:var(--dim)}
 .pn-version{display:flex;flex-direction:column;gap:24px;padding-top:clamp(20px,3vw,32px);padding-bottom:clamp(56px,7vw,96px)}
 .pn-corps{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
-.pn-corps:not(:has(.pn-fichiers)){grid-template-columns:minmax(0,1fr)}
 .pn-notes{padding:clamp(20px,3vw,32px);border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
 .pn-notes .md{max-width:760px}
-.pn-fichiers{position:sticky;top:90px;padding:22px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
-.pn-fichiers h2{margin-bottom:12px;font-size:15px;font-weight:650}
+.pn-cote{position:sticky;top:90px;display:flex;flex-direction:column;gap:16px}
+.pn-fichiers,.pn-installer{padding:22px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line)}
+.pn-cote h2{margin-bottom:12px;font-size:15px;font-weight:650}
 .pn-fichiers .files{margin:0;max-width:none}
+/* le panneau est collant : la liste défile à part, les boutons du dessous restent à l'écran */
+@media (min-width:901px){.pn-fichiers .files{max-height:max(200px,calc(100vh - 380px));overflow-y:auto;scrollbar-width:thin}}
+.pn-fichiers .file{flex:none}
+.pn-os{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pn-installer p{margin-top:12px;font-size:13px;line-height:1.45;color:var(--dim)}
 .pn-fichiers .file span:not(.sz){white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .pn-voisines{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .pn-voisine{display:flex;flex-direction:column;gap:6px;padding:18px 20px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);transition:border-color .2s,background .2s}
@@ -108,7 +113,7 @@
 @media (max-width:900px){
   .pn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pn-corps{grid-template-columns:minmax(0,1fr)}
-  .pn-fichiers{position:static}
+  .pn-cote{position:static}
 }
 @media (max-width:600px){
   .pn-grid{grid-template-columns:1fr}

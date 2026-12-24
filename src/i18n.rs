@@ -361,6 +361,7 @@ traductions! {
     pub pn_badge_pre: String,
     pub pn_empty: String,
     pub pn_files: String,
+    pub pn_client_note: String,
     pub pn_view_github: String,
     pub pn_details: String,
     pub pn_changes: String,

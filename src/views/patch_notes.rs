@@ -335,18 +335,30 @@ pub fn render_version(p: &Page, list: &[Release], index: usize, projet: &Projet)
                             @else { (PreEscaped(markdown::render(r.notes()))) }
                         }
                     }
-                    @if !r.assets.is_empty() {
-                        aside.pn-fichiers {
-                            h2 { (tr.pn_files) }
-                            div.files {
-                                @for (a, principal) in fichiers_tries(r) {
-                                    a.file.principal[principal] href=(a.browser_download_url) {
-                                        (icons::download())
-                                        span { (a.name) }
-                                        span.sz { (format::size(tr, a.size)) }
+                    aside.pn-cote {
+                        @if !r.assets.is_empty() {
+                            div.pn-fichiers {
+                                h2 { (tr.pn_files) }
+                                div.files {
+                                    @for (a, principal) in fichiers_tries(r) {
+                                        a.file.principal[principal] href=(a.browser_download_url) {
+                                            (icons::download())
+                                            span { (a.name) }
+                                            span.sz { (format::size(tr, a.size)) }
+                                        }
                                     }
                                 }
                             }
+                        }
+                        // les liens universels : toujours le dernier installateur, qui pose le
+                        // launcher (et le launcher installe Mistly Client)
+                        div.pn-installer {
+                            h2 { (tr.nav_download) }
+                            div.pn-os {
+                                a.btn href="/download/setup" title=(tr.hero_download_win) { (icons::windows()) "Windows" }
+                                a.btn href="/download/linux" title=(tr.hero_download_linux) { (icons::linux()) "Linux" }
+                            }
+                            @if projet.sorte == Sorte::Client { p { (tr.pn_client_note) } }
                         }
                     }
                 }
