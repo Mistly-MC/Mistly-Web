@@ -60,9 +60,6 @@ Mistly fonctionne sous macOS 11 ou plus récent, sur Apple silicon (M1 et suivan
 2. Ouvre **Mistly Setup**. La première fois, macOS le bloque : voir [plus bas](#ouvrir-mistly-la-première-fois).
 3. Choisis ta langue et la version, puis clique sur **Installer**. **Mistly Launcher** est ajouté dans **Applications**.
 
-> [!NOTE]
-> La version macOS arrive avec Mistly 0.5.4. Tant que la 0.5.4 n'est pas sortie en **Release**, choisis **Bêta** dans l'installeur.
-
 ### Ouvrir Mistly la première fois
 
 Mistly n'est pas encore notarisé par Apple : macOS refuse donc d'ouvrir une application que tu viens de télécharger. Il suffit de l'autoriser une fois :
