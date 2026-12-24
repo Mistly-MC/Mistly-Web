@@ -363,11 +363,12 @@ fn docs_menu(p: &Page) -> Markup {
 fn shop_menu(p: &Page) -> Markup {
     let tr = p.tr;
     let image = |nom: &str| format!("/assets/presentation/{nom}.jpg?v={}", ASSET_VERSION.as_str());
-    let tuiles: [(&str, &str, &str); 4] = [
-        ("capes", &tr.shop_cat_capes, "cape-mistly"),
-        ("hats", &tr.shop_cat_hats, "cloudly"),
-        ("emotes", &tr.shop_cat_emotes, "salut"),
-        ("pets", &tr.shop_cat_pets, "minime"),
+    // la dernière valeur : la hauteur de l'image qui reste au centre de la vignette
+    let tuiles: [(&str, &str, &str, &str); 4] = [
+        ("capes", &tr.shop_cat_capes, "cape-mistly", "66%"),
+        ("hats", &tr.shop_cat_hats, "cloudly", "30%"),
+        ("emotes", &tr.shop_cat_emotes, "salut", "16%"),
+        ("pets", &tr.shop_cat_pets, "minime", "62%"),
     ];
     html! {
         div.navdd.shopdd {
@@ -387,9 +388,9 @@ fn shop_menu(p: &Page) -> Markup {
                     span.mega-t { (tr.nav_shop) }
                     p.shop-mega-p { (tr.shop_mega_p) }
                     div.shop-tiles {
-                        @for (slug, nom, img) in tuiles {
+                        @for (slug, nom, img, y) in tuiles {
                             a.shop-tile href=(p.boutique(slug)) {
-                                img src=(image(img)) alt="" width="600" height="475" loading="lazy";
+                                img src=(image(img)) alt="" width="600" height="475" loading="lazy" style=(format!("object-position:center {y}"));
                                 span { (nom) }
                             }
                         }
