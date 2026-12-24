@@ -60,14 +60,6 @@ pub fn jour(tr: &Tr, d: time::Date, annee: bool) -> String {
     }
 }
 
-/// Un instant (secondes Unix, UTC) : « 8 novembre, 14:03 UTC ».
-pub fn moment(tr: &Tr, unix: i64) -> String {
-    let Ok(t) = OffsetDateTime::from_unix_timestamp(unix) else {
-        return String::new();
-    };
-    format!("{}, {:02}:{:02} UTC", jour(tr, t.date(), false), t.hour(), t.minute())
-}
-
 /// « 9,0 Mo » / « 9.0 MB ».
 pub fn size(tr: &Tr, bytes: u64) -> String {
     let mb = format!("{:.1}", bytes as f64 / 1_048_576.0);

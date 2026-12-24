@@ -57,10 +57,13 @@ pub static DONATE_URL: LazyLock<Option<String>> = LazyLock::new(|| match std::en
 });
 
 /// Page de statut (repo Mistly-Status, hors du serveur du site). Les liens « Statut » y mènent et
-/// `/status` y redirige. `STATUS_URL` la remplace ; vide, la page interne revient sur `/status`.
-pub static STATUS_URL: LazyLock<Option<String>> = LazyLock::new(|| match std::env::var("STATUS_URL") {
-    Ok(v) => Some(v.trim().trim_end_matches('/').to_string()).filter(|v| !v.is_empty()),
-    Err(_) => Some("https://status.mistly.cc".to_string()),
+/// `/status` y redirige. `STATUS_URL` la remplace.
+pub static STATUS_URL: LazyLock<String> = LazyLock::new(|| {
+    std::env::var("STATUS_URL")
+        .ok()
+        .map(|v| v.trim().trim_end_matches('/').to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "https://status.mistly.cc".to_string())
 });
 
 /// Adresse de la boutique sur son sous-domaine (`SHOP_URL`, ex. `https://shop.mistly.cc`).
@@ -69,16 +72,15 @@ pub static SHOP_URL: LazyLock<Option<String>> = LazyLock::new(|| {
     std::env::var("SHOP_URL").ok().map(|v| v.trim().trim_end_matches('/').to_string()).filter(|v| !v.is_empty())
 });
 
+/// La boutique est-elle ouverte ? `SHOP_OPEN=1` la montre ; sinon toutes ses pages mènent à la page
+/// d'attente (views/bientot.rs).
+pub static SHOP_OUVERTE: LazyLock<bool> = LazyLock::new(|| std::env::var("SHOP_OPEN").is_ok_and(|v| matches!(v.trim(), "1" | "true" | "yes")));
+
 /// Adresse de la documentation sur son sous-domaine (`DOCS_URL`, ex. `https://docs.mistly.cc`).
 /// Réglée, les liens de la doc y mènent et `/docs` y redirige ; sinon elle reste sur `/docs`.
 pub static DOCS_URL: LazyLock<Option<String>> = LazyLock::new(|| {
     std::env::var("DOCS_URL").ok().map(|v| v.trim().trim_end_matches('/').to_string()).filter(|v| !v.is_empty())
 });
-
-/// Lien vers la page de statut.
-pub fn status_href() -> &'static str {
-    STATUS_URL.as_deref().unwrap_or("/status")
-}
 
 /// L'organisation GitHub de Mistly (launcher, client, site).
 pub const GITHUB_ORG_URL: &str = "https://github.com/Mistly-MC";
@@ -216,7 +218,7 @@ pub fn render(p: &Page, head: Head, main: Markup) -> Markup {
                 }
                 link rel="alternate" hreflang="x-default" href=(base);
                 // Aperçus de liens (Discord, réseaux sociaux…)
-                @let image = format!("{}/assets/og/{}.png?v={}", p.site_url, p.lang.code(), ASSET_VERSION.as_str());
+                @let image = format!("{}/assets/og/{}.jpg?v={}", p.site_url, p.lang.code(), ASSET_VERSION.as_str());
                 meta property="og:type" content="website";
                 meta property="og:site_name" content="Mistly Launcher";
                 meta property="og:title" content=(head.title);
@@ -225,7 +227,7 @@ pub fn render(p: &Page, head: Head, main: Markup) -> Markup {
                 meta property="og:image" content=(image);
                 meta property="og:image:width" content="1200";
                 meta property="og:image:height" content="630";
-                meta property="og:image:type" content="image/png";
+                meta property="og:image:type" content="image/jpeg";
                 meta property="og:image:alt" content=(format!("Mistly Launcher – {}{}", tr.hero_title_1, tr.hero_title_2));
                 meta property="og:locale" content=(tr.og_locale);
                 meta name="twitter:card" content="summary_large_image";
@@ -344,7 +346,7 @@ fn docs_menu(p: &Page) -> Markup {
                 div.mega-col {
                     span.mega-t { "Mistly" }
                     a href=(p.lien("/patch-notes")) { (icons::notes()) span { (tr.nav_patch_notes) } }
-                    a href=(p.lien(status_href())) { (icons::globe()) span { (tr.nav_status) } }
+                    a href=(STATUS_URL.as_str()) { (icons::globe()) span { (tr.nav_status) } }
                     a href=(p.boutique("")) { (icons::bag()) span { (tr.nav_shop) } }
                     a href=(p.lien("/roadmap")) { (icons::layers()) span { (tr.nav_roadmap) } }
                     a href=(p.lien("/articles")) { (icons::notes()) span { (tr.nav_blog) } }
@@ -419,7 +421,11 @@ fn nav(p: &Page) -> Markup {
                     a href=(p.lien("/#loaders")) { (tr.nav_loaders) }
                     a href=(p.lien("/#faq")) { (tr.nav_faq) }
                     (docs_menu(p))
-                    (shop_menu(p))
+                    @if *SHOP_OUVERTE {
+                        (shop_menu(p))
+                    } @else {
+                        a href=(p.boutique("")) aria-current=[p.path.starts_with("/shop").then_some("page")] { (tr.nav_shop) span.nav-soon { (tr.shop_badge) } }
+                    }
                     a href=(p.lien("/patch-notes")) aria-current=[on_notes.then_some("page")] {
                         (tr.nav_patch_notes)
                         @if let Some(n) = p.release_count { span.count { (n) } }
@@ -437,7 +443,7 @@ fn nav(p: &Page) -> Markup {
                         span.moon { (icons::moon()) } span.sun { (icons::sun()) }
                     }
                     (lang_menu(p))
-                    a.btn.play.sm href=(p.lien("/#download")) { (icons::download()) span { (tr.nav_download) } }
+                    a.btn.play.sm href=(p.lien("/#download")) aria-label=(tr.nav_download) { (icons::download()) span { (tr.nav_download) } }
                     (mobile_menu(p))
                 }
             }
@@ -465,7 +471,7 @@ fn mobile_menu(p: &Page) -> Markup {
                     (tr.nav_patch_notes)
                     @if let Some(n) = p.release_count { span.count { (n) } }
                 }
-                a href=(p.lien(status_href())) aria-current=[here("/status")] { (tr.nav_status) }
+                a href=(STATUS_URL.as_str()) { (tr.nav_status) }
                 a href=(p.lien("/roadmap")) aria-current=[here("/roadmap")] { (tr.nav_roadmap) }
                 a href=(p.lien("/bugs")) aria-current=[here("/bugs")] { (tr.nav_bugs) }
                 a href=(p.lien("/articles")) aria-current=[here("/articles")] { (tr.nav_blog) }
@@ -602,7 +608,7 @@ fn footer(p: &Page) -> Markup {
                             li { a href=(p.lien("/docs")) { (tr.docs_label) } }
                             li { a href=(p.boutique("")) { (tr.nav_shop) } }
                             li { a href=(p.lien("/patch-notes")) { (tr.nav_patch_notes) } }
-                            li { a href=(p.lien(status_href())) { (tr.nav_status) } }
+                            li { a href=(STATUS_URL.as_str()) { (tr.nav_status) } }
                             li { a href=(p.lien("/roadmap")) { (tr.nav_roadmap) } }
                             li { a href=(p.lien("/bugs")) { (tr.nav_bugs) } }
                             li { a href=(p.lien("/report-bug")) { (if p.lang == Lang::Fr { "Signaler un bug" } else { "Report a bug" }) } }

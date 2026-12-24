@@ -14,6 +14,7 @@
 //! Pages HTML, générées côté serveur avec `maud`.
 
 pub mod admin;
+pub mod bientot;
 pub mod brand;
 pub mod bugs;
 pub mod contenu;
@@ -25,4 +26,4 @@ pub mod legal;
 pub mod not_found;
 pub mod patch_notes;
 pub mod shop;
-pub mod status;
+

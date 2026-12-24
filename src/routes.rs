@@ -20,7 +20,6 @@ use crate::i18n::{self, Lang};
 use crate::skins;
 use crate::views::docs as docs_view;
 use crate::views::shop;
-use crate::views::status as status_view;
 use crate::views::{home, layout::Page, not_found, patch_notes};
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
@@ -363,10 +362,24 @@ async fn page_boutique<'a>(state: &'a AppState, lang: Lang, chemin: &'a str, hea
     p
 }
 
+/// Avant l'ouverture (`SHOP_OPEN`), les pages de la boutique renvoient à sa page d'attente, le temps
+/// qu'il faut (302 : elles reviendront).
+fn boutique_fermee(q: &PageQuery, headers: &HeaderMap) -> Option<Response> {
+    if *crate::views::layout::SHOP_OUVERTE {
+        return None;
+    }
+    let racine = if sous_domaine_boutique(headers) { "/" } else { "/shop" };
+    let langue = q.lang.as_deref().and_then(Lang::from_code).map(|l| format!("?lang={}", l.code())).unwrap_or_default();
+    Some(redirection(&format!("{racine}{langue}")))
+}
+
 /// `/shop` : l'accueil de la boutique.
 pub async fn shop(State(state): State<Arc<AppState>>, Query(q): Query<PageQuery>, headers: HeaderMap) -> Response {
     let (lang, remember) = i18n::negotiate(q.lang.as_deref(), &headers);
     let p = page_boutique(&state, lang, "/shop", &headers).await;
+    if !*crate::views::layout::SHOP_OUVERTE {
+        return html_response(StatusCode::OK, crate::views::bientot::render(&p), lang, remember);
+    }
     let (_, _, _, nouveau) = joueur_boutique(&headers, &q);
     reponse_boutique(shop::render(&p), lang, remember, nouveau)
 }
@@ -382,6 +395,9 @@ pub async fn shop_catalogue(
     let Some(cat) = shop::Catalogue::from_slug(&slug) else {
         return not_found(State(state), uri, headers).await;
     };
+    if let Some(attente) = boutique_fermee(&q, &headers) {
+        return attente;
+    }
     let (lang, remember) = i18n::negotiate(q.lang.as_deref(), &headers);
     let chemin = format!("/shop/{}", cat.slug());
     let p = page_boutique(&state, lang, &chemin, &headers).await;
@@ -391,6 +407,9 @@ pub async fn shop_catalogue(
 
 /// `/shop/wishlist` : les articles gardés (la liste est dans le navigateur).
 pub async fn shop_wishlist(State(state): State<Arc<AppState>>, Query(q): Query<PageQuery>, headers: HeaderMap) -> Response {
+    if let Some(attente) = boutique_fermee(&q, &headers) {
+        return attente;
+    }
     let (lang, remember) = i18n::negotiate(q.lang.as_deref(), &headers);
     let p = page_boutique(&state, lang, "/shop/wishlist", &headers).await;
     reponse_boutique(shop::render_wishlist(&p), lang, remember, None)
@@ -407,6 +426,9 @@ pub async fn shop_item(
     let Some(o) = shop::objet(&cle) else {
         return not_found(State(state), uri, headers).await;
     };
+    if let Some(attente) = boutique_fermee(&q, &headers) {
+        return attente;
+    }
     let (lang, remember) = i18n::negotiate(q.lang.as_deref(), &headers);
     let chemin = format!("/shop/item/{}", o.cle);
     let p = page_boutique(&state, lang, &chemin, &headers).await;
@@ -930,69 +952,6 @@ fn redirection(url: &str) -> Response {
     res
 }
 
-/// `/status` : état des services dont Mistly a besoin (vérifiés par le site toutes les minutes).
-pub async fn status_page(
-    State(state): State<Arc<AppState>>,
-    Query(q): Query<PageQuery>,
-    headers: HeaderMap,
-) -> Response {
-    let (lang, remember) = i18n::negotiate(q.lang.as_deref(), &headers);
-    let count = state.github.releases().await.map(|l| l.len());
-    let mut p = page(&state, lang, "/status", count);
-    // Sur status.<domaine>, les liens de la navigation et du pied de page mènent au site principal
-    if sous_domaine_statut(&headers) {
-        p.base = &state.site_url;
-    }
-    let markup = status_view::render(&p, &state.status.lignes(), &state.status.incidents(), state.status.dispo_globale(), state.status.age(), &state.deploiements.liste());
-    let mut res = html_response(StatusCode::OK, markup, lang, remember);
-    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    res
-}
-
-/// `/status.json` : la même chose pour les robots (et les curieux).
-pub async fn status_json(State(state): State<Arc<AppState>>) -> Response {
-    let services: Vec<_> = state
-        .status
-        .lignes()
-        .iter()
-        .map(|l| {
-            let s = &crate::status::SERVICES[l.index];
-            serde_json::json!({
-                "name": s.nom,
-                "url": s.url,
-                "state": l.actuel.map(|m| m.etat.slug()),
-                "latency_ms": l.actuel.and_then(|m| m.latence).map(|d| d.as_millis() as u64),
-                "uptime_30d_percent": l.dispo,
-                "days": l.jours.iter().map(|(d, j)| serde_json::json!({
-                    "date": d.to_string(),
-                    "state": j.map(|j| j.etat().slug()),
-                    "uptime_percent": j.map(|j| j.dispo()),
-                    "checks": j.map(|j| j.total()).unwrap_or(0),
-                })).collect::<Vec<_>>(),
-                "minutes": l.minutes.iter().map(|(t, m)| serde_json::json!({
-                    "start": t,
-                    "state": m.map(|m| m.etat.slug()),
-                    "latency_ms": m.and_then(|m| m.ms),
-                })).collect::<Vec<_>>(),
-            })
-        })
-        .collect();
-    let mut res = Json(serde_json::json!({
-        "checked_seconds_ago": state.status.age(),
-        "uptime_30d_percent": state.status.dispo_globale(),
-        "incidents": state.status.incidents().iter().map(|i| serde_json::json!({
-            "service": i.service,
-            "kind": if i.panne { "outage" } else { "slowdown" },
-            "start": i.debut,
-            "end": i.fin,
-        })).collect::<Vec<_>>(),
-        "services": services,
-    }))
-    .into_response();
-    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    res
-}
-
 /// `/site.webmanifest`
 pub async fn manifest(Query(q): Query<PageQuery>, headers: HeaderMap) -> Response {
     let (lang, _) = i18n::negotiate(q.lang.as_deref(), &headers);
@@ -1066,15 +1025,6 @@ fn sous_domaine_boutique(entetes: &HeaderMap) -> bool {
         .is_some_and(|h| h.to_ascii_lowercase().starts_with("shop."))
 }
 
-/// La requête arrive-t-elle sur le sous-domaine de statut (`status.<domaine>`) ?
-fn sous_domaine_statut(entetes: &HeaderMap) -> bool {
-    entetes
-        .get("x-forwarded-host")
-        .or_else(|| entetes.get(header::HOST))
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|h| h.to_ascii_lowercase().starts_with("status."))
-}
-
 /// Adresse vers laquelle renvoie un sous-domaine raccourci (`donate.`, `discord.`), sinon None.
 /// Sans page de dons (`DONATE_URL` vide), `donate.` mène à l'accueil.
 fn raccourci(hote: &str) -> Option<String> {
@@ -1092,9 +1042,6 @@ fn raccourci(hote: &str) -> Option<String> {
 /// Anciennes adresses (misty-launcher.online, www.) : les pages redirigent pour de bon vers le
 /// domaine principal, pour que les moteurs de recherche n'en gardent qu'une. L'API, les
 /// téléchargements restent servis sur toutes les adresses (le launcher les appelle).
-///
-/// Le sous-domaine `status.<domaine>` sert la page de statut à sa racine (`/`), avec les
-/// fichiers statiques et `/status.json` ; ses autres pages renvoient vers le domaine principal.
 pub async fn domaine_principal(
     State(state): State<Arc<AppState>>,
     req: axum::extract::Request,
@@ -1109,7 +1056,7 @@ pub async fn domaine_principal(
     let principal = state.site_url.split("://").nth(1).unwrap_or("").trim_end_matches('/').to_ascii_lowercase();
     let chemin = req.uri().path();
     let page = req.method() == axum::http::Method::GET
-        && !["/api/", "/download/", "/skin/", "/cape/", "/player/", "/admin", "/status.json", "/indexnow"]
+        && !["/api/", "/download/", "/skin/", "/cape/", "/player/", "/admin", "/indexnow"]
             .iter()
             .any(|p| chemin.starts_with(p));
     // Raccourcis : donate.<domaine> → la page de dons, discord.<domaine> → le serveur Discord
@@ -1188,34 +1135,6 @@ pub async fn domaine_principal(
         };
         return redirection_permanente(&cible);
     }
-    if let Some(h) = &hote
-        && h.starts_with("status.")
-        && req.method() == axum::http::Method::GET
-    {
-        let statique = ["/css/", "/js/", "/assets/", "/vendor/", "/status.json", "/site.webmanifest", "/robots.txt"]
-            .iter()
-            .any(|p| chemin.starts_with(p));
-        if chemin == "/" {
-            // (le routage est déjà fait quand ce middleware tourne : on appelle la page directement)
-            let q = Query::<PageQuery>::try_from_uri(req.uri()).unwrap_or(Query(PageQuery::default()));
-            let entetes = req.headers().clone();
-            return status_page(State(state.clone()), q, entetes).await;
-        }
-        if !statique {
-            // /status → la racine du sous-domaine ; le reste → le site principal
-            let cible = if chemin == "/status" {
-                format!("/{}", req.uri().query().map(|q| format!("?{q}")).unwrap_or_default())
-            } else {
-                format!("{}{}", state.site_url, req.uri().path_and_query().map_or("/", |p| p.as_str()))
-            };
-            let mut res = StatusCode::MOVED_PERMANENTLY.into_response();
-            if let Ok(v) = HeaderValue::from_str(&cible) {
-                res.headers_mut().insert(header::LOCATION, v);
-            }
-            return res;
-        }
-        return next.run(req).await;
-    }
     // Le tableau de bord n'existe que sur son sous-domaine (a0.<domaine>) : sur le site principal
     // (et ses anciennes adresses), /admin n'existe pas. En local (localhost), il reste ouvert pour les essais.
     if (chemin == "/admin" || chemin.starts_with("/admin/"))
@@ -1242,16 +1161,9 @@ pub async fn domaine_principal(
         let requete = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
         return redirection_permanente(&format!("{url}/{}{requete}", reste.trim_start_matches('/')));
     }
-    // Avec STATUS_URL réglée, /status du site principal part vers le sous-domaine
-    if chemin == "/status"
-        && let Some(url) = crate::views::layout::STATUS_URL.as_deref()
-    {
-        let cible = format!("{url}{}", req.uri().query().map(|q| format!("?{q}")).unwrap_or_default());
-        let mut res = StatusCode::MOVED_PERMANENTLY.into_response();
-        if let Ok(v) = HeaderValue::from_str(&cible) {
-            res.headers_mut().insert(header::LOCATION, v);
-        }
-        return res;
+    // La page de statut est hors du serveur (repo Mistly-Status) : les anciennes adresses y mènent
+    if chemin == "/status" || chemin == "/status.json" {
+        return redirection_permanente(&crate::views::layout::STATUS_URL);
     }
     if let Some(h) = hote {
         let ancien = h != principal && (h == format!("www.{principal}") || h.ends_with("misty-launcher.online"));

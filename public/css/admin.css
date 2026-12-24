@@ -106,7 +106,6 @@ body.admin.login-page{display:block}
 .live i{width:6px;height:6px;border-radius:50%;background:var(--mint);animation:ping 2s ease-out infinite}
 .grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start;margin-bottom:18px}
 .grid2>.panel{margin-bottom:0}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:22px}
 
 /* ---------- Vue d'ensemble ---------- */
 .ov{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
@@ -168,9 +167,6 @@ body.admin.login-page{display:block}
 .ov-mini strong{font-size:20px;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 
 /* La répartition : des lignes arrondies, une icône pastel et une pastille */
-.rep-cols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.rep-cols h3{margin-bottom:10px;font-size:13px;font-weight:500;color:var(--sub)}
-.rep-cols ul{display:flex;flex-direction:column;gap:8px}
 .rep{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--card-2);transition:transform .2s}
 .rep:hover{transform:translateX(3px)}
 .rep-ic{--c:var(--lilac);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;color:#1b1420;background:var(--c)}
@@ -515,7 +511,6 @@ dialog.confirm::backdrop{background:rgb(5 5 8 / .6);backdrop-filter:blur(3px)}
 @media (max-width:1000px){
   .ov-cards{grid-template-columns:minmax(0,1fr)}
   .ov-mini{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .rep-cols{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:900px){
   .lg{grid-template-columns:minmax(0,1fr);padding:10px}
@@ -538,7 +533,7 @@ dialog.confirm::backdrop{background:rgb(5 5 8 / .6);backdrop-filter:blur(3px)}
   .topbar{flex-wrap:wrap;height:auto;padding:14px 0;gap:10px}
   .tb-search{order:3;width:100%}
   .scroll{overflow:visible}
-  .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+  .grid2{grid-template-columns:minmax(0,1fr)}
   .profile{grid-template-columns:auto minmax(0,1fr)}
   .profile .actions{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
   .avatar canvas{width:64px!important;height:64px!important}

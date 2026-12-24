@@ -34,7 +34,7 @@ Rendered server-side in Rust: pages, translations, patch notes and the pixel-art
 
 ## 🖼️ Launcher screenshots
 
-The screenshots shown on the site live in `public/assets/screens/<lang>/` (`en` and `fr`, 1180 × 720, night theme) and `public/assets/screens/<lang>/light/` (mist theme, shown when the site is in light mode): `home`, `discover`, `skin`, `profiles`, `gallery`, `servers`, `friends`, `versions`, `horizon` and `settings`. They make up the clickable launcher at the top of the home page (it starts on `home`); `home` is also the link preview image. The home page shows a lossless WebP copy of each one (about 3 times lighter): after changing a PNG, run `python3 -c "from PIL import Image; import glob; [Image.open(p).save(p[:-4] + '.webp', lossless=True, method=6) for p in glob.glob('public/assets/screens/**/*.png', recursive=True)]"` (a test checks that every PNG has its WebP).
+The screenshots shown on the site live in `public/assets/screens/<lang>/` (`en` and `fr`, 1180 × 720, night theme) and `public/assets/screens/<lang>/light/` (mist theme, shown when the site is in light mode): `home`, `discover`, `skin`, `profiles`, `gallery`, `servers`, `friends`, `versions`, `horizon` and `settings`. They make up the clickable launcher at the top of the home page (it starts on `home`); `home` is also the link preview image. The home page shows a WebP copy of each one (about 6 times lighter): after changing a PNG, run `python3 -c "from PIL import Image; import glob; [Image.open(p).convert('RGB').save(p[:-4] + '.webp', quality=92, method=6) for p in glob.glob('public/assets/screens/**/*.png', recursive=True)]"` (a test checks that every PNG has its WebP). The mist theme only keeps its WebP files: nothing serves its PNGs.
 They are taken by the launcher itself (`MISTY_CAPTURE`, debug build), on a demo data folder (`MISTY_DATA_DIR`).
 
 The README pictures are in `public/assets/readme/` (launcher 0.5: `home`, `versions`, `discover`, `profile`, `servers`, night theme, 1180 × 720); the launcher's README shows them too.
@@ -58,6 +58,8 @@ src/
     ├── layout.rs      <head>, navigation, footer
     ├── home.rs        home page
     ├── patch_notes.rs patch notes
+    ├── shop.rs        the shop, shown when `SHOP_OPEN=1`
+    ├── bientot.rs     the "Coming soon" page shown until then
     ├── docs.rs        documentation
     ├── not_found.rs   404
     └── icons.rs       SVG icons

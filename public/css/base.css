@@ -58,6 +58,9 @@ ul,ol{list-style:none}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
 ::selection{background:rgb(var(--ascii-rgb) / .3);color:var(--text)}
+/* Un bouton ne se sélectionne pas en balayant la page ; et si c'est le cas, son texte reste lisible */
+.btn,.dl-btn,.totop{-webkit-user-select:none;user-select:none}
+.btn.play ::selection,.btn.play::selection{background:rgb(60 110 210 / .3);color:inherit}
 
 ::-webkit-scrollbar{width:12px;height:12px}
 ::-webkit-scrollbar-track{background:var(--bg)}

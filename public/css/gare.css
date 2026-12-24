@@ -1,0 +1,48 @@
+/*
+  ███╗   ███╗██╗███████╗████████╗██╗     ██╗   ██╗
+  ████╗ ████║██║██╔════╝╚══██╔══╝██║     ╚██╗ ██╔╝
+  ██╔████╔██║██║███████╗   ██║   ██║      ╚████╔╝
+  ██║╚██╔╝██║██║╚════██║   ██║   ██║       ╚██╔╝
+  ██║ ╚═╝ ██║██║███████║   ██║   ███████╗   ██║
+  ╚═╝     ╚═╝╚═╝╚══════╝   ╚═╝   ╚══════╝   ╚═╝
+
+  Mistly Web · https://mistly.cc
+  Code : https://github.com/Mistly-MC/Mistly-Web
+  Discord : https://discord.mistly.cc
+  Contact : hi@mistly.cc
+  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
+*/
+/* La boutique avant son ouverture (views/bientot.rs) : la gare en pleine page, de nuit dans les
+   deux thèmes, le texte à gauche dans l'ombre de l'auvent. */
+.gare-page .page-sky{display:none}
+/* La barre reste lisible sur la scène, dans les deux thèmes */
+.gare-page .nav-in{background:rgb(var(--bg-rgb) / .82)}
+.gare{position:relative;isolation:isolate;display:flex;align-items:center;min-height:max(620px,min(100svh,1080px));margin-top:-68px;padding:120px 0 90px;overflow:hidden;background:#0a0f1e;color:#fff}
+.gare-scene{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:72% 50%}
+.gare::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,rgb(6 9 18 / .9) 0%,rgb(6 9 18 / .74) 26%,rgb(6 9 18 / .2) 50%,transparent 64%),linear-gradient(0deg,rgb(6 9 18 / .75) 0%,transparent 26%)}
+.gare-in{width:100%;padding:0 clamp(20px,7vw,150px)}
+.gare h1{max-width:5.4em;font-size:clamp(52px,7.4vw,124px);font-weight:800;line-height:.94;letter-spacing:-.05em;text-wrap:balance}
+.gare p{max-width:27em;margin-top:26px;font-size:clamp(16px,1.25vw,19px);line-height:1.6;color:#cdd8f3;text-wrap:pretty}
+.gare-cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.gare .btn{border-color:rgb(255 255 255 / .3);background:rgb(8 12 24 / .45);color:#fff}
+.gare .btn:hover{border-color:rgb(255 255 255 / .6);background:rgb(8 12 24 / .7)}
+.gare .btn.play{border-color:#fff;background:#fff;color:#0a0f1e}
+.gare .btn.play:hover{border-color:#dbe6ff;background:#dbe6ff}
+/* Pause de l'animation */
+.gare-pause{position:absolute;right:20px;bottom:20px;display:grid;place-items:center;width:44px;height:44px;border:1px solid rgb(255 255 255 / .28);background:rgb(8 12 24 / .5);cursor:pointer;transition:background .15s,border-color .15s}
+.gare-pause[hidden]{display:none}
+.gare-pause:hover{border-color:rgb(255 255 255 / .6);background:rgb(8 12 24 / .8)}
+.gare-pause i{width:12px;height:14px;border:solid #fff;border-width:0 4px}
+.gare-pause.arretee i{width:0;height:0;margin-left:3px;border-width:8px 0 8px 13px;border-color:transparent transparent transparent #fff}
+/* Téléphone : la scène en haut, le texte dessous */
+@media (max-width:760px){
+  .gare{align-items:flex-end;min-height:max(640px,100svh);padding:0 0 84px}
+  .gare-scene{height:62%;object-position:66% 50%}
+  .gare::before{background:linear-gradient(0deg,#0a0f1e 0%,#0a0f1e 38%,rgb(10 15 30 / .5) 50%,transparent 66%)}
+  .gare h1{max-width:none;font-size:clamp(40px,13vw,76px)}
+  .gare-in{padding:0 20px}
+  .gare p{margin-top:18px}
+  .gare-cta{margin-top:26px}
+  .gare-cta .btn{flex:1 1 auto;justify-content:center}
+}

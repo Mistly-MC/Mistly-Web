@@ -358,7 +358,6 @@ pub async fn accueil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
         actifs_24h: actifs,
         bannis: base.players.values().filter(|f| f.banned).count(),
         version: state.github.en_cache().and_then(|l| crate::github::latest(&l).map(|r| r.tag_name.clone())),
-        dispo: state.status.dispo_globale(),
     };
     let journal: Vec<_> = base.log.iter().rev().take(8).cloned().collect();
     let historique = state.presence.historique(30);
@@ -730,22 +729,20 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
     let tele = state.telemetrie.dossier();
     let jours = std::fs::read_dir(&tele).map(|l| l.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("events-")).count()).unwrap_or(0);
     let rapports = std::fs::read_dir(tele.join("reports")).map(|l| l.flatten().count()).unwrap_or(0);
-    let lignes = state.status.lignes();
-    let en_ligne = lignes.iter().filter(|l| l.actuel.map(|m| m.etat) == Some(crate::status::Etat::EnLigne)).count();
     let (launchers, en_partie) = state.presence.compte();
     let regle = |k: &str| std::env::var(k).ok().is_some_and(|v| !v.trim().is_empty());
     let reglages = vec![
         ("ADMIN_PASSWORD", regle("ADMIN_PASSWORD"), "Opens this dashboard (12 characters or more)"),
         ("MISTY_CACHE_DIR", regle("MISTY_CACHE_DIR"), "Data folder (/app/data in Docker)"),
         ("SITE_URL", regle("SITE_URL"), "Public address (default https://mistly.cc)"),
-        ("GITHUB_TOKEN", regle("GITHUB_TOKEN"), "GitHub API: releases, deployments, contributor stats"),
+        ("GITHUB_TOKEN", regle("GITHUB_TOKEN"), "GitHub API: releases, contributor stats"),
         ("GITHUB_APP_ID", regle("GITHUB_APP_ID") && regle("GITHUB_APP_PRIVATE_KEY"), "Mistly Bot (GitHub App) opens bug report issues, with GITHUB_APP_PRIVATE_KEY"),
         ("TELEMETRY_TOKEN", regle("TELEMETRY_TOKEN"), "Reads /api/telemetry/summary and reports"),
         ("MISTID_PUBLIC_KEY", regle("MISTID_PUBLIC_KEY"), "Mistly ID public key: offline accounts linked to a Mist ID get the Mistly network"),
         ("DISCORD_WEBHOOK", regle("DISCORD_WEBHOOK"), "Team channel: log reports and daily summary"),
         ("DISCORD_BUGS_WEBHOOK", regle("DISCORD_BUGS_WEBHOOK"), "Public channel: each new bug from the bug tracker"),
         ("EARLY_BEFORE", regle("EARLY_BEFORE"), "Default early players date (the dashboard's wins)"),
-        ("STATUS_URL", regle("STATUS_URL"), "Status page (https://status.mistly.cc by default, empty keeps /status here)"),
+        ("STATUS_URL", regle("STATUS_URL"), "Status page, where /status redirects (default https://status.mistly.cc)"),
         ("SHOP_URL", regle("SHOP_URL"), "Sends /shop to shop.mistly.cc"),
         ("DOCS_URL", regle("DOCS_URL"), "Sends /docs to docs.mistly.cc"),
         ("DONATE_URL", regle("DONATE_URL"), "Donate button (Buy Me a Coffee by default, empty hides it)"),
@@ -764,23 +761,7 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
             ("Mistly Client releases", state.client_releases.repo().to_string(), state.client_releases.sante()),
             ("Installer releases", state.installer_releases.repo().to_string(), state.installer_releases.sante()),
         ],
-        deploiements: state
-            .deploiements
-            .liste()
-            .into_iter()
-            .map(|(p, repo, e)| {
-                let nom = match p {
-                    crate::deploiements::Projet::Launcher => "Launcher",
-                    crate::deploiements::Projet::Client => "Mistly Client",
-                    crate::deploiements::Projet::Site => "Website",
-                };
-                (nom, repo, e.map(|l| l.len()))
-            })
-            .collect(),
         contributeurs: crate::contributeurs::de("Claude").is_some(),
-        services: (en_ligne, lignes.len()),
-        age_statut: state.status.age(),
-        dispo: state.status.dispo_globale(),
         telemetrie: (jours, rapports, regle("TELEMETRY_TOKEN")),
         reglages,
     };

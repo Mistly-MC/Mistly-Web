@@ -187,7 +187,7 @@ pub fn render_doc(src: &str) -> (String, Vec<TocEntry>) {
                 out.extend(inner);
                 out.push(Event::Html(
                     format!(
-                        "<a class=\"anchor\" href=\"#{id}\" aria-hidden=\"true\">#</a></h{lvl}>\n"
+                        "<a class=\"anchor\" href=\"#{id}\" aria-hidden=\"true\" tabindex=\"-1\">#</a></h{lvl}>\n"
                     )
                     .into(),
                 ));

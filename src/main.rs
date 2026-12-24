@@ -24,7 +24,7 @@
 //! - `MISTY_PUBLIC_DIR` (`public` par défaut) : fichiers statiques (CSS, JS, images, polices)
 //! - `SITE_URL` (`https://mistly.cc` par défaut) : adresse publique, pour le référencement
 //! - `STATUS_URL` (`https://status.mistly.cc` par défaut) : la page de statut (repo Mistly-Status) ;
-//!   les liens « Statut » y mènent et `/status` y redirige. Vide : la page interne sur `/status`.
+//!   les liens « Statut » y mènent et `/status` y redirige.
 //!   Si `status.<domaine>` pointe vers ce serveur, il y sert la page interne à sa racine
 //! - Le tableau de bord n'est servi que sur le sous-domaine `a0.<domaine>` (à sa racine) ; `/admin`
 //!   du site principal répond 404
@@ -35,6 +35,8 @@
 //!   ses liens y mènent et `/shop` y redirige. Le sous-domaine `shop.<domaine>` sert la boutique à
 //!   sa racine (`/`, `/capes`…), réglée ou non
 //! - `DONATE_URL` (Buy Me a Coffee d'EnderMythex par défaut ; vide : pas de bouton) : page de dons
+//! - `SHOP_OPEN` (facultatif) : `1` ouvre la boutique. Sinon `/shop` montre la page « Bientôt » et
+//!   les autres pages de la boutique y renvoient ;
 //! - `SKIN_API` (`https://mc-heads.net` par défaut) : service qui fournit les skins (boutique)
 //! - `GITHUB_API` (`https://api.github.com` par défaut) : utile pour tester avec une fausse API
 //! - `GITHUB_WEB` (`https://github.com` par défaut) : flux Atom et fichiers des releases
@@ -77,7 +79,6 @@ mod bot;
 mod bugs;
 mod contenu;
 mod contributeurs;
-mod deploiements;
 mod client;
 mod discord;
 mod docs;
@@ -95,7 +96,6 @@ mod scene;
 mod seo;
 mod serveurs;
 mod skins;
-mod status;
 mod telemetrie;
 mod tri;
 mod views;
@@ -117,9 +117,7 @@ pub struct AppState {
     /// Releases de l'installateur Windows (Mistly-Installer), pour les patch notes
     pub installer_releases: Arc<github::GitHub>,
     /// Dernières exécutions GitHub Actions du launcher, du client et du site (page de statut).
-    pub deploiements: Arc<deploiements::Deploiements>,
     /// Page de statut : vérifications des services, faites en arrière-plan.
-    pub status: Arc<status::Status>,
     /// Paysage de fond (le même que dans le launcher), le même sur toutes les pages.
     pub scene: String,
     /// Adresse publique du site, sans `/` final.
@@ -233,16 +231,6 @@ async fn main() {
             env_or("INSTALLER_REPO", "Mistly-MC/Mistly-Installer"),
             std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty()),
         )),
-        deploiements: Arc::new(deploiements::Deploiements::new(
-            env_or("GITHUB_API", "https://api.github.com"),
-            std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty()),
-            [
-                (deploiements::Projet::Launcher, env_or("MISTY_REPO", "Mistly-MC/Mistly-Launcher")),
-                (deploiements::Projet::Client, env_or("CLIENT_REPO", "Mistly-MC/Mistly-Client")),
-                (deploiements::Projet::Site, env_or("WEB_REPO", "Mistly-MC/Mistly-Web")),
-            ],
-        )),
-        status: Arc::new(status::Status::new()),
         telemetrie: Arc::new(telemetrie::Telemetrie::new()),
         presence: Arc::new(presence::Presence::new()),
         packs: Arc::new(packs::Packs::new()),
@@ -266,7 +254,7 @@ async fn main() {
             .to_string(),
     });
 
-    // Tâches de fond : releases GitHub (les pages ne lisent que le cache) et page de statut
+    // Tâches de fond : releases GitHub (les pages ne lisent que le cache)
     tokio::spawn(state.github.clone().rafraichir_en_boucle());
     tokio::spawn(state.client_releases.clone().rafraichir_en_boucle());
     tokio::spawn(state.installer_releases.clone().rafraichir_en_boucle());
@@ -274,10 +262,8 @@ async fn main() {
         tokio::spawn(seo::indexnow(state.site_url.clone(), cle, state.github.http().clone()));
     }
     tokio::spawn(state.registre.clone().ecrire_en_boucle());
-    tokio::spawn(state.status.clone().verifier_en_boucle());
     tokio::spawn(state.presence.clone().historique_en_boucle());
     tokio::spawn(state.packs.clone().menage_en_boucle());
-    tokio::spawn(state.deploiements.clone().rafraichir_en_boucle());
     tokio::spawn(contributeurs::rafraichir_en_boucle(
         env_or("GITHUB_API", "https://api.github.com"),
         std::env::var("GITHUB_TOKEN").ok().filter(|t| !t.is_empty()),
@@ -326,7 +312,6 @@ async fn main() {
         .route("/docs", get(routes::docs_index))
         .route("/docs/search.json", get(routes::docs_search_index))
         .route("/docs/{slug}", get(routes::docs_page))
-        .route("/status", get(routes::status_page))
         .route("/brand", get(routes::brand))
         .route("/roadmap", get(routes::roadmap))
         .route("/articles", get(routes::articles))
@@ -339,7 +324,6 @@ async fn main() {
         .route("/privacy", get(routes::privacy))
         .route("/terms", get(routes::terms))
         .route("/license", get(routes::license))
-        .route("/status.json", get(routes::status_json))
         .route("/bugs", get(bugs::liste))
         .route("/bugs/{id}", get(bugs::detail))
         .route("/bugs/img/{nom}", get(bugs::image))
@@ -420,11 +404,12 @@ async fn main() {
         .fallback_service(static_files)
         .layer(axum::middleware::from_fn_with_state(state.clone(), admin::prolonger))
         .layer(axum::middleware::from_fn_with_state(state.clone(), routes::domaine_principal))
-        // les téléchargements (zip, exe) et les polices woff2 sont déjà compressés : sans recompression, leur taille
+        // les téléchargements (zip, exe), les vidéos et les polices woff2 sont déjà compressés : sans recompression, leur taille
         // reste annoncée (barre de progression du navigateur et de la mise à jour du launcher)
         .layer(CompressionLayer::new().compress_when(
             tower_http::compression::DefaultPredicate::new()
                 .and(NotForContentType::const_new("font/woff2"))
+                .and(NotForContentType::const_new("video/"))
                 .and(NotForContentType::const_new("application/zip"))
                 .and(NotForContentType::const_new("application/gzip"))
                 .and(NotForContentType::const_new("application/x-gzip"))

@@ -327,7 +327,7 @@ fn titre_section(p: &Page, titre: &str, phrase: Option<&str>, tout: Option<&str>
 }
 
 fn page_boutique(p: &Page, titre: &str, description: &str, main: Markup, item: bool) -> Markup {
-    let scripts: &[&str] = if item { &["/vendor/skinview3d/skinview3d.bundle.js", "/js/boutique.js"] } else { &["/js/boutique.js"] };
+    let scripts: &[&str] = if item { &["/vendor/skinview3d/skinview3d.bundle.js", "/js/studio.js", "/js/boutique.js"] } else { &["/js/studio.js", "/js/boutique.js"] };
     layout::render(
         p,
         Head { title: titre, description, jsonld: None, css: &["home", "patch-notes", "shop"], scripts, body_class: "shop" },
@@ -546,8 +546,8 @@ pub fn render_objet(p: &Page, o: &Objet, player: Option<&str>, value: &str, inva
                             @if let Some(a) = o.article {
                                 (bouton_article(tr, a))
                             } @else {
-                                @let (nom, texte) = emote_texte(tr, o.cle);
-                                button.emote-choice type="button" data-try=(o.cle) data-name=(nom) data-text=(texte) data-badge=(s.badge(tr)) aria-pressed="false" { (nom) }
+                                @let (nom, _) = emote_texte(tr, o.cle);
+                                button.emote-choice type="button" data-try=(o.cle) aria-pressed="false" { (nom) }
                             }
                         }
                     }
@@ -659,8 +659,7 @@ fn reglages(tr: &Tr, player: Option<&str>) -> Markup {
 fn bouton_article(tr: &Tr, a: &Article) -> Markup {
     html! {
         button.equip type="button" data-back=(a.back.unwrap_or("none")) data-src=(a.src) data-thumb=(a.thumb)
-            data-name=(a.nom(tr)) data-text=(a.texte(tr)) aria-pressed="false"
-            data-badge=(a.badge(tr)) data-early=[a.early.then_some("1")] data-soon=[a.bientot.then_some("1")]
+            aria-pressed="false"
             data-equip=(tr.shop_equip) data-unequip=(tr.shop_unequip) {
             canvas.thumb data-thumb=(a.thumb) width="30" height="48" aria-hidden="true" {}
             span { (a.nom(tr)) }
@@ -725,16 +724,6 @@ impl Article {
             "minime" => &tr.shop_minime_p,
             "wings" => &tr.shop_wings_p,
             _ => &tr.shop_cloudly_p,
-        }
-    }
-    /// Le badge de l'article : premiers joueurs, bientôt, ou gratuit avec Mistly Client.
-    fn badge<'a>(&self, tr: &'a Tr) -> &'a str {
-        if self.early {
-            &tr.shop_early_badge
-        } else if self.bientot {
-            &tr.shop_badge
-        } else {
-            &tr.shop_free_client
         }
     }
 }

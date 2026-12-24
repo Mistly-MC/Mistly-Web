@@ -271,7 +271,7 @@ fn list_view(p: &Page, list: &[Release], filter: Filter, projet: &Projet) -> Mar
                         (badge(p, r, is_latest))
                         span.pn-date { (format::date(tr, r.published_at.as_deref())) }
                     }
-                    h3 { (r.title()) }
+                    h2 { (r.title()) }
                     @if r.title() != r.tag_name { code.pn-tag { (r.tag_name) } }
                     @if pts.is_empty() {
                         p.pn-vide { (tr.card_no_notes) }

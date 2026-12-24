@@ -58,7 +58,6 @@
 .bg-card.center>.ic{width:34px;height:34px;color:var(--accent)}
 .bg-card h2{font-size:20px;font-weight:600;letter-spacing:-.02em}
 .bg-card p{color:var(--muted);max-width:480px}
-.bg-discord{background:#5865F2!important;border-color:#5865F2!important;color:#fff!important}
 .bg-form{display:flex;flex-direction:column;gap:18px;margin:0 22px 22px;padding:24px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--panel)}
 .bg-account{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--muted);padding-bottom:16px;border-bottom:1px solid var(--line)}
 .bg-account img{border-radius:50%}

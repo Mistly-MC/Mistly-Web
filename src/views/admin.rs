@@ -42,7 +42,6 @@ pub struct Chiffres {
     pub actifs_24h: usize,
     pub bannis: usize,
     pub version: Option<String>,
-    pub dispo: Option<f32>,
 }
 
 /// Un joueur en ligne avec Mistly Client.
@@ -340,14 +339,14 @@ pub fn connexion(erreur: Option<&str>, scene: &str) -> Markup {
                             div.lg-social {
                                 (lien(super::layout::DISCORD_URL, "Discord", icons::discord()))
                                 (lien(super::layout::GITHUB_ORG_URL, "GitHub", icons::github()))
-                                (lien(&site("/status"), "Status", icons::globe()))
+                                (lien(&super::layout::STATUS_URL, "Status", icons::globe()))
                                 (lien(&site("/"), "Website", icons::external()))
                             }
                         }
                         nav.lg-foot {
                             a href=(site("/privacy?lang=en")) { "Privacy" }
                             a href=(site("/terms?lang=en")) { "Terms" }
-                            a href=(site("/status?lang=en")) { "Status" }
+                            a href=(super::layout::STATUS_URL.as_str()) { "Status" }
                         }
                     }
                     div.lg-art aria-hidden="true" {
@@ -405,7 +404,6 @@ pub fn accueil(flash: &Flash, c: &Chiffres, en_ligne: &[Ligne], historique: &[(S
                         (carte("p-peach", icons::sparkles(), "Growth", format!("+{}", c.nouveaux_24h), None, vec![
                             (icons::check(), "new players in 24 h".into()),
                             (icons::check(), format!("+{} in 7 days", c.nouveaux_7j)),
-                            (icons::check(), format!("Uptime: {}", c.dispo.map_or_else(|| "?".into(), |d| format!("{d:.1} %")))),
                         ]))
                     }
                     (joueurs_par_jour(historique))
@@ -969,12 +967,7 @@ pub struct Diag {
     pub fichiers: Vec<(&'static str, &'static str, Option<u64>)>,
     /// (nom, dépôt, état)
     pub github: Vec<(&'static str, String, crate::github::Sante)>,
-    /// (projet, dépôt, exécutions lues)
-    pub deploiements: Vec<(&'static str, String, Option<usize>)>,
     pub contributeurs: bool,
-    pub services: (usize, usize),
-    pub age_statut: Option<u64>,
-    pub dispo: Option<f32>,
     /// (jours de télémétrie sur le disque, rapports gardés, lecture par jeton possible)
     pub telemetrie: (usize, usize, bool),
     /// (variable, réglée)
@@ -990,7 +983,6 @@ const API: [(&str, &[Route]); 5] = [
         ("GET", "/api/client/release", "public", "Latest Mistly Client release for the launcher (?pre=true: pre-releases too, ?channel=dev: the dev build): tag, misty-client.json and the URL of each jar, on this server once copied. Read from the site cache, so launchers never call GitHub. 503 while unknown."),
         ("GET", "/download/client/{file}", "public", "A Mistly Client jar from the copy on this server, or a redirect to GitHub."),
         ("GET", "/download/{setup|portable|linux}", "public", "Downloads the latest launcher file: server copy first, then relayed from GitHub, then a redirect to GitHub."),
-        ("GET", "/status.json", "public", "Every checked service with its state, latency and 30-day uptime."),
         ("GET", "/api/online", "public", "Launchers open right now (seen in the last 3 minutes) and how many are in a game."),
         ("GET", "/api/online/history?days=30", "public", "Players per day (7 to 365 days): launchers opened that day, peak at once and peak in game. Numbers only."),
         ("POST", "/api/packs", "launcher", "Creates a modpack share code (8 characters, 24 h) from a profile description: a modrinth.index.json with Modrinth / CurseForge / GitHub downloads only. Mods themselves are never stored."),
@@ -1054,10 +1046,7 @@ pub fn docs(d: &Diag) -> Markup {
                             div { dt { "Open launchers" } dd { (d.launchers) " · " (d.en_partie) " in game" } }
                             div { dt { "Mistly Client players online" } dd { (d.client) } }
                             div { dt { "Player records" } dd { (d.fiches) } }
-                            div { dt { "Status checks" } dd {
-                                (d.services.0) "/" (d.services.1) " up · checked " (d.age_statut.map_or_else(|| "not yet".into(), |s| format!("{s} s ago")))
-                            } }
-                            div { dt { "30-day uptime" } dd { (d.dispo.map_or_else(|| "—".into(), |v| format!("{v:.2} %"))) } }
+                            div { dt { "Service status" } dd { a href=(super::layout::STATUS_URL.as_str()) { "status.mistly.cc" } } }
                         }
                     }
                     div.diag-card {
@@ -1075,12 +1064,6 @@ pub fn docs(d: &Diag) -> Markup {
                                 " · last fetched " (s.depuis.map_or_else(|| "never".into(), |x| if x < 60 { "just now".into() } else { format!("{} min ago", x / 60) }))
                                 @if s.echecs > 0 { " · " span.bad-txt { (s.echecs) " failure(s) in a row" } }
                                 @if let Some(e) = &s.erreur { br; span.bad-txt.mono { (e) } }
-                            }
-                        }
-                        @for (nom, repo, n) in &d.deploiements {
-                            div.gh-row {
-                                div { strong { (nom) " deployments" } small.mono { (repo) } }
-                                @match n { Some(n) => span.tag.on { (n) " runs" }, None => span.tag.take { "not read yet" } }
                             }
                         }
                         div.gh-row {
@@ -1185,7 +1168,7 @@ pub fn docs(d: &Diag) -> Markup {
                     tbody {
                         tr { td { code { "mistly.cc" } } td.muted { "The website. /admin answers 404 here." } }
                         tr { td { code { "a0.mistly.cc" } } td.muted { "This dashboard." } }
-                        tr { td { code { "status.mistly.cc" } } td.muted { "Status page at the root (STATUS_URL makes /status redirect there)." } }
+                        tr { td { code { "status.mistly.cc" } } td.muted { "Status page, outside this server (Mistly-Status repo). /status redirects there." } }
                         tr { td { code { "shop.mistly.cc" } } td.muted { "The shop at the root, /capes, /item/<id>… (SHOP_URL)." } }
                         tr { td { code { "docs.mistly.cc" } } td.muted { "The documentation at the root (DOCS_URL)." } }
                         tr { td { code { "misty-launcher.online" } } td.muted { "Old domain: pages redirect to mistly.cc, the API and downloads still answer (old launchers)." } }

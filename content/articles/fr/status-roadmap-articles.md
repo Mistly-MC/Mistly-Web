@@ -1,5 +1,5 @@
 +++
-title = "Nouveau sur mistly.cc : statut, déploiements, roadmap et articles"
+title = "Nouveau sur mistly.cc : statut, roadmap et articles"
 description = "Le site s'enrichit : une page de statut repensée avec les déploiements en direct, une roadmap, un kit média et cette page d'articles."
 date = "2026-11-22"
 tag = "Site"

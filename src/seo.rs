@@ -74,7 +74,7 @@ pub fn home_jsonld(site: &str, tr: &Tr, repo: &str, latest: Option<&Release>) ->
         "alternateName": ALTERNATE_NAMES,
         "description": tr.description,
         "url": format!("{site}/"),
-        "image": format!("{site}/assets/og/en.png"),
+        "image": format!("{site}/assets/og/en.jpg"),
         "screenshot": [format!("{site}/assets/screens/en/home.png"), format!("{site}/assets/screens/en/versions.png"), format!("{site}/assets/screens/en/skin.png")],
         "applicationCategory": "GameApplication",
         "applicationSubCategory": "Minecraft launcher",
@@ -153,14 +153,13 @@ pub fn sitemap_xml(site: &str) -> String {
         "/docs".into(),
         "/patch-notes".into(),
         "/shop".into(),
-        "/shop/emotes".into(),
-        "/shop/capes".into(),
-        "/shop/hats".into(),
-        "/shop/pets".into(),
         "/brand".into(),
         "/roadmap".into(),
         "/articles".into(),
     ];
+    if *crate::views::layout::SHOP_OUVERTE {
+        paths.extend(crate::views::shop::Catalogue::ALL.iter().map(|c| format!("/shop/{}", c.slug())));
+    }
     paths.extend(crate::legal::Kind::ALL.iter().map(|k| k.path().to_string()));
     paths.extend(crate::contenu::articles(Lang::En).iter().map(|a| format!("/articles/{}", a.slug)));
     paths.extend(
@@ -250,7 +249,7 @@ mod tests {
     #[test]
     fn sitemap_lists_every_page_in_every_language() {
         let xml = sitemap_xml("https://example.com");
-        let pages = 11 + crate::contenu::articles(Lang::En).len() + crate::legal::Kind::ALL.len() + docs::get(Lang::En).pages.len();
+        let pages = 7 + crate::contenu::articles(Lang::En).len() + crate::legal::Kind::ALL.len() + docs::get(Lang::En).pages.len();
         assert_eq!(xml.matches("<url>").count(), pages * Lang::ALL.len());
         assert!(xml.contains("<loc>https://example.com/docs/installation?lang=fr</loc>"));
         assert!(xml.contains("<loc>https://example.com/privacy?lang=fr</loc>"));
