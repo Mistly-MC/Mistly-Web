@@ -38,7 +38,7 @@ La première fois, Mistly télécharge le jeu, ses bibliothèques, ses ressource
 
 - La [console](/docs/console) s'ouvre avec les logs du jeu (désactivable dans les paramètres).
 - **Jouer** redevient disponible dès que le jeu a démarré : tu peux lancer plusieurs versions, profils ou comptes en même temps.
-- Le launcher se fait discret : ses animations se mettent en pause et il rend sa mémoire à Windows, pour que ton PC travaille pour le jeu.
+- Le launcher se fait discret : ses animations se mettent en pause et il rend sa mémoire au système, pour que ton PC travaille pour le jeu.
 
 ## Et ensuite
 

@@ -1,10 +1,10 @@
 +++
 title = "Présentation de Mistly"
-description = "Un launcher Minecraft : Java Edition léger pour Windows et Linux, écrit en Rust. Ce qu'il fait, et ce qu'il ne fait pas."
+description = "Un launcher Minecraft : Java Edition léger pour Windows, macOS et Linux, écrit en Rust. Ce qu'il fait, et ce qu'il ne fait pas."
 section = "start"
 +++
 
-Mistly est un launcher gratuit pour **Minecraft : Java Edition** sur Windows et Linux. Il télécharge le jeu depuis les serveurs officiels de Mojang, gère tes profils et tes mods, et lance Minecraft avec les bons réglages. Il est écrit en [Rust](https://www.rust-lang.org/) avec une interface [Slint](https://slint.dev) : un seul programme (`Misty.exe` sous Windows, `Misty` sous Linux), rien d'autre à installer.
+Mistly est un launcher gratuit pour **Minecraft : Java Edition** sur Windows, macOS et Linux. Il télécharge le jeu depuis les serveurs officiels de Mojang, gère tes profils et tes mods, et lance Minecraft avec les bons réglages. Il est écrit en [Rust](https://www.rust-lang.org/) avec une interface [Slint](https://slint.dev) : un seul programme (`Misty.exe` sous Windows, `Mistly Launcher.app` sous macOS, `Misty` sous Linux), rien d'autre à installer.
 
 ## En une minute
 
@@ -23,7 +23,10 @@ Mistly est un launcher gratuit pour **Minecraft : Java Edition** sur Windows et 
 
 ## Configuration requise
 
-- Windows 10 ou 11, 64 bits, ou Linux x86_64 avec glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12, Fedora 36…).
+- Un de ces systèmes :
+  - Windows 10 ou 11, 64 bits ;
+  - macOS 11 ou plus récent, sur Apple silicon ou Intel ;
+  - Linux x86_64 avec glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12, Fedora 36…).
 - Une connexion Internet au premier lancement de chaque version (le jeu, les bibliothèques et Java sont téléchargés une seule fois).
 - Un compte Microsoft qui possède Minecraft : Java Edition pour jouer sur la plupart des serveurs. Les comptes hors-ligne sont aussi disponibles. Voir [Comptes](/docs/accounts).
 
@@ -37,7 +40,6 @@ L'interface existe en 15 langues : anglais, français, espagnol, italien, portug
 
 - **Pas un produit officiel.** Mistly n'est pas affilié à Mojang Studios ni à Microsoft.
 - **Pas un moyen d'avoir Minecraft gratuitement.** Mistly ne contient aucun fichier du jeu. Pour jouer en ligne, il faut un compte qui possède le jeu.
-- **Pas (encore) pour macOS.** Mistly fonctionne sous Windows et Linux.
 
 ## Licence
 

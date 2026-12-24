@@ -30,7 +30,7 @@ Open **Settings** with the gear in the top bar. The categories are on the left. 
 
 ## Appearance
 
-- **Color theme**: **Night**, **Mist** (light) or **Sync with Windows** (*Sync with system* on Linux).
+- **Color theme**: **Night**, **Mist** (light) or **Sync with Windows** (*Sync with system* on macOS and Linux).
 - **Main colour**: one of the suggested colours, or your own.
 - **Seasonal themes**: Halloween, Christmas, New Year and Easter switch on by themselves, from 3 days before to 3 days after the day.
 - **Hardware acceleration**: draws the launcher with the graphics card. Off, Mistly uses about 150 MB less memory. Applies the next time you open Mistly.
@@ -64,7 +64,7 @@ English, French, Spanish, Italian, Portuguese, Russian, German, Dutch, Polish, T
 
 ### Anonymous usage data
 
-When you allow it, Mistly sends: its version, your Windows version, the amount of RAM, the games started, and crashes with their last log lines (username, folder names and tokens are removed). It never sends your account, password or email.
+When you allow it, Mistly sends: its version, your system's version, the amount of RAM, the games started, and crashes with their last log lines (username, folder names and tokens are removed). It never sends your account, password or email.
 
 Separately, while it is open, Mistly sends an anonymous signal every minute so the players online can be counted: a random id drawn at each start, and whether a game is running. The total is public at [mistly.cc/api/online](https://mistly.cc/api/online). The full details are in the [privacy policy](/privacy).
 

@@ -51,7 +51,7 @@ Chaque partie garde le compte qui était sélectionné quand tu as cliqué sur *
 
 ## Où sont rangés les comptes
 
-- Comptes Microsoft : `msa.json` (les noms seulement : les jetons de connexion sont dans le Gestionnaire d'identification de Windows, ou dans le trousseau sous Linux)
+- Comptes Microsoft : `msa.json` (les noms seulement : les jetons de connexion sont dans le Gestionnaire d'identification de Windows, le Trousseau de macOS ou le trousseau sous Linux)
 - Comptes hors-ligne : `listpseudo.txt`
 
 Les deux sont dans `%LOCALAPPDATA%\Mistly`. Voir [Fichiers et dossiers](/docs/files-and-folders).

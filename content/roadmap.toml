@@ -179,15 +179,16 @@ title_en = "Several versions at once"
 desc_fr = "Lance deux versions de Minecraft côte à côte avec Mistly Client, et vois ton temps de jeu sur chaque profil. Déjà en bêta."
 desc_en = "Run two Minecraft versions side by side with Mistly Client, and see your play time on every profile. Already in beta."
 
-# ---------- Ensuite ----------
-
 [[item]]
-status = "planned"
+status = "progress"
 project = "launcher"
+version = "0.5.4"
 title_fr = "Mistly sur macOS"
 title_en = "Mistly on macOS"
-desc_fr = "Le launcher sur Mac, avec Mistly Client et les mises à jour automatiques."
-desc_en = "The launcher on Mac, with Mistly Client and automatic updates."
+desc_fr = "Le launcher sur Mac, Apple silicon et Intel, avec Mistly Client et les mises à jour automatiques. Déjà en bêta."
+desc_en = "The launcher on Mac, Apple silicon and Intel, with Mistly Client and automatic updates. Already in beta."
+
+# ---------- Ensuite ----------
 
 [[item]]
 status = "planned"

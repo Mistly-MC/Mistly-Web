@@ -8,6 +8,14 @@ section = "help"
 
 *Could not load versions* means Mojang's servers could not be reached. Check your Internet connection, then restart Mistly.
 
+## macOS refuses to open Mistly
+
+Mistly is not notarized by Apple yet. Open **System Settings → Privacy & Security** and click **Open Anyway**, once. See [Installation](/docs/installation#open-mistly-the-first-time).
+
+## An old version doesn't start on an Apple silicon Mac
+
+Minecraft versions before 1.19 need Rosetta. Install it with `softwareupdate --install-rosetta` in Terminal, then click **Play** again.
+
 ## A mod loader is missing
 
 Mistly only offers the loaders that exist for the chosen version. NeoForge starts at 1.20.1, Fabric and Quilt at 1.14, and LiteLoader stops at 1.12.2. See [Versions and mod loaders](/docs/versions-and-loaders).

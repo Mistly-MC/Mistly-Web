@@ -1,10 +1,10 @@
 +++
 title = "What is Mistly"
-description = "A light Minecraft: Java Edition launcher for Windows and Linux, written in Rust. What it does, and what it doesn't."
+description = "A light Minecraft: Java Edition launcher for Windows, macOS and Linux, written in Rust. What it does, and what it doesn't."
 section = "start"
 +++
 
-Mistly is a free launcher for **Minecraft: Java Edition** on Windows and Linux. It downloads the game from Mojang's official servers, manages your profiles and mods, and starts Minecraft with the right settings. It is written in [Rust](https://www.rust-lang.org/) with a [Slint](https://slint.dev) interface: a single program (`Misty.exe` on Windows, `Misty` on Linux), with nothing else to install.
+Mistly is a free launcher for **Minecraft: Java Edition** on Windows, macOS and Linux. It downloads the game from Mojang's official servers, manages your profiles and mods, and starts Minecraft with the right settings. It is written in [Rust](https://www.rust-lang.org/) with a [Slint](https://slint.dev) interface: a single program (`Misty.exe` on Windows, `Mistly Launcher.app` on macOS, `Misty` on Linux), with nothing else to install.
 
 ## In one minute
 
@@ -23,7 +23,10 @@ Mistly is a free launcher for **Minecraft: Java Edition** on Windows and Linux. 
 
 ## Requirements
 
-- Windows 10 or 11, 64-bit, or Linux x86_64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36…).
+- One of these systems:
+  - Windows 10 or 11, 64-bit;
+  - macOS 11 or newer, on Apple silicon or Intel;
+  - Linux x86_64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36…).
 - An Internet connection for the first launch of each version (game files, libraries and Java are downloaded once).
 - A Microsoft account that owns Minecraft: Java Edition to play on most servers. Offline accounts are also available. See [Accounts](/docs/accounts).
 
@@ -37,7 +40,6 @@ The interface is available in 15 languages: English, French, Spanish, Italian, P
 
 - **Not an official product.** Mistly is not affiliated with Mojang Studios or Microsoft.
 - **Not a way to get Minecraft for free.** Mistly ships no game files. To play online you need an account that owns the game.
-- **Not for macOS (yet).** Mistly runs on Windows and Linux.
 
 ## License
 

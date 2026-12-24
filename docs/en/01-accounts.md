@@ -51,7 +51,7 @@ Each game keeps the account that was selected when you clicked **Play**, even if
 
 ## Where accounts are stored
 
-- Microsoft accounts: `msa.json` (names only: the sign-in tokens are in the Windows Credential Manager, or the keyring on Linux)
+- Microsoft accounts: `msa.json` (names only: the sign-in tokens are in the Windows Credential Manager, the macOS Keychain or the keyring on Linux)
 - Offline accounts: `listpseudo.txt`
 
 Both are in `%LOCALAPPDATA%\Mistly`. See [Files and folders](/docs/files-and-folders).

@@ -30,7 +30,7 @@ Ouvre les **Paramètres** avec la roue dentée de la barre du haut. Les catégor
 
 ## Apparence
 
-- **Thème de couleur** : **Nuit**, **Brume** (clair) ou **Comme Windows** (*Comme le système* sous Linux).
+- **Thème de couleur** : **Nuit**, **Brume** (clair) ou **Comme Windows** (*Comme le système* sous macOS et Linux).
 - **Couleur principale** : une des couleurs proposées, ou la tienne.
 - **Thèmes de saison** : Halloween, Noël, le Nouvel An et Pâques s'activent tout seuls, de 3 jours avant à 3 jours après la date.
 - **Accélération matérielle** : dessine le launcher avec la carte graphique. Désactivée, Mistly utilise environ 150 Mo de mémoire en moins. S'applique à la prochaine ouverture de Mistly.
@@ -64,7 +64,7 @@ Anglais, français, espagnol, italien, portugais, russe, allemand, néerlandais,
 
 ### Données anonymes
 
-Quand tu l'autorises, Mistly envoie : sa version, ta version de Windows, la quantité de RAM, les parties lancées, et les plantages avec leurs dernières lignes de log (le pseudo, les noms de dossiers et les jetons sont retirés). Jamais ton compte, ton mot de passe ou ton e-mail.
+Quand tu l'autorises, Mistly envoie : sa version, la version de ton système, la quantité de RAM, les parties lancées, et les plantages avec leurs dernières lignes de log (le pseudo, les noms de dossiers et les jetons sont retirés). Jamais ton compte, ton mot de passe ou ton e-mail.
 
 À part cela, tant qu'il est ouvert, Mistly envoie un signal anonyme chaque minute pour compter les joueurs en ligne : un identifiant tiré au hasard à chaque démarrage, et le fait qu'une partie tourne ou non. Le total est public sur [mistly.cc/api/online](https://mistly.cc/api/online). Tous les détails sont dans la [politique de confidentialité](/privacy).
 

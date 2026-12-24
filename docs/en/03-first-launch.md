@@ -38,7 +38,7 @@ The first time, Mistly downloads the game, its libraries, its assets and the rig
 
 - The [console](/docs/console) opens with the game's logs (this can be turned off in the settings).
 - **Play** is available again as soon as the game has started: you can run several versions, profiles or accounts at the same time.
-- The launcher steps aside: its animations pause and it gives its memory back to Windows, so your PC works for the game.
+- The launcher steps aside: its animations pause and it gives its memory back to the system, so your PC works for the game.
 
 ## Next steps
 

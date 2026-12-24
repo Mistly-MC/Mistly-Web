@@ -10,13 +10,14 @@ Mistly's code is public under the [Misty License](https://github.com/Mistly-MC/M
 |---|---|
 | [Mistly-Launcher](https://github.com/Mistly-MC/Mistly-Launcher) | The launcher (Rust + Slint) |
 | [Mistly-Client](https://github.com/Mistly-MC/Mistly-Client) | The in-game mod (Java) |
-| [Mistly-Installer](https://github.com/Mistly-MC/Mistly-Installer) | The Windows and Linux installer (Rust + Slint) |
+| [Mistly-Installer](https://github.com/Mistly-MC/Mistly-Installer) | The Windows, macOS and Linux installer (Rust + Slint) |
 | [Mistly-Web](https://github.com/Mistly-MC/Mistly-Web) | This website and its docs |
 
 ## Requirements
 
 - **Windows 10 or 11**: [Rust](https://rustup.rs) (stable toolchain, MSVC target) with the Visual Studio C++ build tools.
 - **Linux x86_64**: Rust, and the packages listed at the top of `scripts/build-linux.sh`.
+- **macOS 11 or newer**: Rust with both targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`) and the Xcode command line tools (`xcode-select --install`). `scripts/build-macos.sh` makes the universal app.
 
 ## CurseForge API key
 
@@ -64,12 +65,12 @@ To use your build with the launcher, start the launcher with the `MISTY_CLIENT_D
 | `crates/misty-core/lang/` | Translations, one JSON file per language (15), embedded in the program |
 | `crates/misty-ui/` | The Slint interface: one file per page |
 | `crates/misty-app/` | The app: startup and the code behind each page. Builds `Misty.exe` |
-| `scripts/` | Build scripts for Windows and Linux |
+| `scripts/` | Build scripts for Windows, macOS and Linux |
 | `misty-client/`, `mistly-installer/` | Submodules, for the tests and for reference |
 
 ## Releases
 
-A release starts from a tag equal to the version in the root `Cargo.toml` (without a `v`). The workflow builds Windows and Linux, signs both archives and publishes them. The launcher refuses an update whose signature or SHA-256 does not match. The installer is released from its own repository.
+A release starts from a tag equal to the version in the root `Cargo.toml` (without a `v`). The workflow builds Windows, macOS and Linux, signs the archives and publishes them. The launcher refuses an update whose signature or SHA-256 does not match. The installer is released from its own repository.
 
 ## Contribute
 

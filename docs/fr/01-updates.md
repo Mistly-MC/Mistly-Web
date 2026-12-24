@@ -4,7 +4,7 @@ description = "Comment Mistly se met à jour tout seul, comment vérifier à la 
 section = "help"
 +++
 
-Mistly se met à jour depuis ses [releases GitHub](https://github.com/Mistly-MC/Mistly-Launcher/releases), pour l'installeur comme pour la version portable.
+Mistly se met à jour depuis ses [releases GitHub](https://github.com/Mistly-MC/Mistly-Launcher/releases) sous Windows, macOS et Linux, pour l'installeur comme pour la version portable.
 
 ## Mises à jour automatiques
 
@@ -22,7 +22,9 @@ Si GitHub est injoignable ou refuse la demande, la mise à jour vient du site de
 
 ### Raccourcis et épingles
 
-Les raccourcis (menu Démarrer, bureau, épingles de la barre des tâches) pointent vers un `Misty.exe` dont le chemin ne change jamais, à côté des dossiers de version, et qui lance la version la plus récente. Ils continuent de fonctionner après chaque mise à jour, et les anciens raccourcis sont redirigés automatiquement.
+Sous Windows, les raccourcis (menu Démarrer, bureau, épingles de la barre des tâches) pointent vers un `Misty.exe` dont le chemin ne change jamais, à côté des dossiers de version, et qui lance la version la plus récente. Ils continuent de fonctionner après chaque mise à jour, et les anciens raccourcis sont redirigés automatiquement.
+
+Sous macOS, l'application du dossier **Applications** est remplacée par la nouvelle. Laisse-la à cet endroit : lancé depuis l'image disque, Mistly ne peut pas se mettre à jour.
 
 ## Vérifier à la main
 

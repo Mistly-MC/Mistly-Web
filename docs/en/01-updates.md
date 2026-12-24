@@ -4,7 +4,7 @@ description = "How Mistly updates itself, how to check for a new version by hand
 section = "help"
 +++
 
-Mistly updates itself from its [GitHub releases](https://github.com/Mistly-MC/Mistly-Launcher/releases), for both the installer and the portable version.
+Mistly updates itself from its [GitHub releases](https://github.com/Mistly-MC/Mistly-Launcher/releases), on Windows, macOS and Linux, for both the installer and the portable version.
 
 ## Automatic updates
 
@@ -22,7 +22,9 @@ If GitHub cannot be reached or refuses the request, the update comes from the Mi
 
 ### Shortcuts and pins
 
-Shortcuts (Start menu, desktop, taskbar pins) point to a `Misty.exe` whose path never changes, next to the version folders, and which starts the newest version. They keep working after every update, and older shortcuts are redirected automatically.
+On Windows, shortcuts (Start menu, desktop, taskbar pins) point to a `Misty.exe` whose path never changes, next to the version folders, and which starts the newest version. They keep working after every update, and older shortcuts are redirected automatically.
+
+On macOS, the app in **Applications** is replaced by the new one. Keep it there: started from the disk image, Mistly cannot update itself.
 
 ## Check by hand
 

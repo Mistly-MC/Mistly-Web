@@ -6,7 +6,7 @@ section = "help"
 
 ## Le dossier de données
 
-Tout ce que Mistly télécharge ou crée va dans **`%LOCALAPPDATA%\Mistly`** sous Windows et **`~/.local/share/Mistly`** sous Linux. Sous Windows, colle ce chemin dans la barre d'adresse de l'Explorateur pour l'ouvrir ; sur les deux systèmes, tu peux utiliser **Paramètres → Téléchargements → Dossier de Mistly**.
+Tout ce que Mistly télécharge ou crée va dans **`%LOCALAPPDATA%\Mistly`** sous Windows, **`~/Library/Application Support/Mistly`** sous macOS et **`~/.local/share/Mistly`** sous Linux. Sous Windows, colle ce chemin dans la barre d'adresse de l'Explorateur pour l'ouvrir ; sur un Mac, utilise **Aller → Aller au dossier** dans le Finder. Sur tous les systèmes, tu peux utiliser **Paramètres → Téléchargements → Dossier de Mistly**.
 
 > [!NOTE]
 > Avant la 0.5.3, ce dossier s'appelait `Misty`. Mistly le renomme au démarrage ; un lien `Misty` reste à sa place pour les anciennes versions.
@@ -15,7 +15,7 @@ Tout ce que Mistly télécharge ou crée va dans **`%LOCALAPPDATA%\Mistly`** sou
 |---|---|
 | `reglages.json` | Réglages : dernier compte et dernière version, RAM, langue, thème, Rich Presence, dernier profil… (avant 0.4.0 : `data.txt`, converti automatiquement) |
 | `listpseudo.txt` | Comptes hors-ligne |
-| `msa.json` | Comptes Microsoft connectés (les noms seulement : les jetons de connexion sont gardés dans le Gestionnaire d'identification de Windows, ou dans le trousseau sous Linux) |
+| `msa.json` | Comptes Microsoft connectés (les noms seulement : les jetons de connexion sont gardés dans le Gestionnaire d'identification de Windows, le Trousseau de macOS ou le trousseau sous Linux) |
 | `game\` | Le dossier de jeu du *Jeu rapide* : mondes, captures, options, mods |
 | `instances\<id>\` | Un dossier par [profil](/docs/profiles) |
 | `versions\`, `libraries\`, `assets\`, Java | L'installation de Minecraft, partagée par tous les profils |
@@ -51,8 +51,9 @@ Joins ces fichiers quand tu [signales un problème](/docs/troubleshooting#signal
 ## Le dossier de l'application
 
 - Installeur sous Windows : `%LOCALAPPDATA%\Programs\Misty\`, avec un dossier `Misty-<version>` par version installée et, à côté, un `Misty.exe` qui lance la plus récente. Les raccourcis pointent vers ce `Misty.exe` : ils survivent donc aux mises à jour.
+- macOS : `Mistly Launcher.app` dans **Applications**. Une mise à jour remplace l'application.
 - Installeur sous Linux : `~/.local/share/Mistly-Launcher`.
 - Portable : là où tu as extrait le zip.
 
 > [!TIP]
-> Pour donner ta propre icône à Mistly, place un fichier `Icon.ico` à côté de `Misty.exe`.
+> Sous Windows, pour donner ta propre icône à Mistly, place un fichier `Icon.ico` à côté de `Misty.exe`.
