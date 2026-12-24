@@ -27,12 +27,35 @@ if ($env:OS -ne 'Windows_NT') {
 }
 
 $installateur = Join-Path $env:TEMP '{{ARCHIVE}}'
-Write-Host 'Mistly Setup {{TAG}}'
+# le nuage de Mistly, clair en haut et bleu en bas
+$nuage = @(
+    '            @@@@@%%##*'
+    '          @@@@@@%%%##**+@%%%#'
+    '         %@@@@%%%%##**++@@%%##*+'
+    '      @@@%%%%%%%###**++@@%%%##*+='
+    '    @@@@@%%%%####***++=%%%###*++=-'
+    '   %@@@%%%####****++==-####**++=-%%#*'
+    '  #%%%%%###***++++==--:#***++==-:%#**+'
+    '  ######***+++====--::**+++==--:##**+=-'
+    '  ******+++===----::::====---::***+==-:'
+    '  =++++===--::::::::::---:::::+++==-:::'
+    '   ------::::::::::::::::::::===--:::::'
+)
+Write-Host ''
+for ($i = 0; $i -lt $nuage.Count; $i++) {
+    $couleur = if ($i -lt 5) { 'White' } elseif ($i -lt 9) { 'Cyan' } else { 'DarkCyan' }
+    Write-Host ('  ' + $nuage[$i]) -ForegroundColor $couleur
+    Start-Sleep -Milliseconds 25
+}
+Write-Host ''
+Write-Host '  Mistly Setup {{TAG}}' -ForegroundColor White
+Write-Host '  The Minecraft launcher, light as the mist.' -ForegroundColor DarkGray
+Write-Host ''
 try {
     Invoke-WebRequest -UseBasicParsing -Uri '{{URL}}' -OutFile $installateur
 } catch {
     Write-Host "Mistly: download failed ($($_.Exception.Message))." -ForegroundColor Red
     return
 }
-Write-Host 'Starting the installer...' -ForegroundColor Green
+Write-Host '  Starting the installer...' -ForegroundColor Green
 Start-Process -FilePath $installateur

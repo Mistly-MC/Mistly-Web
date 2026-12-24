@@ -28,6 +28,7 @@ dossier="${MISTLY_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/Mistly-Launcher}"
 
 erreur() { printf '\033[31mMistly: %s\033[0m\n' "$1" >&2; exit 1; }
 
+[ "$(uname -s)" = Darwin ] && erreur "on a Mac, download the app from {{SITE}}/#download"
 [ "$(uname -s)" = Linux ] || erreur "this script is for Linux. On Windows, run in PowerShell: irm {{SITE}}/install.ps1 | iex"
 case "$(uname -m)" in x86_64|amd64) ;; *) erreur "only x86_64 is supported for now ($(uname -m))." ;; esac
 command -v tar >/dev/null 2>&1 || erreur "tar is required."
@@ -44,7 +45,30 @@ fi
 temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT INT TERM
 
-printf 'Mistly Launcher %s\n' "$version"
+# le nuage de Mistly, clair en haut et bleu en bas (sans couleur si la sortie n'est pas un terminal)
+nuage() {
+    n=0
+    while IFS= read -r ligne; do
+        n=$((n + 1))
+        if [ "$n" -le 5 ]; then c=97; elif [ "$n" -le 9 ]; then c=96; else c=36; fi
+        if [ -t 1 ]; then printf '  \033[%sm%s\033[0m\n' "$c" "$ligne"; else printf '  %s\n' "$ligne"; fi
+    done <<'NUAGE'
+            @@@@@%%##*
+          @@@@@@%%%##**+@%%%#
+         %@@@@%%%%##**++@@%%##*+
+      @@@%%%%%%%###**++@@%%%##*+=
+    @@@@@%%%%####***++=%%%###*++=-
+   %@@@%%%####****++==-####**++=-%%#*
+  #%%%%%###***++++==--:#***++==-:%#**+
+  ######***+++====--::**+++==--:##**+=-
+  ******+++===----::::====---::***+==-:
+  =++++===--::::::::::---:::::+++==-:::
+   ------::::::::::::::::::::===--:::::
+NUAGE
+}
+echo
+nuage
+printf '\n  Mistly Launcher %s\n  The Minecraft launcher, light as the mist.\n\n' "$version"
 telecharger "$url" "$temp/$archive" || erreur "download failed."
 
 # empreinte publiée avec la release : « <sha256>  <fichier> »
