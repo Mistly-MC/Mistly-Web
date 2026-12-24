@@ -16,7 +16,7 @@
 
 use super::icons;
 use super::layout::{self, DISCORD_URL, Head, Page};
-use crate::contenu::{self, Article, Avancement, Icone};
+use crate::contenu::{self, Article, Avancement, Chantier, Projet};
 use crate::format;
 use crate::i18n::Lang;
 use maud::{Markup, PreEscaped, html};
@@ -31,78 +31,125 @@ fn t<'a>(p: &Page, fr: &'a str, en: &'a str) -> &'a str {
 
 // ---------- Roadmap ----------
 
-fn icone(i: Option<Icone>) -> Markup {
-    match i {
-        Some(Icone::Android) => icons::android(),
-        Some(Icone::Apple) => icons::apple(),
-        Some(Icone::Id) => icons::id_card(),
-        Some(Icone::Bag) => icons::bag(),
-        Some(Icone::Globe) => icons::globe(),
-        Some(Icone::Sparkles) | None => icons::sparkles(),
+/// Le dessin d'un projet, en 7 × 7 pixels (`#` : plein).
+fn motif(projet: Projet) -> Markup {
+    let lignes: [&str; 7] = match projet {
+        Projet::Launcher => ["#......", "###....", "#####..", "#######", "#####..", "###....", "#......"],
+        Projet::Client => ["#######", "#.#.#.#", "#######", "#.....#", "#..#..#", "#.....#", "#######"],
+        Projet::Site => ["#######", "#.#...#", "#######", "#.....#", "#.###.#", "#.....#", "#######"],
+        Projet::Horizon => ["...#...", ".#...#.", "..###..", ".#####.", "#######", ".......", "#######"],
+        Projet::Android => ["#.....#", ".#...#.", ".#####.", "##.#.##", "#######", "#######", "......."],
+        Projet::Account => ["..###..", "..###..", "..###..", ".......", ".#####.", "#######", "#######"],
+    };
+    let mut d = String::new();
+    for (y, ligne) in lignes.iter().enumerate() {
+        for (x, _) in ligne.bytes().enumerate().filter(|(_, c)| *c == b'#') {
+            d.push_str(&format!("M{x} {y}h1v1h-1z"));
+        }
+    }
+    html! { svg.rm-motif viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" { path d=(d) {} } }
+}
+
+/// La brume en pixels où montent les blocs prévus : dense au
+/// pied du ciel, elle se dissipe vers le bas. Le
+/// tirage est fixe, la page est la même à chaque visite.
+fn brume() -> Markup {
+    const L: u32 = 60;
+    const H: u32 = 34;
+    // un bruit lissé : la moyenne de quatre tirages voisins, sur des bancs plus larges que hauts
+    let hasard = |x: u32, y: u32| {
+        let n = (x.wrapping_mul(374_761_393) ^ y.wrapping_mul(668_265_263)).wrapping_mul(1_274_126_177);
+        f64::from((n ^ (n >> 16)) & 0xffff) / 65535.0
+    };
+    let bruit = |x: u32, y: u32| {
+        let (gx, gy) = (f64::from(x) / 7.0, f64::from(y) / 3.0);
+        let (ix, iy) = (gx as u32, gy as u32);
+        let (fx, fy) = (gx.fract(), gy.fract());
+        let haut = hasard(ix, iy) * (1.0 - fx) + hasard(ix + 1, iy) * fx;
+        let bas = hasard(ix, iy + 1) * (1.0 - fx) + hasard(ix + 1, iy + 1) * fx;
+        haut * (1.0 - fy) + bas * fy
+    };
+    let mut tons = [String::new(), String::new(), String::new()];
+    for y in 0..H {
+        for x in 0..L {
+            // le banc le plus épais est au quart de la hauteur, et ses bords s'effilochent
+            let h = f64::from(y) / f64::from(H) - 0.27;
+            let densite = bruit(x, y) + 0.5 - if h < 0.0 { -3.4 * h } else { 1.25 * h };
+            let ton = match densite {
+                d if d > 0.95 => 2,
+                d if d > 0.72 => 1,
+                d if d > 0.5 => 0,
+                _ => continue,
+            };
+            tons[ton].push_str(&format!("M{x} {y}h1v1h-1z"));
+        }
+    }
+    html! {
+        svg.rm-brume viewBox=(format!("0 0 {L} {H}")) preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true" {
+            @for (i, d) in tons.iter().enumerate() { path.(format!("b{i}")) d=(d) {} }
+        }
     }
 }
 
+/// Les rangées du mur, comme des briques : deux blocs, puis trois, puis deux… La dernière rangée
+/// s'étire quand il en manque.
+fn rangees<'a>(blocs: &[&'a Chantier], mut par: usize) -> Vec<Vec<&'a Chantier>> {
+    let mut reste = blocs;
+    let mut rangs = Vec::new();
+    while !reste.is_empty() {
+        let (rang, suite) = reste.split_at(par.min(reste.len()));
+        rangs.push(rang.to_vec());
+        reste = suite;
+        par = if par == 3 { 2 } else { 3 };
+    }
+    rangs
+}
+
 pub fn roadmap(p: &Page) -> Markup {
-    // la frise, du plus ancien au plus lointain : ce qui est sorti, ce qui est en cours, la suite
-    let phases = [
-        (Avancement::Done, t(p, "Déjà sorti", "Shipped"), t(p, "Déjà entre vos mains.", "Already in your hands.")),
-        (Avancement::Progress, t(p, "Maintenant", "Now"), t(p, "Ce sur quoi on travaille en ce moment.", "What we're working on right now.")),
-        (Avancement::Planned, t(p, "Ensuite", "Next"), t(p, "La suite, étape par étape, sans date promise.", "What comes next, step by step, with no promised date.")),
+    // de haut en bas : ce qui est encore dans la brume, ce qu'on pose, ce qui est posé
+    let etages = [
+        (Avancement::Planned, t(p, "Ensuite", "Next"), t(p, "Encore dans la brume. Pas de date promise.", "Still in the mist. No promised dates."), 3),
+        (Avancement::Progress, t(p, "Maintenant", "Now"), t(p, "Les blocs qu'on pose en ce moment.", "The blocks we're placing right now."), 2),
+        (Avancement::Done, t(p, "Déjà sorti", "Shipped"), t(p, "Du plus récent au plus ancien.", "Newest first."), 3),
     ];
-    let chantiers = contenu::roadmap();
-    // chaque étape garde son numéro dans toute la frise
-    let mut numero = 0usize;
-    let phases: Vec<_> = phases
-        .into_iter()
-        .map(|(statut, titre, sous)| {
-            let etapes: Vec<_> = chantiers
-                .iter()
-                .filter(|c| c.status == statut)
-                .map(|c| {
-                    numero += 1;
-                    (numero, c)
-                })
-                .collect();
-            (statut, titre, sous, etapes)
-        })
-        .filter(|(_, _, _, etapes)| !etapes.is_empty())
-        .collect();
     let main = html! {
-        section.hero.ct-hero {
+        section.hero.ct-hero.rm-hero {
             div.col.ct-head {
-                span.label { (p.tr.nav_roadmap) }
-                h1 { (t(p, "Où va", "Where Mistly")) " " span.soft { (t(p, "Mistly.", "is heading.")) } }
-                p.sub { (t(p, "Ce qui est en cours, ce qui arrive et ce qui est déjà sorti : le launcher, Mistly Client, le site, l'app Android et Mist ID.", "What's in progress, what's coming and what has shipped: the launcher, Mistly Client, the website, the Android app and Mist ID.")) }
+                h1 { (t(p, "Mistly se construit bloc par bloc", "Mistly is built block by block")) }
+                p.sub { (t(p, "En bas, ce qui est déjà sorti. En haut, dans la brume, ce qui arrive.", "At the bottom, what has shipped. At the top, in the mist, what comes next.")) }
                 div.ct-ctas {
                     a.btn.play href="/patch-notes" { (icons::notes()) span { (p.tr.nav_patch_notes) } }
                     a.btn href=(DISCORD_URL) target="_blank" rel="noopener" { (icons::discord()) span { (t(p, "Proposer une idée", "Suggest an idea")) } }
                 }
             }
         }
-        section.blk {
+        section.blk.rm {
             div.col {
-                div.rm-tl {
-                    @for (statut, titre, sous, etapes) in &phases {
-                        div.rm-phase.(statut.slug()) {
-                            div.rm-phase-head {
-                                span.rm-dot {}
+                @for (statut, titre, sous, par) in etages {
+                    @let mut blocs: Vec<&Chantier> = contenu::roadmap().iter().filter(|c| c.status == statut).collect();
+                    // les plus lointains en haut, puis les plus récents
+                    @let () = blocs.reverse();
+                    @if !blocs.is_empty() {
+                        div.rm-etage.(statut.slug()) #(statut.slug()) {
+                            @if statut == Avancement::Planned { (brume()) }
+                            header.rm-titre {
                                 h2 { (titre) }
-                                span.rm-sub { (sous) }
+                                p { (sous) }
                             }
-                            @for (n, c) in etapes {
-                                div.rm-step.(statut.slug()).(c.project.slug()).big[c.icon.is_some()] {
-                                    span.rm-node {
-                                        @if let Some(i) = c.icon { (icone(Some(i))) }
-                                        @else if *statut == Avancement::Done { (icons::check()) }
-                                    }
-                                    div.rm-body {
-                                        div.rm-tags {
-                                            span.rm-num { (t(p, "Étape ", "Step ")) (format!("{n:02}")) }
-                                            span.rm-proj.(c.project.slug()) { (c.project.nom()) }
-                                            @if let Some(v) = &c.version { span.rm-ver { "v" (v) } }
+                            div.rm-mur {
+                                @for rang in rangees(&blocs, par) {
+                                    div.rm-rang.(format!("n{}", rang.len())) {
+                                        @for c in rang {
+                                            article.rm-bloc.(c.project.slug()) {
+                                                div.rm-qui {
+                                                    (motif(c.project))
+                                                    span { (c.project.nom()) }
+                                                    @if let Some(v) = &c.version { span.rm-ver { (v) } }
+                                                }
+                                                h3 { (c.titre(p.lang)) }
+                                                p { (c.description(p.lang)) }
+                                            }
                                         }
-                                        h3 { (c.titre(p.lang)) }
-                                        p { (c.description(p.lang)) }
                                     }
                                 }
                             }
@@ -110,7 +157,7 @@ pub fn roadmap(p: &Page) -> Markup {
                     }
                 }
                 p.ct-note {
-                    (t(p, "La roadmap donne une direction, pas des dates : l'ordre peut changer. Ce qui sort est détaillé dans les ", "The roadmap gives a direction, not dates: the order can change. What ships is detailed in the "))
+                    (t(p, "L'ordre peut changer. Ce qui sort est détaillé dans les ", "The order can change. What ships is detailed in the "))
                     a href="/patch-notes" { (p.tr.nav_patch_notes) } "."
                 }
             }

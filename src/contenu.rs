@@ -15,7 +15,6 @@
 //!
 //! - `content/roadmap.toml` : une entrée `[[item]]` par chantier (`status` = `done`, `progress` ou
 //!   `planned`, `project`, `title_fr`, `title_en`, `desc_fr`, `desc_en`, `version` facultative).
-//!   `icon` (facultative) met l'étape en avant dans la frise, avec son icône.
 //! - `content/articles/<fr|en>/<slug>.md` : un article, avec un en-tête TOML entre `+++`
 //!   (`title`, `description`, `date` au format AAAA-MM-JJ, `tag` facultatif). Le même nom de
 //!   fichier dans les deux dossiers, c'est le même article traduit ; s'il manque dans une langue,
@@ -88,18 +87,6 @@ impl Projet {
     }
 }
 
-/// Icône d'un chantier mis en avant (`icon` dans `roadmap.toml`).
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Icone {
-    Android,
-    Apple,
-    Id,
-    Bag,
-    Sparkles,
-    Globe,
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chantier {
@@ -110,8 +97,6 @@ pub struct Chantier {
     desc_fr: String,
     desc_en: String,
     pub version: Option<String>,
-    /// Étape mise en avant dans la frise, avec cette icône
-    pub icon: Option<Icone>,
 }
 
 impl Chantier {
