@@ -62,6 +62,8 @@ pub const CATALOGUE: &[Cosmetique] = &[
     Cosmetique { id: "misty_elytra", nom: "Mistly Elytra", place: Place::Dos, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "early_cape", nom: "Early player cape", place: Place::Dos, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "team_cape", nom: "Mistly Team cape", place: Place::Dos, regle_par_defaut: Regle::Team },
+    // partenariat : donnée pour de bon à qui rejoint le serveur (voir PARTENAIRES)
+    Cosmetique { id: "shattered_cape", nom: "Shattered SMP cape", place: Place::Dos, regle_par_defaut: Regle::Granted },
     Cosmetique { id: "cloudly", nom: "Cloudly (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "bunny", nom: "Bunny ears (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "christmas_hat", nom: "Christmas hat (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
@@ -73,6 +75,10 @@ pub const CATALOGUE: &[Cosmetique] = &[
     Cosmetique { id: "angel_wings", nom: "Angel wings", place: Place::Ailes, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "minime", nom: "Minime (pet)", place: Place::Familier, regle_par_defaut: Regle::Everyone },
 ];
+
+/// Serveurs partenaires : le réseau (domaine sans sous-domaine ni port, voir `client::reseau`) et le
+/// cosmétique que gagne un compte qui y joue avec Mistly Client.
+const PARTENAIRES: &[(&str, &str)] = &[("shatteredsmp.net", "shattered_cape")];
 
 pub fn cosmetique(id: &str) -> Option<&'static Cosmetique> {
     CATALOGUE.iter().find(|c| c.id == id)
@@ -352,6 +358,21 @@ impl Registre {
         }
     }
 
+    /// Ce compte joue sur ce réseau : si c'est celui d'un partenaire, son cosmétique lui est donné
+    /// pour de bon (il le garde en quittant le serveur). Rend l'identifiant s'il vient de l'obtenir.
+    /// Ce que l'équipe a retiré à la main reste retiré.
+    pub fn rejoint(&self, uuid: &str, reseau: &str) -> Option<&'static str> {
+        let (_, id) = PARTENAIRES.iter().find(|(r, _)| *r == reseau)?;
+        let mut base = self.base.lock().unwrap();
+        let f = base.players.get_mut(uuid)?;
+        if f.banned || f.revoked.contains(*id) || !f.granted.insert(id.to_string()) {
+            return None;
+        }
+        drop(base);
+        self.sale.store(true, Ordering::Relaxed);
+        Some(id)
+    }
+
     pub fn banni(&self, uuid: &str) -> bool {
         self.base.lock().unwrap().players.get(uuid).is_some_and(|f| f.banned)
     }
@@ -580,6 +601,38 @@ mod tests {
             b.cosmetics.insert("team_cape".into(), Regle::Off);
         });
         assert!(!r.peut_porter(ALEX, "team_cape"));
+    }
+
+    #[test]
+    fn cape_shattered_en_rejoignant() {
+        let r = registre(Some(0));
+        r.connexion(ALEX, "Alex");
+        assert!(!r.peut_porter(ALEX, "shattered_cape"));
+        // un autre serveur, ou aucun, ne donne rien
+        assert_eq!(r.rejoint(ALEX, "hypixel.net"), None);
+        assert_eq!(r.rejoint(ALEX, ""), None);
+        assert!(!r.peut_porter(ALEX, "shattered_cape"));
+        // une seule fois, et gardée ensuite
+        assert_eq!(r.rejoint(ALEX, "shatteredsmp.net"), Some("shattered_cape"));
+        assert_eq!(r.rejoint(ALEX, "shatteredsmp.net"), None);
+        assert!(r.peut_porter(ALEX, "shattered_cape"));
+        assert!(r.permis(ALEX).contains(&"shattered_cape"));
+        // retirée par l'équipe : rejoindre le serveur ne la rend pas
+        r.modifier("retirer", |b| {
+            let f = b.players.get_mut(ALEX).unwrap();
+            f.granted.remove("shattered_cape");
+            f.revoked.insert("shattered_cape".into());
+        });
+        assert_eq!(r.rejoint(ALEX, "shatteredsmp.net"), None);
+        assert!(!r.peut_porter(ALEX, "shattered_cape"));
+    }
+
+    #[test]
+    fn partenaires_dans_le_catalogue() {
+        for (reseau, id) in PARTENAIRES {
+            assert!(cosmetique(id).is_some(), "{id}");
+            assert_eq!(crate::client::reseau(reseau), *reseau);
+        }
     }
 
     #[test]

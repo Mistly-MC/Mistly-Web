@@ -157,6 +157,7 @@ traductions! {
     pub pn_project: String,
     pub os_soon: String,
     pub os_macos_p: String,
+    pub os_macos_ok: String,
     pub os_linux_p: String,
     pub dlx_title: String,
     pub dlx_sub: String,

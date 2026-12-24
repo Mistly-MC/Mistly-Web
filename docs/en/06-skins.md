@@ -36,7 +36,7 @@ You can wear two capes at once, one of each kind. Each tile says which one it is
 
 | Category | What you find there |
 |---|---|
-| Capes | The Mistly cape, the Early player cape, and the Mistly Team cape (for the team only) |
+| Capes | The Mistly cape, the Early player cape, the Mistly Team cape (for the team only), and the Shattered SMP cape, which you unlock for good by joining `shatteredsmp.net` with Mistly Client |
 | Wings | The Mist Wings, whose colours you choose |
 | Hats | Cloudly (a little cloud over your head), the bunny ears, the Christmas hat and the witch hat |
 | Tags | The style of your name above your head: **Classic** or **Cloud** |

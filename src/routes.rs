@@ -102,9 +102,11 @@ pub async fn index(
     let installateur_linux = fichier_a_telecharger(&state, Kind::SetupLinux).await;
     // le MSI seulement s'il est publié (sinon /download/msi donnerait le .exe)
     let msi = fichier_a_telecharger(&state, Kind::SetupMsi).await.filter(|(_, a)| Kind::SetupMsi.matches(&a.name));
+    // macOS : « bientôt » tant que rien n'est publié
+    let macos = fichier_a_telecharger(&state, Kind::SetupMacos).await;
     let mut res = html_response(
         StatusCode::OK,
-        home::render(&p, latest, [installateur.as_ref(), installateur_linux.as_ref(), msi.as_ref()], downloads, linux),
+        home::render(&p, latest, [installateur.as_ref(), installateur_linux.as_ref(), msi.as_ref(), macos.as_ref()], downloads, linux),
         lang,
         remember,
     );
@@ -541,9 +543,10 @@ pub async fn player(
 /// repo Mistly-Installer (`Mistly-Setup-<version>.exe`, `Mistly-Setup-<version>-linux-x86_64.tar.gz`,
 /// publiés à part) ; s'ils sont indisponibles, l'installateur Windows joint aux releases du
 /// launcher, ou (Linux) l'archive du launcher. Le MSI (`Mistly-Setup-<version>.msi`) vient seulement
-/// du repo Mistly-Installer ; sans lui, l'installateur .exe. Le reste vient des releases du launcher.
+/// du repo Mistly-Installer ; sans lui, l'installateur .exe. macOS : l'installateur, sinon l'image
+/// disque du launcher. Le reste vient des releases du launcher.
 pub async fn fichier_a_telecharger(state: &AppState, kind: Kind) -> Option<(String, github::Asset)> {
-    if matches!(kind, Kind::Setup | Kind::SetupLinux | Kind::SetupMsi) {
+    if matches!(kind, Kind::Setup | Kind::SetupLinux | Kind::SetupMsi | Kind::SetupMacos) {
         let installateurs = state.installer_releases.releases().await;
         if let Some(t) = installateurs
             .as_deref()
@@ -555,6 +558,7 @@ pub async fn fichier_a_telecharger(state: &AppState, kind: Kind) -> Option<(Stri
     }
     let kind = match kind {
         Kind::SetupLinux => Kind::Linux,
+        Kind::SetupMacos => Kind::MacosDmg,
         Kind::SetupMsi => return Box::pin(fichier_a_telecharger(state, Kind::Setup)).await,
         k => k,
     };
@@ -722,6 +726,7 @@ fn canaux(liste: &[github::Release]) -> serde_json::Value {
             "date": r.published_at,
             "windows": fichier(Kind::Portable),
             "linux": fichier(Kind::Linux),
+            "macos": fichier(Kind::Macos),
         }))
     };
     let publiees = || liste.iter().filter(|r| !r.draft);
@@ -757,7 +762,7 @@ fn version_plus_recente(a: &str, b: &str) -> bool {
     cle(a) > cle(b)
 }
 
-/// `/download/setup`, `/download/msi`, `/download/portable` et `/download/linux` : le fichier de la dernière version, dans l'ordre
+/// `/download/setup`, `/download/msi`, `/download/portable`, `/download/linux` et `/download/macos` : le fichier de la dernière version, dans l'ordre
 /// 1. la copie sur le serveur (voir `miroir`) ;
 /// 2. sinon, le fichier relayé depuis GitHub (l'utilisateur reste sur le domaine du site) ;
 /// 3. sinon, une redirection vers GitHub : un téléchargement ne finit jamais sur une erreur.
@@ -1235,6 +1240,13 @@ mod tests_canaux {
         assert_eq!(c["beta"]["version"], "0.5.2-beta.1");
         assert_eq!(c["dev"]["version"], "0.5.2-dev.7");
         assert_eq!(c["dev"]["windows"]["url"], "https://x/Misty-0.5.2-dev.7.zip");
+        // une release sans version macOS le dit, et l'installateur macOS prend la bonne archive
+        assert!(c["dev"]["macos"].is_null());
+        let mut mac = release("0.5.4", false, "Misty-0.5.4.zip");
+        for nom in ["Misty-0.5.4-macos-universal.dmg", "Misty-0.5.4-macos-universal.tar.gz"] {
+            mac.assets.push(release("", false, nom).assets.remove(0));
+        }
+        assert_eq!(canaux(&[mac])["release"]["macos"]["url"], "https://x/Misty-0.5.4-macos-universal.tar.gz");
         // une bêta plus ancienne que la version principale : le canal bêta prend la principale
         let c = canaux(&liste[2..]);
         assert_eq!(c["beta"]["version"], "0.5.1");

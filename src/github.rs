@@ -85,6 +85,14 @@ pub enum Kind {
     /// L'installateur Windows en paquet MSI (repo Mistly-Installer, depuis 1.3.0) :
     /// `Mistly-Setup-<version>.msi` ou `Mistly-Setup.msi`
     SetupMsi,
+    /// `Misty-<version>-macos-universal.tar.gz` (depuis 0.5.4) : ce qu'installent l'installateur
+    /// macOS et la mise à jour automatique
+    Macos,
+    /// `Misty-<version>-macos-universal.dmg` : la même application, à glisser dans Applications
+    MacosDmg,
+    /// L'installateur macOS (repo Mistly-Installer, depuis 1.4.0) :
+    /// `Mistly-Setup-<version>-macos-universal.dmg` ou `Mistly-Setup-macos-universal.dmg`
+    SetupMacos,
 }
 
 impl Kind {
@@ -94,6 +102,7 @@ impl Kind {
             "portable" => Some(Kind::Portable),
             "linux" => Some(Kind::Linux),
             "msi" => Some(Kind::SetupMsi),
+            "macos" => Some(Kind::SetupMacos),
             _ => None,
         }
     }
@@ -117,6 +126,11 @@ impl Kind {
             }
             Kind::SetupLinux => f.starts_with("mistly-setup-") && f.ends_with("-linux-x86_64.tar.gz"),
             Kind::SetupMsi => f.starts_with("mistly-setup") && f.ends_with(".msi"),
+            Kind::Macos | Kind::MacosDmg => {
+                let fin = if self == Kind::Macos { "-macos-universal.tar.gz" } else { "-macos-universal.dmg" };
+                (f.starts_with("misty-") || f.starts_with("mistly-")) && !f.starts_with("misty-setup") && !f.starts_with("mistly-setup") && f.ends_with(fin)
+            }
+            Kind::SetupMacos => f.starts_with("mistly-setup-") && f.ends_with("-macos-universal.dmg"),
         }
     }
 }
@@ -294,7 +308,7 @@ impl GitHub {
                 match self.copie {
                     Copie::Aucune => {}
                     Copie::Launcher => {
-                        let fichiers = [Kind::Setup, Kind::Portable, Kind::Linux].into_iter().filter_map(|k| r.asset(k)).collect();
+                        let fichiers = [Kind::Setup, Kind::Portable, Kind::Linux, Kind::Macos].into_iter().filter_map(|k| r.asset(k)).collect();
                         self.miroir.synchroniser(fichiers).await;
                     }
                     Copie::Tout => self.miroir.synchroniser(r.assets.iter().collect()).await,
@@ -616,6 +630,15 @@ mod tests {
         assert!(Kind::SetupLinux.matches("Mistly-Setup-1.1.0-linux-x86_64.tar.gz"));
         assert!(Kind::SetupLinux.matches("Mistly-Setup-linux-x86_64.tar.gz"));
         assert!(!Kind::SetupLinux.matches("Mistly-Setup-1.1.0.exe"));
+        assert!(Kind::SetupMacos.matches("Mistly-Setup-1.4.0-macos-universal.dmg"));
+        assert!(Kind::SetupMacos.matches("Mistly-Setup-macos-universal.dmg"));
+        assert!(!Kind::SetupMacos.matches("Misty-0.5.4-macos-universal.dmg"));
+        assert!(Kind::Macos.matches("Misty-0.5.4-macos-universal.tar.gz"));
+        assert!(!Kind::Macos.matches("Misty-0.5.4-macos-universal.dmg"));
+        assert!(!Kind::Macos.matches("Misty-0.5.4-linux-x86_64.tar.gz"));
+        assert!(Kind::MacosDmg.matches("Misty-0.5.4-macos-universal.dmg"));
+        assert!(!Kind::MacosDmg.matches("Mistly-Setup-1.4.0-macos-universal.dmg"));
+        assert!(!Kind::MacosDmg.matches("Misty-0.5.4-macos-universal.dmg.minisig"));
         assert!(!Kind::Setup.matches("Mistly-Setup-1.1.0-linux-x86_64.tar.gz"));
         assert!(!Kind::Portable.matches("Misty-0.4.0-linux-x86_64.tar.gz"));
         assert!(!Kind::Portable.matches("Misty-0.4.0.zip.minisig"));

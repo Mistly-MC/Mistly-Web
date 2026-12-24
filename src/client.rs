@@ -353,6 +353,8 @@ impl Client {
         let cosmetique = if registre.peut_porter(&uuid, cosmetique) { cosmetique } else { "" };
         let chapeau = if registre.peut_porter(&uuid, chapeau) { chapeau } else { "" };
         registre.vu(&uuid);
+        // un serveur partenaire donne sa cape à qui y joue
+        registre.rejoint(&uuid, &reseau(&lieu.serveur));
         let mut joueurs = self.joueurs.lock().unwrap();
         if joueurs.len() > MAX_JETONS {
             joueurs.retain(|_, j| j.vu.elapsed() < EN_LIGNE);
@@ -1114,6 +1116,22 @@ mod tests {
 
         c.quitte(ALEX);
         assert!(c.en_ligne(&[ALEX.to_string()]).is_empty());
+    }
+
+    #[test]
+    fn cape_du_serveur_partenaire() {
+        let c = Client::new();
+        let r = registre();
+        r.connexion(ALEX, "Alex");
+        let joue = |corps: Value| c.signe_tenue(&r, ALEX.to_string(), (cosmetique_connu(corps["cosmetic"].as_str()), ""), Extras::default(), String::new(), Lieu::depuis(&corps));
+        joue(json!({ "cosmetic": "shattered_cape", "server": "play.hypixel.net", "activity": "server" }));
+        assert_eq!(c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"]["cosmetic"], "");
+        // l'adresse telle qu'elle est tapée : majuscules, sous-domaine et port compris
+        joue(json!({ "server": "Play.ShatteredSMP.net:25565", "activity": "server" }));
+        assert!(r.peut_porter(ALEX, "shattered_cape"));
+        // gardée ensuite, où que l'on joue
+        joue(json!({ "cosmetic": "shattered_cape", "activity": "singleplayer" }));
+        assert_eq!(c.en_ligne(&[ALEX.to_string()])["ec561538-f3fd-461d-aff5-086b22154bce"]["cosmetic"], "shattered_cape");
     }
 
     #[test]

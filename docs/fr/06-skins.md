@@ -36,7 +36,7 @@ Tu peux porter deux capes à la fois, une de chaque sorte. Chaque case dit laque
 
 | Catégorie | Ce que tu y trouves |
 |---|---|
-| Capes | La cape Mistly, la cape early player, et la cape Mistly Team (réservée à l'équipe) |
+| Capes | La cape Mistly, la cape early player, la cape Mistly Team (réservée à l'équipe), et la cape Shattered SMP, que tu débloques pour de bon en rejoignant `shatteredsmp.net` avec Mistly Client |
 | Ailes | Les ailes de brume, dont tu choisis les couleurs |
 | Chapeaux | Cloudly (un petit nuage au-dessus de ta tête), les oreilles de lapin, le bonnet de Noël et le chapeau de sorcière |
 | Tags | Le style de ton pseudo au-dessus de ta tête : **Classique** ou **Nuage** |

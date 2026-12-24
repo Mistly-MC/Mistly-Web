@@ -26,7 +26,7 @@ const LOADERS: [&str; 6] = ["Forge", "NeoForge", "Fabric", "Quilt", "OptiFine", 
 const PARTENAIRES: [(&str, &str, &str); 4] = [
     ("Lua Studio", "lua-studio", "https://discord.gg/nkk3VEBpzD"),
     ("CyberCookie", "cybercookie", "https://cybercookie.party"),
-    ("Orion Studio", "orion-studio", "https://discord.gg/uwhPWkupbK"),
+    ("Orion Studios", "orion-studio", "https://discord.gg/uwhPWkupbK"),
     ("Shattered SMP", "shattered-smp", "https://discord.gg/MVcdjxbhqV"),
 ];
 
@@ -34,12 +34,12 @@ const PARTENAIRES: [(&str, &str, &str); 4] = [
 /// recommandée) ; sinon Windows.
 /// `installateurs` : ce que téléchargent les boutons Installer (Windows) et Linux, avec le tag de
 /// leur release (Linux : l'installateur, ou l'archive du launcher s'il n'est pas publié), puis le
-/// paquet MSI de l'installateur Windows s'il est publié.
-pub fn render(p: &Page, latest: Option<&Release>, installateurs: [Option<&(String, Asset)>; 3], downloads: u64, linux: bool) -> Markup {
+/// paquet MSI de l'installateur Windows et la version macOS, s'ils sont publiés.
+pub fn render(p: &Page, latest: Option<&Release>, installateurs: [Option<&(String, Asset)>; 4], downloads: u64, linux: bool) -> Markup {
     let tr = p.tr;
     let msi = installateurs[2].is_some();
     let main = html! {
-        (hero(p, linux, msi))
+        (hero(p, linux, msi, installateurs[3].is_some()))
         (chiffres(p, latest, downloads))
         (rayures())
         section.blk #features {
@@ -117,7 +117,7 @@ fn bouton_principal(p: &Page, linux: bool, msi: bool) -> Markup {
     }
 }
 
-fn hero(p: &Page, linux: bool, msi: bool) -> Markup {
+fn hero(p: &Page, linux: bool, msi: bool, macos: bool) -> Markup {
     let tr = p.tr;
     html! {
         section.hero {
@@ -135,7 +135,11 @@ fn hero(p: &Page, linux: bool, msi: bool) -> Markup {
                     } @else {
                         a.btn href="/download/linux" title=(tr.os_linux_p) { (icons::linux()) "Linux" }
                     }
-                    span.btn.os-soon aria-disabled="true" title=(tr.os_macos_p) { (icons::apple()) "macOS" span.badge { (tr.os_soon) } }
+                    @if macos {
+                        a.btn href="/download/macos" title=(tr.os_macos_ok) { (icons::apple()) "macOS" }
+                    } @else {
+                        span.btn.os-soon aria-disabled="true" title=(tr.os_macos_p) { (icons::apple()) "macOS" span.badge { (tr.os_soon) } }
+                    }
                 }
             }
             // Le launcher, dans un cadre posé sur le paysage : on peut cliquer ses onglets
@@ -392,7 +396,7 @@ fn horizon(p: &Page) -> Markup {
     }
 }
 
-fn download(p: &Page, latest: Option<&Release>, [installateur, installateur_linux, msi]: [Option<&(String, Asset)>; 3], linux: bool) -> Markup {
+fn download(p: &Page, latest: Option<&Release>, [installateur, installateur_linux, msi, macos]: [Option<&(String, Asset)>; 4], linux: bool) -> Markup {
     let tr = p.tr;
     let meta = |kind: Kind| -> Option<String> {
         let r = latest?;
@@ -437,9 +441,17 @@ fn download(p: &Page, latest: Option<&Release>, [installateur, installateur_linu
                         @if let Some(m) = meta(Kind::Portable) { span.m { (m) " · .zip" } }
                     }
                     @if !linux { (carte_linux) }
-                    div.dl-card.soon aria-disabled="true" {
-                        span.top { (icons::apple()) "macOS" span.badge { (tr.os_soon) } }
-                        span.txt { (tr.os_macos_p) }
+                    @if let Some((tag, a)) = macos {
+                        a.dl-card href="/download/macos" {
+                            span.top { (icons::apple()) "macOS" }
+                            span.txt { (tr.os_macos_ok) }
+                            span.m { (tag) " · " (format::size(tr, a.size)) " · .dmg" }
+                        }
+                    } @else {
+                        div.dl-card.soon aria-disabled="true" {
+                            span.top { (icons::apple()) "macOS" span.badge { (tr.os_soon) } }
+                            span.txt { (tr.os_macos_p) }
+                        }
                     }
                     a.dl-card href="/patch-notes" {
                         span.top { (icons::notes()) (tr.notes_t) }
