@@ -1007,7 +1007,7 @@
     // exportée en public/assets/capes/early.png). Les vignettes et la cape portée se redessinent
     // quand elle est chargée.
     const versionSite = new URL(document.querySelector('script[src*="site.js"]').src).searchParams.get("v") || "";
-    // Skin de l'aperçu sans pseudo : le skin de démonstration de Mistly, une couleur par face (public/assets/skins/mannequin.png)
+    // Skin de l'aperçu sans pseudo : la mascotte de Mistly (public/assets/skins/mannequin.png)
     const SKIN_DEFAUT = `/assets/skins/mannequin.png?v=${versionSite}`;
     const early = document.createElement("canvas");
     early.width = 64; early.height = 32;
