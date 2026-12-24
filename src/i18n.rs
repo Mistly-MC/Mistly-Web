@@ -313,6 +313,7 @@ traductions! {
     pub notes_p: String,
     pub github_t: String,
     pub github_p: String,
+    pub partners_title: String,
     pub faq_label: String,
     pub faq_title: String,
     pub q1: String,

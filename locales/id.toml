@@ -189,6 +189,7 @@ notes_p = "Semua perubahan antarversi, di halamannya sendiri."
 github_t = "Semua versi"
 github_p = "Versi lama dan file-filenya, di GitHub."
 
+partners_title = "Mitra kami"
 faq_label = "FAQ"
 faq_title = "Pertanyaan umum"
 q1 = "Apakah Mistly gratis?"

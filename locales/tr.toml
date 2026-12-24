@@ -189,6 +189,7 @@ notes_p = "Sürümler arasında değişen her şey, kendi sayfasında."
 github_t = "Tüm sürümler"
 github_p = "Eski sürümler ve dosyaları, GitHub'da."
 
+partners_title = "Ortaklarımız"
 faq_label = "SSS"
 faq_title = "Sık sorulan sorular"
 q1 = "Mistly ücretsiz mi?"

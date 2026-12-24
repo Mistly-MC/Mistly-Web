@@ -189,6 +189,7 @@ notes_p = "バージョンごとの変更点を、専用ページで。"
 github_t = "すべてのバージョン"
 github_p = "過去のバージョンとそのファイルは GitHub で。"
 
+partners_title = "パートナー"
 faq_label = "よくある質問"
 faq_title = "よくある質問"
 q1 = "Mistly は無料ですか？"

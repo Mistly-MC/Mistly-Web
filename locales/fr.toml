@@ -189,6 +189,7 @@ notes_p = "Tout ce qui change d'une version à l'autre, sur une page dédiée."
 github_t = "Toutes les versions"
 github_p = "Les anciennes versions et leurs fichiers, sur GitHub."
 
+partners_title = "Nos partenaires"
 faq_label = "FAQ"
 faq_title = "Questions fréquentes"
 q1 = "Mistly est-il gratuit ?"

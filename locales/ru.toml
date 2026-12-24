@@ -189,6 +189,7 @@ notes_p = "Всё, что меняется от версии к версии, н
 github_t = "Все версии"
 github_p = "Старые версии и их файлы на GitHub."
 
+partners_title = "Наши партнёры"
 faq_label = "FAQ"
 faq_title = "Частые вопросы"
 q1 = "Mistly бесплатный?"

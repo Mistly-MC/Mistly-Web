@@ -22,6 +22,14 @@ use maud::{Markup, html};
 /// Mod loaders proposés par le launcher.
 const LOADERS: [&str; 6] = ["Forge", "NeoForge", "Fabric", "Quilt", "OptiFine", "LiteLoader"];
 
+/// Partenaires de Mistly : nom, logo (public/assets/partners/<logo>.webp, carré) et lien, facultatif.
+const PARTENAIRES: [(&str, &str, Option<&str>); 4] = [
+    ("Lua Studio", "lua-studio", None),
+    ("CyberCookie", "cybercookie", None),
+    ("Orion Studio", "orion-studio", None),
+    ("Shattered SMP", "shattered-smp", None),
+];
+
 /// `linux` : le visiteur est sous Linux, la version Linux passe devant (bouton blanc, carte
 /// recommandée) ; sinon Windows.
 /// `installateurs` : ce que téléchargent les boutons Installer (Windows) et Linux, avec le tag de
@@ -53,6 +61,8 @@ pub fn render(p: &Page, latest: Option<&Release>, installateurs: [Option<&(Strin
         (horizon(p))
         (rayures())
         (download(p, latest, installateurs, linux))
+        (rayures())
+        (partenaires(p))
         (rayures())
         (faq(p))
         (appel(p, linux, msi))
@@ -472,6 +482,32 @@ fn installation_cli(p: &Page, linux: bool) -> Markup {
     }
 }
 
+/// Les partenaires de Mistly, une case par logo (cliquable si on a leur lien).
+fn partenaires(p: &Page) -> Markup {
+    let carte = |nom: &str, logo: &str| {
+        html! {
+            img src=(format!("/assets/partners/{logo}.webp")) alt="" width="64" height="64" loading="lazy";
+            h3 { (nom) }
+        }
+    };
+    html! {
+        section.blk #partners {
+            div.col {
+                (titre(&p.tr.partners_title, Some(PARTENAIRES.len())))
+                div.cells.c4.partners {
+                    @for (nom, logo, lien) in PARTENAIRES {
+                        @if let Some(url) = lien {
+                            a.cell href=(url) target="_blank" rel="noopener" { (carte(nom, logo)) }
+                        } @else {
+                            div.cell { (carte(nom, logo)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 fn faq(p: &Page) -> Markup {
     let tr = p.tr;
     let qa = [
@@ -498,6 +534,15 @@ fn faq(p: &Page) -> Markup {
 
 #[cfg(test)]
 mod tests {
+    /// Chaque partenaire a son logo.
+    #[test]
+    fn logos_partenaires() {
+        for (nom, logo, _) in super::PARTENAIRES {
+            let f = format!("{}/public/assets/partners/{logo}.webp", env!("CARGO_MANIFEST_DIR"));
+            assert!(std::path::Path::new(&f).exists(), "logo manquant pour {nom}");
+        }
+    }
+
     /// Chaque capture PNG a sa copie WebP (celle que montre l'accueil) : voir le README.
     #[test]
     fn captures_webp() {

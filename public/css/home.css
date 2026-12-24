@@ -60,6 +60,12 @@
 .blk>.col::before{left:-6px}
 .blk>.col::after{right:-6px}
 
+/* ---------- Partenaires : une case par logo ---------- */
+.partners .cell{display:flex;align-items:center;gap:16px}
+.partners img{flex:none;width:64px;height:64px;object-fit:contain}
+.partners h3{margin:0;font-size:16px}
+.partners a.cell:hover,.partners a.cell:focus-visible{background:rgb(var(--fg-rgb) / .04)}
+
 /* ---------- Dernier appel, sur un fond ASCII ---------- */
 .final-cta .col{padding:0}
 .cta-box{position:relative;border-top:1px solid var(--line);min-height:380px;display:grid;place-items:center;
