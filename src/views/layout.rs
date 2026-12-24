@@ -43,6 +43,8 @@ static VERIFS: LazyLock<(Option<String>, Option<String>, Option<String>)> = Lazy
 pub const SCRIPT_TETE: &str = "document.documentElement.classList.add('js');try{var m=document.cookie.match(/(?:^|; )mistly-theme=(light|dark)/),t=m?m[1]:localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}try{var q=new URLSearchParams(location.search).get('season'),mo=new Date().getMonth(),s=q||(mo===11?'xmas':mo===9?'halloween':'');if(!q&&s&&localStorage.getItem('season-off')===s){document.documentElement.dataset.seasonOff=s;s=''}if(s==='xmas'||s==='halloween')document.documentElement.dataset.season=s}catch(e){}";
 
 pub const DISCORD_URL: &str = "https://discord.mistly.cc";
+/// Lien « Jobs » du bas de page.
+pub const JOBS_URL: &str = "https://www.youtube.com/watch?v=xvFZjo5PgG0";
 /// Adresse e-mail de contact de Mistly.
 pub const CONTACT_EMAIL: &str = "hi@mistly.cc";
 /// L'invitation Discord vers laquelle renvoie `discord.mistly.cc`.
@@ -606,6 +608,7 @@ fn footer(p: &Page) -> Markup {
                             li { a href=(p.lien("/report-bug")) { (if p.lang == Lang::Fr { "Signaler un bug" } else { "Report a bug" }) } }
                             li { a href=(p.lien("/articles")) { (tr.nav_blog) } }
                             li { a href=(p.lien("/brand")) { (tr.nav_brand) } }
+                            li { a href=(JOBS_URL) target="_blank" rel="noopener" { "Jobs" (icons::external()) } }
                         }
                     }
                     div {
