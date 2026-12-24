@@ -17,25 +17,45 @@ Mistly ne propose que les loaders qui existent pour la version choisie. NeoForge
 | Message | Que faire |
 |---|---|
 | *… n'a pas de version compatible avec …* | Le mod n'existe pas pour cette version et ce loader. Essaie une autre version de Minecraft ou un autre loader. |
-| *L'auteur de … n'autorise pas le téléchargement depuis d'autres applications que CurseForge* | Télécharge le fichier depuis sa page CurseForge et place-le dans le dossier indiqué. |
+| *… ne peuvent être téléchargés que depuis le site de CurseForge* | Mistly ouvre les pages et range les fichiers dans le profil tout seul. Voir [Téléchargements manuels](/docs/modpacks#téléchargements-manuels). |
 | *Choisis un mod loader (Fabric, Forge…) pour installer des mods* | Le profil est en Vanilla ou OptiFine. Crée un profil avec un mod loader. |
 | *Shaders non pris en charge* | Utilise un profil OptiFine, ou installe Iris (Fabric, NeoForge) ou Oculus (Forge). |
 
 ## Le jeu ne démarre pas ou plante
 
-1. Regarde l'erreur affichée dans Mistly (*Échec du lancement*, *Échec du téléchargement*…).
-2. Ouvre la [console](/docs/console) (la tuile **Logs**) : elle s'ouvre toute seule après un plantage. Filtre sur **Erreurs** pour trouver la ligne qui compte.
-3. Pour les fichiers complets, lis `logs\latest.log`, ou le fichier le plus récent de `crash-reports\`. Voir [Fichiers et dossiers](/docs/files-and-folders#les-journaux-du-jeu).
-4. Si tu utilises beaucoup de mods, augmente la mémoire dans les [Paramètres](/docs/settings).
-5. Désactive un par un les derniers mods ajoutés, depuis l'onglet **Contenu** du profil.
+Après un plantage, la fenêtre **Le jeu a planté** dit ce qui s'est passé quand Mistly reconnaît la cause : mods incompatibles ou manquants, mod fait pour une autre version, même mod en double, pas assez de mémoire, pilotes graphiques… Elle propose alors ce qui peut régler le problème, par exemple :
+
+- **Désactiver** le mod en cause, ou **Changer sa version** ;
+- **Passer à Minecraft …** quand un mod demande une autre version ;
+- **Désactiver le pack d'optimisation** ou **Désactiver Mistly Client**, pour voir si le problème vient de là.
+
+Si cela ne suffit pas :
+
+1. Ouvre la [console](/docs/console) et filtre sur **Erreurs** pour trouver la ligne qui compte.
+2. Pour les fichiers complets, lis `logs\latest.log`, ou le fichier le plus récent de `crash-reports\`. Voir [Fichiers et dossiers](/docs/files-and-folders#les-journaux-du-jeu).
+3. Si tu utilises beaucoup de mods, augmente la mémoire dans les [Paramètres](/docs/settings#jeu).
+4. Désactive un par un les derniers mods ajoutés, depuis la page du profil.
+5. Si la carte graphique a cessé de répondre, mets à jour ses pilotes depuis le site de NVIDIA, AMD ou Intel et redémarre le PC.
+
+## Pas assez de place sur le disque
+
+Mistly arrête le téléchargement et supprime le fichier incomplet. Libère de la place avec **Paramètres → Téléchargements → Gérer le stockage**, puis réessaie.
+
+## Mistly Client ou une mise à jour ne se télécharge pas
+
+Regarde [status.mistly.cc](https://status.mistly.cc). Si tout y fonctionne, vérifie ta connexion, puis ton antivirus ou ton pare-feu.
 
 ## « Session invalide » en rejoignant un serveur
 
-La session Microsoft avait expiré. Mistly la renouvelle maintenant avant de lancer une partie ; si cela arrive encore, ferme le jeu et clique à nouveau sur **JOUER**.
+La session Microsoft avait expiré. Mistly la renouvelle maintenant avant de lancer une partie ; si cela arrive encore, ferme le jeu et clique à nouveau sur **Jouer**.
 
 ## Les téléchargements échouent
 
-Baisse **Téléchargements simultanés** dans **Paramètres → Ressources**, puis réessaie.
+Baisse **Téléchargements simultanés** dans **Paramètres → Téléchargements**, puis réessaie.
+
+## Un ami ne te voit pas en ligne
+
+**Paramètres → À propos → Réseau Mistly** indique si le launcher est connecté. Reconnecte-toi, ou ouvre son journal pour voir l'erreur. Un compte hors ligne a besoin d'un [Mist ID](/docs/mist-id).
 
 ## La connexion Microsoft échoue
 
@@ -51,13 +71,13 @@ Mojang limite temporairement le nombre de demandes. Mistly affiche ton dernier s
 
 ## Te faire aider
 
-Le plus rapide : dans la [console](/docs/console), clique sur **Envoyer les logs** et donne le code de rapport sur le [serveur Discord](https://discord.mistly.cc).
+Le plus rapide : dans la [console](/docs/console), clique sur **Envoyer à l'équipe** et donne le code de rapport sur le [serveur Discord](https://discord.mistly.cc).
 
 ## Signaler un bug
 
-Ouvre une issue sur [GitHub](https://github.com/Mistly-MC/Mistly-Launcher/issues) avec :
+Utilise le [formulaire de bug](/report-bug), ou ouvre une issue sur [GitHub](https://github.com/Mistly-MC/Mistly-Launcher/issues), avec :
 
-- la version de Mistly (Paramètres → Dépannage), ou le fichier créé par **Exporter les infos** ;
+- la version de Mistly (Paramètres → À propos), ou le fichier créé par **Exporter les infos** ;
 - la version de Minecraft et le mod loader ;
 - ce que tu as fait, ce que tu attendais et ce qui s'est passé ;
 - `logs\latest.log` et, après un plantage, le rapport de `crash-reports\`.

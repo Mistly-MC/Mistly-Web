@@ -1,69 +1,76 @@
 +++
 title = "Build from source"
-description = "Compile the launcher, run its tests, publish a release, and find your way around the code."
+description = "Compile the launcher, run its tests and find your way around the code."
 section = "dev"
 +++
 
-Mistly's code is public under the [Misty License](https://github.com/Mistly-MC/Mistly-Launcher/blob/main/LICENSE.txt): free to use, modify, share and contribute to, but it may not be sold. The code is on [GitHub](https://github.com/Mistly-MC/Mistly-Launcher); the Rust project is in the `misty-rust` folder.
+Mistly's code is public under the [Misty License](https://github.com/Mistly-MC/Mistly-Launcher/blob/main/LICENSE.txt): free to use, modify, share and contribute to, but it may not be sold. It lives in several repositories:
+
+| Repository | Content |
+|---|---|
+| [Mistly-Launcher](https://github.com/Mistly-MC/Mistly-Launcher) | The launcher (Rust + Slint) |
+| [Mistly-Client](https://github.com/Mistly-MC/Mistly-Client) | The in-game mod (Java) |
+| [Mistly-Installer](https://github.com/Mistly-MC/Mistly-Installer) | The Windows and Linux installer (Rust + Slint) |
+| [Mistly-Web](https://github.com/Mistly-MC/Mistly-Web) | This website and its docs |
 
 ## Requirements
 
-- Windows 10 or 11.
-- [Rust](https://rustup.rs) (stable toolchain, MSVC target) with the Visual Studio C++ build tools.
+- **Windows 10 or 11**: [Rust](https://rustup.rs) (stable toolchain, MSVC target) with the Visual Studio C++ build tools.
+- **Linux x86_64**: Rust, and the packages listed at the top of `scripts/build-linux.sh`.
 
 ## CurseForge API key
 
 The CurseForge API needs a personal key, free on [console.curseforge.com](https://console.curseforge.com). It must stay **private**:
 
-1. Paste it into `misty-rust/curseforge.key` (the file is ignored by git).
-2. Rebuild: the key is embedded in the exe at build time.
+1. Paste it into `curseforge.key`, at the root of the repository (the file is ignored by git).
+2. Rebuild: the key is embedded in the program at build time.
 
-Alternatively, set the `MISTY_CURSEFORGE_KEY` environment variable. Without a key, the CurseForge tab explains how to set one up; Modrinth works normally.
+Without a key, the CurseForge tab explains how to set one up; Modrinth works normally.
 
 ## Build and run
 
 ```powershell
-cd misty-rust
+git clone --recursive https://github.com/Mistly-MC/Mistly-Launcher.git
+cd Mistly-Launcher
 cargo run              # development build
-cargo build --release  # final exe: target\release\Misty.exe
+cargo build --release  # final program: target\release\Misty.exe
 ```
 
 ## Tests
 
-The tests use the Internet and your Mistly folder, but never start the game:
-
 ```powershell
-cargo test -- --ignored --nocapture
+cargo test                            # offline tests
+cargo test -- --ignored --nocapture   # tests that use the Internet and your Mistly folder
 ```
 
-## Publish a release
+The CI also runs `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings`.
 
-1. Update `VERSION` in `misty-rust/src/services/app_info.rs` and `version` in `misty-rust/Cargo.toml`, then add an entry to `CHANGELOG.md` (it is embedded in the exe and shown on the Release notes page).
-2. Run the release script (it needs [Inno Setup 6](https://jrsoftware.org/isdl.php): `winget install JRSoftware.InnoSetup`):
+## Build Mistly Client
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File installer\build.ps1
-   ```
+You need JDK 25. In the Mistly-Client repository:
 
-   It produces in `publish\`: the `Misty-<version>` folder, the `Misty-<version>.zip` archive (used by the auto-update) and the `Misty-Setup-<version>.exe` installer. `-SansInstallateur` only builds the folder and the zip.
-3. Create a GitHub release with the tag `<version>` and attach **the zip and the installer**.
+```bash
+./gradlew build      # the jar is in build/libs/
+./gradlew runClient  # starts the game with the mod
+```
 
-> [!WARNING]
-> `VERSION`, the GitHub tag (without a `v`) and the `Misty-<version>` folder name must be identical. Otherwise the launcher will offer the update over and over.
+To use your build with the launcher, start the launcher with the `MISTY_CLIENT_DIR` environment variable set to the mod's folder.
 
 ## Find your way around
 
-| Folder | Role |
+| Folder of Mistly-Launcher | Role |
 |---|---|
-| `misty-rust/ui/` | The Slint interface: theme, widgets and one file per page |
-| `misty-rust/misty-ui/` | The crate that compiles the Slint interface, kept apart so Rust edits rebuild fast |
-| `misty-rust/src/ui/` | The code behind each page |
-| `misty-rust/src/minecraft/` | Game installation and launch: versions, Java, mod loaders |
-| `misty-rust/src/services/` | The logic: settings, accounts, profiles, content, Modrinth and CurseForge clients, updates… |
-| `misty-rust/lang/` | Translations (`en.json`, `fr.json`, `es.json`, `it.json`, `pt.json`, `ru.json`), embedded in the exe |
-| `misty-client/` | Mistly Client, the in-game Fabric mod (a submodule), used by the tests |
-| `installer/` | Release script and Inno Setup installer |
+| `crates/misty-core/` | All the logic, without any interface: accounts, game install and launch, content, friends, settings, updates |
+| `crates/misty-core/lang/` | Translations, one JSON file per language (15), embedded in the program |
+| `crates/misty-ui/` | The Slint interface: one file per page |
+| `crates/misty-app/` | The app: startup and the code behind each page. Builds `Misty.exe` |
+| `scripts/` | Build scripts for Windows and Linux |
+| `misty-client/`, `mistly-installer/` | Submodules, for the tests and for reference |
+
+## Releases
+
+A release starts from a tag equal to the version in the root `Cargo.toml` (without a `v`). The workflow builds Windows and Linux, signs both archives and publishes them. The launcher refuses an update whose signature or SHA-256 does not match. The installer is released from its own repository.
 
 ## Contribute
 
-Bug reports and pull requests are welcome on [GitHub](https://github.com/Mistly-MC/Mistly-Launcher). To improve this documentation, use the **Edit this page on GitHub** link at the bottom of each page: the docs live in the [Mistly-Web](https://github.com/Mistly-MC/Mistly-Web) repository, in `docs/<language>/`.
+Bug reports and pull requests are welcome on [GitHub](https://github.com/Mistly-MC). To improve this documentation, use the **Edit this page on GitHub** link at the bottom of each page: the docs live in [Mistly-Web](https://github.com/Mistly-MC/Mistly-Web), in `docs/<language>/`.

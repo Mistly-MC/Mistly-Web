@@ -13,8 +13,10 @@ Mistly is a free launcher for **Minecraft: Java Edition** on Windows and Linux. 
 - **Profiles.** Each profile has its own version, mod loader and game folder, while the heavy files stay shared. See [Profiles](/docs/profiles).
 - **Mods from Modrinth and CurseForge.** Search, install with their dependencies, enable or disable them. See [Mods, packs and shaders](/docs/mods-and-content).
 - **Modpacks.** Modrinth `.mrpack` and CurseForge modpacks become a ready-to-play profile. See [Modpacks](/docs/modpacks).
-- **Skin and cosmetics.** Change your skin and capes straight from the launcher, on a 3D character. See [Skin and cosmetics](/docs/skins).
-- **Mistly Client.** An optional in-game client: HUD, zoom, wardrobe and cosmetics the other Mistly players see. See [Mistly Client](/docs/mistly-client).
+- **Wardrobe.** Change your skin, capes and cosmetics on a 3D character. See [Skin and cosmetics](/docs/skins).
+- **Friends.** See who is online and chat, from the launcher or in game. See [Friends](/docs/friends).
+- **Servers.** Find a server and join it in one click. See [Servers](/docs/servers).
+- **Mistly Client.** An optional in-game client: HUD, zoom, clips, wardrobe and more FPS. See [Mistly Client](/docs/mistly-client).
 - **Horizon.** Play the unofficial Rust rewrite of Minecraft from the same launcher. See [Horizon](/docs/horizon).
 - **Game console.** The game's logs live, for one game or several at once. See [Game console](/docs/console).
 - **Light.** The launcher itself uses very little memory, and steps aside while a game runs, so your PC works for the game.
@@ -23,7 +25,7 @@ Mistly is a free launcher for **Minecraft: Java Edition** on Windows and Linux. 
 
 - Windows 10 or 11, 64-bit, or Linux x86_64 with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36…).
 - An Internet connection for the first launch of each version (game files, libraries and Java are downloaded once).
-- A Microsoft account that owns Minecraft: Java Edition to play online. Offline accounts are also available. See [Accounts](/docs/accounts).
+- A Microsoft account that owns Minecraft: Java Edition to play on most servers. Offline accounts are also available. See [Accounts](/docs/accounts).
 
 Java does not need to be installed: Mistly downloads the Java version each Minecraft version needs, from Mojang.
 

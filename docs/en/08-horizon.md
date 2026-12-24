@@ -11,10 +11,10 @@ section = "play"
 
 ## Play Horizon
 
-1. Open the version picker and turn on the **Horizon** filter.
-2. Select a **build**. Builds come straight from Horizon's GitHub releases; stable versions and nightlies can be filtered.
+1. On **Home**, pick **Horizon** at the top left, then click the version next to **Play**.
+2. Select a **build**. Builds come straight from Horizon's GitHub releases; stable versions and nightlies can be filtered (the nightly is replaced every night).
 3. Confirm with the **Choose …** button.
-4. Click **PLAY**. The build is downloaded at that moment, with the progress shown in the PLAY tile.
+4. Click **Play**. The build is downloaded at that moment, with the progress on the launch screen.
 
 The first launch installs Minecraft 26.3 and its Java, then prepares the build once. Several builds can be installed side by side, and an installed build can be deleted from the picker.
 

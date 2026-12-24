@@ -4,12 +4,12 @@ description = "Suis les logs du jeu en direct, filtre-les et copie-les, arrête 
 section = "tools"
 +++
 
-La console affiche ce que le jeu écrit pendant qu'il tourne, pour Minecraft comme pour [Horizon](/docs/horizon). Elle s'ouvre en grande tuile sous la rangée du haut de la fenêtre, qui reste utilisable.
+La console affiche ce que le jeu écrit pendant qu'il tourne, pour Minecraft comme pour [Horizon](/docs/horizon).
 
 ## L'ouvrir
 
-- Clique sur la tuile **Logs** en haut à droite ; clique à nouveau dessus (ou sur un onglet) pour la fermer.
-- Par défaut, elle s'ouvre au lancement d'une partie, et toute seule quand un jeu plante. **Paramètres → Comportement → Ouvrir la console au lancement du jeu** change cela.
+- Clique sur le bouton de la console à côté de **Jouer**, sur l'accueil.
+- Par défaut, elle s'ouvre au lancement d'une partie, et toute seule quand un jeu plante. **Paramètres → Jeu → Ouvrir la console au lancement du jeu** change cela.
 
 ## Lire les logs
 
@@ -33,6 +33,8 @@ Quand plusieurs parties tournent en même temps, la console partage l'écran : u
 
 **Arrêter le jeu** met fin à un jeu bloqué. Un jeu que tu arrêtes là, ou que tu fermes toi-même (Quitter, la croix de la fenêtre, `Alt+F4`), n'est pas compté comme un plantage.
 
+Après un vrai plantage, une fenêtre explique la cause et propose une solution. Voir [Dépannage](/docs/troubleshooting#le-jeu-ne-démarre-pas-ou-plante).
+
 ## Envoyer les logs
 
-**Envoyer les logs** envoie les dernières lignes du jeu à l'équipe de Mistly et te donne un **code de rapport**, copié pour toi. Donne ce code sur le [serveur Discord](https://discord.mistly.cc) pour te faire aider : il permet à l'équipe de retrouver tes logs.
+**Envoyer à l'équipe** envoie les dernières lignes du jeu à l'équipe de Mistly et te donne un **code de rapport**, copié pour toi. Donne ce code sur le [serveur Discord](https://discord.mistly.cc) pour te faire aider : il permet à l'équipe de retrouver tes logs.

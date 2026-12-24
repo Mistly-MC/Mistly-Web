@@ -7,11 +7,11 @@ section = "play"
 L'onglet **Amis** garde tes amis, montre ce qu'ils font et te permet de discuter avec eux. Il marche directement depuis le launcher, pas besoin de lancer le jeu d'abord.
 
 > [!NOTE]
-> Les amis demandent un **compte Microsoft** : le réseau Mistly vérifie ton compte auprès de Mojang pour protéger les amis et les messages. Avec un compte hors ligne, la page Amis propose de te connecter. Voir [Comptes](/docs/accounts).
+> Les amis demandent un **compte Microsoft**, vérifié auprès de Mojang, ou un [Mist ID](/docs/mist-id) pour un compte hors ligne. La page Amis propose les deux.
 
 ## Ajouter un ami
 
-Tape un **pseudo Minecraft** et envoie une demande. Ton ami la voit dans son onglet **Demandes** et l'accepte (ou non). Le bouton en haut de la liste passe de **Amis** à **Demandes**, où tu trouves aussi les demandes que tu as envoyées.
+Tape le **nom d'utilisateur Mist ID** de ton ami (`@nom`) ou son **pseudo Minecraft**, et envoie une demande. Ton ami la voit dans son onglet **Demandes** et l'accepte (ou non). Le bouton en haut de la liste passe de **Amis** à **Demandes**, où tu trouves aussi les demandes que tu as envoyées.
 
 Ta liste suit le serveur Mistly : quelqu'un qui t'a retiré, ou qui n'a jamais accepté, n'apparaît plus comme ami.
 
@@ -30,8 +30,18 @@ Quand la [télémétrie](/docs/settings) est active, Mistly rejoint le réseau M
 
 ## Discuter
 
-Clique sur un ami pour ouvrir une discussion privée à côté de son profil. Les messages non lus sont comptés dans la liste, et une notification Windows s'affiche quand un ami t'écrit pendant que Mistly est en arrière-plan ou sur une autre page.
+Clique sur un ami pour ouvrir une discussion privée à côté de son profil. Une mention s'affiche pendant que ton ami écrit. Les messages non lus sont comptés dans la liste, et une notification s'affiche quand un ami t'écrit pendant que Mistly est en arrière-plan ou sur une autre page.
 
-Une fois tes messages lus par ton ami, deux coches bleues s'affichent dessous. Les deux se désactivent dans **Paramètres → Confidentialité** (sans confirmations de lecture, tu ne vois pas non plus celles de tes amis).
+- `Entrée` envoie, `Maj+Entrée` passe à la ligne.
+- Clic droit sur un de tes messages pour le supprimer, pour toi et ton ami.
+- Envoyer trop vite te fait attendre un peu, plus longtemps à chaque fois.
+
+Avec [Mistly Client](/docs/mistly-client), tu lis les mêmes messages et tu y réponds en jeu.
+
+Une fois tes messages lus par ton ami, deux coches bleues s'affichent dessous. Les notifications et les confirmations de lecture se désactivent dans **Paramètres → Confidentialité** (sans confirmations de lecture, tu ne vois pas non plus celles de tes amis).
 
 Les membres de l'équipe Mistly ont une coche bleue à côté de leur nom.
+
+## Devenir invisible
+
+**Paramètres → À propos → Réseau Mistly → Se déconnecter** te cache à tes amis jusqu'à ce que tu te reconnectes. Si un ami ne te voit pas en ligne, le même endroit dit pourquoi.

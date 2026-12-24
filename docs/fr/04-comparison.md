@@ -25,7 +25,7 @@ Il existe beaucoup de façons de lancer Minecraft : Java Edition. Elles ne font 
 | **Compte Microsoft** | Oui, plusieurs | Oui | Oui | Oui | Oui | Oui |
 | **Comptes hors-ligne** | Oui | Non | Non | Oui | Non | Non |
 | **Éditeur de packs de textures** | Oui | Non | Non | Non | Non | Non |
-| **Cosmétiques** | Oui, avec Mistly Client (cape, ailes, chapeau, tag) | Oui | Oui | Non | Non | Non |
+| **Cosmétiques** | Oui, avec Mistly Client (capes, ailes, chapeaux, tag, emotes) | Oui | Oui | Non | Non | Non |
 | **Windows / macOS / Linux** | Windows, Linux | Les trois | Windows, macOS | Non vérifié | Les trois | Les trois |
 
 **En résumé :**
@@ -59,4 +59,4 @@ La méthode est simple et marche pour n'importe quel launcher :
 4. Dans le **Gestionnaire des tâches** (onglet Détails), note la **plage de travail** et la **mémoire privée** de ses processus (une app Electron en lance plusieurs : additionne-les).
 5. Recommence trois fois et fais la moyenne.
 
-La mémoire utilisée par **le jeu lui-même** dépend de Minecraft, de tes mods et de la RAM que tu lui donnes ([Options](/docs/settings)), pas du launcher : c'est pour ça qu'elle n'est pas comparée ici.
+La mémoire utilisée par **le jeu lui-même** dépend de Minecraft, de tes mods et de la RAM que tu lui donnes ([Paramètres](/docs/settings)), pas du launcher : c'est pour ça qu'elle n'est pas comparée ici.

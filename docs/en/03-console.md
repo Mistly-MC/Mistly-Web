@@ -4,12 +4,12 @@ description = "Follow the game's logs live, filter and copy them, stop a frozen 
 section = "tools"
 +++
 
-The console shows what the game writes while it runs, for Minecraft and for [Horizon](/docs/horizon). It opens as a large tile under the top row of the window, which stays usable.
+The console shows what the game writes while it runs, for Minecraft and for [Horizon](/docs/horizon).
 
 ## Open it
 
-- Click the **Logs** tile at the top right; click it again (or a tab) to close the console.
-- By default it opens when a game starts, and on its own when a game crashes. **Settings → Behavior → Open the console when the game starts** changes that.
+- Click the console button next to **Play**, on Home.
+- By default it opens when a game starts, and on its own when a game crashes. **Settings → Game → Open the console when the game starts** changes that.
 
 ## Read the logs
 
@@ -33,6 +33,8 @@ When several games run at once, the console splits the screen: one panel per gam
 
 **Stop the game** ends a game that froze. A game you stop there, or close yourself (Quit, the window's X, `Alt+F4`), is not counted as a crash.
 
+After a real crash, a window explains the cause and offers a fix. See [Troubleshooting](/docs/troubleshooting#the-game-doesn-t-start-or-crashes).
+
 ## Send logs
 
-**Send logs** sends the last lines of the game to the Mistly team and gives you a **report code**, copied for you. Share that code on the [Discord server](https://discord.mistly.cc) to get help: it lets the team find your logs.
+**Send to the team** sends the last lines of the game to the Mistly team and gives you a **report code**, copied for you. Share that code on the [Discord server](https://discord.mistly.cc) to get help: it lets the team find your logs.

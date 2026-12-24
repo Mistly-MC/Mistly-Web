@@ -6,13 +6,14 @@ section = "play"
 
 ## The version picker
 
-Click the version tile in the bottom bar to open the picker in the middle of the window (click it again to close it).
+On **Home**, pick **Java** at the top left, then click the version next to **Play**.
 
-- On the left, one **poster per update** (1.21 Tricky Trials, 1.20 Trails & Tales, 26.x…), each with its pixel-art picture.
-- On the right, the chosen update with its **versions** and the **mod loaders** available for the version you select.
-- A single button says what you are about to pick, for example **Choose 1.21.4 · Fabric**. Nothing changes until you click it.
+- **Versions** shows one line per update (26.x, 1.21, 1.20…) with its versions as chips. A search field finds a version, and filters show **Releases**, **Snapshots** (test versions of the next release), **Betas** and **Alphas** (the very first versions of the game).
+- Pick a version to see the **mod loaders** that exist for it.
+- **Profiles** picks one of your [profiles](/docs/profiles) instead, which has its own version.
+- The button at the bottom says what you are about to pick. Nothing changes until you click it.
 
-At the top, a **search bar** finds a version quickly, and filters choose what is listed: **Releases**, **Snapshots** (test versions of the next release), **Betas**, **Alphas** (the very first versions of the game), plus [Mistly Client](/docs/mistly-client) and [Horizon](/docs/horizon), which are picked the same way.
+[Mistly Client](/docs/mistly-client) and [Horizon](/docs/horizon) have their own list: pick them at the top left of Home first.
 
 ## Mod loaders
 
@@ -44,4 +45,4 @@ When the required mod is missing, Mistly offers to install it with the shader.
 
 ## What gets downloaded
 
-The first launch of a version downloads the game, its libraries and assets, and the Java version it needs. The loader is installed on top. Everything is shared between profiles, so each version is downloaded only once. A **Cancel** tile stops a download in progress.
+The first launch of a version downloads the game, its libraries and assets, and the Java version it needs. The loader is installed on top. Everything is shared between profiles, so each version is downloaded only once. **Cancel** stops a download in progress. If the disk is full, Mistly says so and removes the half-written file.

@@ -11,10 +11,10 @@ section = "play"
 
 ## Jouer à Horizon
 
-1. Ouvre le sélecteur de version et active le filtre **Horizon**.
-2. Sélectionne un **build**. Les builds viennent directement des releases GitHub d'Horizon ; les versions stables et les nightlies peuvent être filtrées.
+1. Sur l'**accueil**, choisis **Horizon** en haut à gauche, puis clique sur la version à côté de **Jouer**.
+2. Sélectionne un **build**. Les builds viennent directement des releases GitHub d'Horizon ; les versions stables et les nightlies peuvent être filtrées (la nightly est remplacée chaque nuit).
 3. Valide avec le bouton **Choisir …**.
-4. Clique sur **JOUER**. Le build est téléchargé à ce moment-là, avec la progression dans la tuile JOUER.
+4. Clique sur **Jouer**. Le build est téléchargé à ce moment-là, avec la progression sur l'écran de lancement.
 
 Le premier lancement installe Minecraft 26.3 et son Java, puis prépare le build une seule fois. Plusieurs builds peuvent être installés côte à côte, et un build installé se supprime depuis le sélecteur.
 

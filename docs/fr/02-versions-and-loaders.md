@@ -6,13 +6,14 @@ section = "play"
 
 ## Le sélecteur de version
 
-Clique sur la tuile de version dans la barre du bas pour ouvrir le sélecteur au milieu de la fenêtre (clique à nouveau dessus pour le fermer).
+Sur l'**accueil**, choisis **Java** en haut à gauche, puis clique sur la version à côté de **Jouer**.
 
-- À gauche, une **affiche par mise à jour** (1.21 Tricky Trials, 1.20 Trails & Tales, 26.x…), chacune avec son image en pixel art.
-- À droite, la mise à jour choisie avec ses **versions** et les **mod loaders** disponibles pour la version que tu sélectionnes.
-- Un seul bouton dit ce que tu t'apprêtes à choisir, par exemple **Choisir 1.21.4 · Fabric**. Rien ne change tant que tu n'as pas cliqué dessus.
+- **Versions** affiche une ligne par mise à jour (26.x, 1.21, 1.20…) avec ses versions en pastilles. Un champ de recherche retrouve une version, et des filtres affichent les **versions** publiées, les **snapshots** (versions de test de la prochaine), les **bêtas** et les **alphas** (les toutes premières versions du jeu).
+- Choisis une version pour voir les **mod loaders** qui existent pour elle.
+- **Profils** choisit plutôt un de tes [profils](/docs/profiles), qui a sa propre version.
+- Le bouton du bas dit ce que tu t'apprêtes à choisir. Rien ne change tant que tu n'as pas cliqué dessus.
 
-En haut, une **barre de recherche** retrouve vite une version, et des filtres choisissent ce qui est listé : **Releases**, **Snapshots** (versions de test de la prochaine release), **Bêtas**, **Alphas** (les toutes premières versions du jeu), ainsi que [Mistly Client](/docs/mistly-client) et [Horizon](/docs/horizon), qui se choisissent de la même façon.
+[Mistly Client](/docs/mistly-client) et [Horizon](/docs/horizon) ont leur propre liste : choisis-les d'abord en haut à gauche de l'accueil.
 
 ## Mod loaders
 
@@ -44,4 +45,4 @@ Quand le mod nécessaire manque, Mistly propose de l'installer avec le shader.
 
 ## Ce qui est téléchargé
 
-Le premier lancement d'une version télécharge le jeu, ses bibliothèques et ses ressources, ainsi que la version de Java qu'il lui faut. Le loader s'installe par-dessus. Tout est partagé entre les profils : chaque version n'est téléchargée qu'une fois. Une tuile **Annuler** arrête un téléchargement en cours.
+Le premier lancement d'une version télécharge le jeu, ses bibliothèques et ses ressources, ainsi que la version de Java qu'il lui faut. Le loader s'installe par-dessus. Tout est partagé entre les profils : chaque version n'est téléchargée qu'une fois. **Annuler** arrête un téléchargement en cours. Si le disque est plein, Mistly le dit et supprime le fichier incomplet.
