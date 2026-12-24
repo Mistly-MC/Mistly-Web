@@ -19,22 +19,22 @@ Rendered server-side in Rust: pages, translations, patch notes and the pixel-art
 
 **Live status**
 
-[![Status](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/status.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status)
-[![Website](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/website.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status/history/website)
-[![Docs](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/docs.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status/history/docs)
-[![Shop](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/shop.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status/history/shop)
-[![Bug tracker](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/bug-tracker.json&style=flat-square)](https://mistly-mc.github.io/Mistly-Status/history/bug-tracker)
+[![Status](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/status.json&style=flat-square)](https://status.mistly.cc)
+[![Website](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/website.json&style=flat-square)](https://status.mistly.cc/history/website)
+[![Docs](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/docs.json&style=flat-square)](https://status.mistly.cc/history/docs)
+[![Shop](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/shop.json&style=flat-square)](https://status.mistly.cc/history/shop)
+[![Bug tracker](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FMistly-MC%2FMistly-Status%2Fmain%2Fbadges/bug-tracker.json&style=flat-square)](https://status.mistly.cc/history/bug-tracker)
 
 <img src="public/assets/readme/home.png" alt="Mistly home screen" width="800" />
 
 <img src="public/assets/readme/versions.png" alt="Choose a version" width="395" /> <img src="public/assets/readme/discover.png" alt="Discover, with version and loader filters" width="395" />
-<img src="public/assets/readme/profile.png" alt="A profile, several mods selected" width="395" /> <img src="public/assets/readme/servers.png" alt="The Servers tab" width="395" />
+<img src="public/assets/readme/profile.png" alt="The Profiles tab" width="395" /> <img src="public/assets/readme/servers.png" alt="The Servers tab" width="395" />
 
 </div>
 
 ## 🖼️ Launcher screenshots
 
-The screenshots shown on the site live in `public/assets/screens/<lang>/` (`en` and `fr`, 1180 × 720, night theme) and `public/assets/screens/<lang>/light/` (mist theme, shown when the site is in light mode): `home`, `skin`, `profiles`, `notes`, `servers`, `friends`, `versions`, `horizon` and `settings`. They make up the clickable launcher at the top of the home page (it starts on `home`); `home` is also the link preview image. The home page shows a lossless WebP copy of each one (about 3 times lighter): after changing a PNG, run `python3 -c "from PIL import Image; import glob; [Image.open(p).save(p[:-4] + '.webp', lossless=True, method=6) for p in glob.glob('public/assets/screens/**/*.png', recursive=True)]"` (a test checks that every PNG has its WebP).
+The screenshots shown on the site live in `public/assets/screens/<lang>/` (`en` and `fr`, 1180 × 720, night theme) and `public/assets/screens/<lang>/light/` (mist theme, shown when the site is in light mode): `home`, `discover`, `skin`, `profiles`, `gallery`, `servers`, `friends`, `versions`, `horizon` and `settings`. They make up the clickable launcher at the top of the home page (it starts on `home`); `home` is also the link preview image. The home page shows a lossless WebP copy of each one (about 3 times lighter): after changing a PNG, run `python3 -c "from PIL import Image; import glob; [Image.open(p).save(p[:-4] + '.webp', lossless=True, method=6) for p in glob.glob('public/assets/screens/**/*.png', recursive=True)]"` (a test checks that every PNG has its WebP).
 They are taken by the launcher itself (`MISTY_CAPTURE`, debug build), on a demo data folder (`MISTY_DATA_DIR`).
 
 The README pictures are in `public/assets/readme/` (launcher 0.5: `home`, `versions`, `discover`, `profile`, `servers`, night theme, 1180 × 720); the launcher's README shows them too.

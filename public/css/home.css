@@ -222,3 +222,19 @@ main>section:not(.hero):not(.shop-top),main>.hatch{background:var(--bg);position
 .cli-copier.done{color:#3fb950}
 .cli-copier svg{width:16px;height:16px}
 @media (max-width:900px){.cli .cells.c2{grid-template-columns:minmax(0,1fr)}}
+
+/* Télécharger pour Windows : une flèche au bout du bouton ouvre le choix .exe ou .msi */
+.btn-split{position:relative;z-index:5;display:inline-flex}
+.btn-split>.btn{border-radius:10px 0 0 10px}
+.dlfmt{display:flex}
+.dlfmt>summary{height:100%;padding-inline:12px;list-style:none;border-radius:0 10px 10px 0;box-shadow:inset 1px 0 0 rgb(var(--bg-rgb) / .22)}
+.dlfmt>summary::-webkit-details-marker{display:none}
+.dlfmt>summary .ic{width:15px;height:15px;transition:transform .18s}
+.dlfmt[open]>summary .ic{transform:rotate(180deg)}
+.dlfmt-pop{position:absolute;left:0;right:0;top:calc(100% + 8px);min-width:290px;padding:6px;text-align:left;background:var(--panel);border:1px solid var(--line-2);box-shadow:0 24px 60px -18px rgb(0 0 0 / .7)}
+.dlfmt-pop a{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;align-items:baseline;padding:10px;color:var(--text)}
+.dlfmt-pop a:hover,.dlfmt-pop a:focus-visible{background:rgb(var(--fg-rgb) / .07)}
+.dlfmt-pop strong{font-size:14px;font-weight:600}
+.dlfmt-pop span{font-size:12.5px;line-height:1.45;color:var(--muted)}
+.dlfmt-pop svg:not(.ic){display:none}
+@media (max-width:600px){.btn-split{flex:1 1 100%}.btn-split>.btn{flex:1}.dlfmt>summary{flex:none}}

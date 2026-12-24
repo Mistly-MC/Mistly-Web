@@ -29,8 +29,9 @@ const LOADERS: [&str; 6] = ["Forge", "NeoForge", "Fabric", "Quilt", "OptiFine", 
 /// paquet MSI de l'installateur Windows s'il est publié.
 pub fn render(p: &Page, latest: Option<&Release>, installateurs: [Option<&(String, Asset)>; 3], downloads: u64, linux: bool) -> Markup {
     let tr = p.tr;
+    let msi = installateurs[2].is_some();
     let main = html! {
-        (hero(p, linux))
+        (hero(p, linux, msi))
         (chiffres(p, latest, downloads))
         (rayures())
         section.blk #features {
@@ -54,7 +55,7 @@ pub fn render(p: &Page, latest: Option<&Release>, installateurs: [Option<&(Strin
         (download(p, latest, installateurs, linux))
         (rayures())
         (faq(p))
-        (appel(p, linux))
+        (appel(p, linux, msi))
     };
     layout::render(
         p,
@@ -82,19 +83,31 @@ fn rayures() -> Markup {
     html! { div.col.hatch aria-hidden="true" {} }
 }
 
-/// Le bouton principal (blanc) pour le système du visiteur.
-fn bouton_principal(p: &Page, linux: bool) -> Markup {
+/// Le bouton principal (blanc) pour le système du visiteur. Sous Windows, avec un MSI publié, une
+/// flèche au bout du bouton ouvre le choix du format (.exe ou .msi).
+fn bouton_principal(p: &Page, linux: bool, msi: bool) -> Markup {
     let tr = p.tr;
     html! {
         @if linux {
             a.btn.play href="/download/linux" { (icons::linux()) (tr.hero_download_linux) }
+        } @else if msi {
+            div.btn-split {
+                a.btn.play href="/download/setup" { (icons::windows()) (tr.hero_download_win) }
+                details.dlfmt {
+                    summary.btn.play aria-label=(tr.dl_format) title=(tr.dl_format) { (icons::chevron()) }
+                    div.dlfmt-pop {
+                        a href="/download/setup" { strong { ".exe" } span { (tr.dl_exe_t) } }
+                        a href="/download/msi" { strong { ".msi" } span { (tr.dl_msi_t) } }
+                    }
+                }
+            }
         } @else {
             a.btn.play href="/download/setup" { (icons::windows()) (tr.hero_download_win) }
         }
     }
 }
 
-fn hero(p: &Page, linux: bool) -> Markup {
+fn hero(p: &Page, linux: bool, msi: bool) -> Markup {
     let tr = p.tr;
     html! {
         section.hero {
@@ -106,7 +119,7 @@ fn hero(p: &Page, linux: bool) -> Markup {
                 h1 { (tr.hero_title_1) " " span.soft { (tr.hero_title_2) } }
                 div.actions {
                     // le système du visiteur en blanc, l'autre au milieu, macOS toujours à droite
-                    (bouton_principal(p, linux))
+                    (bouton_principal(p, linux, msi))
                     @if linux {
                         a.btn href="/download/setup" { (icons::windows()) "Windows" }
                     } @else {
@@ -122,7 +135,7 @@ fn hero(p: &Page, linux: bool) -> Markup {
 }
 
 /// Dernier appel à télécharger, sur un fond de caractères ASCII qui ondulent.
-fn appel(p: &Page, linux: bool) -> Markup {
+fn appel(p: &Page, linux: bool, msi: bool) -> Markup {
     let tr = p.tr;
     html! {
         section.blk.final-cta {
@@ -134,7 +147,7 @@ fn appel(p: &Page, linux: bool) -> Markup {
                         h2 { (tr.cta_title) }
                         p { (tr.cta_text) }
                         div.actions {
-                            (bouton_principal(p, linux))
+                            (bouton_principal(p, linux, msi))
                             a.btn href=(p.lien("/docs")) { (tr.nav_docs) (icons::arrow_right()) }
                         }
                     }
@@ -222,11 +235,12 @@ const fn z(x0: u32, y0: u32, x1: u32, y1: u32, va: &'static str, sur: &'static [
 
 /// Zones cliquables des captures (launcher 0.5, 1180 × 720) : le logo et les icônes de la barre
 /// du haut sur tous les écrans, et sur l'accueil le choix de version, l'onglet Horizon et les
-/// cartes (amis, news, profil, serveur sponsor). Les icônes sont les mêmes dans toutes les
+/// cartes (amis, profils récents). Les icônes sont les mêmes dans toutes les
 /// langues ; `dir` reste pour des captures qui en dépendraient.
 fn zones(_dir: &str) -> Vec<Zone> {
-    let icones: [(u32, &'static str); 7] = [
+    let icones: [(u32, &'static str); 8] = [
         (550, "home"),
+        (602, "discover"),
         (654, "skin"),
         (706, "profiles"),
         (758, "servers"),
@@ -240,8 +254,7 @@ fn zones(_dir: &str) -> Vec<Zone> {
         z(295, 363, 571, 431, "versions", &["home"]),
         z(380, 20, 456, 56, "horizon", &["home"]),
         z(800, 172, 1140, 315, "friends", &["home"]),
-        z(40, 598, 395, 694, "profiles", &["home"]),
-        z(785, 598, 1140, 694, "servers", &["home"]),
+        z(40, 598, 1140, 694, "profiles", &["home"]),
         // fenêtre de choix (versions, Horizon) : la croix ramène à l'accueil
         z(1096, 96, 1140, 140, "home", &["versions", "horizon"]),
     ];
@@ -253,8 +266,9 @@ fn zones(_dir: &str) -> Vec<Zone> {
 /// ne marche vraiment). Les pastilles en dessous font la même chose, et suffisent sur téléphone.
 fn apercu(p: &Page) -> Markup {
     let tr = p.tr;
-    let ecrans: [(&str, &str, &str); 9] = [
+    let ecrans: [(&str, &str, &str); 10] = [
         ("home", &tr.gal_home_t, &tr.gal_home_p),
+        ("discover", &tr.gal_discover_t, &tr.gal_discover_p),
         ("skin", &tr.gal_skin_t, &tr.gal_skin_p),
         ("profiles", &tr.gal_profiles_t, &tr.gal_profiles_p),
         ("gallery", &tr.gal_gallery_t, &tr.gal_gallery_p),
@@ -288,7 +302,7 @@ fn apercu(p: &Page) -> Markup {
             }
             div.sim-bar {
                 div.sim-tabs role="tablist" {
-                    @for (i, (nom, t, _)) in ecrans.iter().take(8).enumerate() {
+                    @for (i, (nom, t, _)) in ecrans.iter().take(9).enumerate() {
                         button.chip type="button" role="tab" data-go=(nom) aria-selected=(if i == 0 { "true" } else { "false" }) { (t) }
                     }
                 }

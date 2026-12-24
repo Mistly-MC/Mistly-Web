@@ -645,7 +645,7 @@
   }));
 
   // Menus déroulants (langue, menu mobile) : fermeture au clic à côté ou avec Échap
-  const menus = [...document.querySelectorAll("details.langdd, details.burger")];
+  const menus = [...document.querySelectorAll("details.langdd, details.burger, details.dlfmt")];
   document.addEventListener("click", e => menus.forEach(m => { if (!m.contains(e.target)) m.open = false; }));
   document.addEventListener("keydown", e => { if (e.key === "Escape") menus.forEach(m => { m.open = false; }); });
   // Un lien choisi dans un menu le referme
@@ -1007,7 +1007,7 @@
     // exportée en public/assets/capes/early.png). Les vignettes et la cape portée se redessinent
     // quand elle est chargée.
     const versionSite = new URL(document.querySelector('script[src*="site.js"]').src).searchParams.get("v") || "";
-    // Skin de l'aperçu sans pseudo : un mannequin blanc (public/assets/skins/mannequin.png)
+    // Skin de l'aperçu sans pseudo : le skin de démonstration de Mistly, une couleur par face (public/assets/skins/mannequin.png)
     const SKIN_DEFAUT = `/assets/skins/mannequin.png?v=${versionSite}`;
     const early = document.createElement("canvas");
     early.width = 64; early.height = 32;
