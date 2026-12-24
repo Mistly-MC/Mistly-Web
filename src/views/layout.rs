@@ -54,10 +54,11 @@ pub static DONATE_URL: LazyLock<Option<String>> = LazyLock::new(|| match std::en
     Err(_) => Some("https://buymeacoffee.com/EnderMythex".to_string()),
 });
 
-/// Adresse de la page de statut sur son sous-domaine (`STATUS_URL`, ex. `https://status.mistly.cc`).
-/// Réglée, les liens « Statut » y mènent et `/status` y redirige ; sinon la page reste sur `/status`.
-pub static STATUS_URL: LazyLock<Option<String>> = LazyLock::new(|| {
-    std::env::var("STATUS_URL").ok().map(|v| v.trim().trim_end_matches('/').to_string()).filter(|v| !v.is_empty())
+/// Page de statut (repo Mistly-Status, hors du serveur du site). Les liens « Statut » y mènent et
+/// `/status` y redirige. `STATUS_URL` la remplace ; vide, la page interne revient sur `/status`.
+pub static STATUS_URL: LazyLock<Option<String>> = LazyLock::new(|| match std::env::var("STATUS_URL") {
+    Ok(v) => Some(v.trim().trim_end_matches('/').to_string()).filter(|v| !v.is_empty()),
+    Err(_) => Some("https://status.mistly.cc".to_string()),
 });
 
 /// Adresse de la boutique sur son sous-domaine (`SHOP_URL`, ex. `https://shop.mistly.cc`).

@@ -23,9 +23,9 @@
 //! - `INDEXNOW_KEY` (facultatif, 8 à 128 caractères) : annonce les pages à Bing, Yandex… (IndexNow)
 //! - `MISTY_PUBLIC_DIR` (`public` par défaut) : fichiers statiques (CSS, JS, images, polices)
 //! - `SITE_URL` (`https://mistly.cc` par défaut) : adresse publique, pour le référencement
-//! - `STATUS_URL` (facultatif, ex. `https://status.mistly.cc`) : la page de statut sur son
-//!   sous-domaine ; les liens « Statut » y mènent et `/status` y redirige. Le sous-domaine
-//!   `status.<domaine>` sert la page de statut à sa racine, réglée ou non
+//! - `STATUS_URL` (`https://status.mistly.cc` par défaut) : la page de statut (repo Mistly-Status) ;
+//!   les liens « Statut » y mènent et `/status` y redirige. Vide : la page interne sur `/status`.
+//!   Si `status.<domaine>` pointe vers ce serveur, il y sert la page interne à sa racine
 //! - Le tableau de bord n'est servi que sur le sous-domaine `a0.<domaine>` (à sa racine) ; `/admin`
 //!   du site principal répond 404
 //! - `DOCS_URL` (facultatif, ex. `https://docs.mistly.cc`) : la documentation sur son sous-domaine ;

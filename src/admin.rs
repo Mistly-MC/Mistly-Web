@@ -745,7 +745,7 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
         ("DISCORD_WEBHOOK", regle("DISCORD_WEBHOOK"), "Team channel: log reports and daily summary"),
         ("DISCORD_BUGS_WEBHOOK", regle("DISCORD_BUGS_WEBHOOK"), "Public channel: each new bug from the bug tracker"),
         ("EARLY_BEFORE", regle("EARLY_BEFORE"), "Default early players date (the dashboard's wins)"),
-        ("STATUS_URL", regle("STATUS_URL"), "Sends /status to status.mistly.cc"),
+        ("STATUS_URL", regle("STATUS_URL"), "Status page (https://status.mistly.cc by default, empty keeps /status here)"),
         ("SHOP_URL", regle("SHOP_URL"), "Sends /shop to shop.mistly.cc"),
         ("DOCS_URL", regle("DOCS_URL"), "Sends /docs to docs.mistly.cc"),
         ("DONATE_URL", regle("DONATE_URL"), "Donate button (Buy Me a Coffee by default, empty hides it)"),
