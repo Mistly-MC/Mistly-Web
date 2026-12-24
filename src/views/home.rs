@@ -23,11 +23,11 @@ use maud::{Markup, html};
 const LOADERS: [&str; 6] = ["Forge", "NeoForge", "Fabric", "Quilt", "OptiFine", "LiteLoader"];
 
 /// Partenaires de Mistly : nom, logo (public/assets/partners/<logo>.webp, carré) et lien, facultatif.
-const PARTENAIRES: [(&str, &str, Option<&str>); 4] = [
-    ("Lua Studio", "lua-studio", None),
-    ("CyberCookie", "cybercookie", None),
-    ("Orion Studio", "orion-studio", None),
-    ("Shattered SMP", "shattered-smp", None),
+const PARTENAIRES: [(&str, &str, &str); 4] = [
+    ("Lua Studio", "lua-studio", "https://discord.gg/nkk3VEBpzD"),
+    ("CyberCookie", "cybercookie", "https://cybercookie.party"),
+    ("Orion Studio", "orion-studio", "https://discord.gg/uwhPWkupbK"),
+    ("Shattered SMP", "shattered-smp", "https://discord.gg/MVcdjxbhqV"),
 ];
 
 /// `linux` : le visiteur est sous Linux, la version Linux passe devant (bouton blanc, carte
@@ -484,22 +484,16 @@ fn installation_cli(p: &Page, linux: bool) -> Markup {
 
 /// Les partenaires de Mistly, une case par logo (cliquable si on a leur lien).
 fn partenaires(p: &Page) -> Markup {
-    let carte = |nom: &str, logo: &str| {
-        html! {
-            img src=(format!("/assets/partners/{logo}.webp")) alt="" width="64" height="64" loading="lazy";
-            h3 { (nom) }
-        }
-    };
     html! {
         section.blk #partners {
             div.col {
                 (titre(&p.tr.partners_title, Some(PARTENAIRES.len())))
                 div.cells.c4.partners {
                     @for (nom, logo, lien) in PARTENAIRES {
-                        @if let Some(url) = lien {
-                            a.cell href=(url) target="_blank" rel="noopener" { (carte(nom, logo)) }
-                        } @else {
-                            div.cell { (carte(nom, logo)) }
+                        a.cell href=(lien) target="_blank" rel="noopener" {
+                            img src=(format!("/assets/partners/{logo}.webp?v={}", *layout::ASSET_VERSION)) alt="" width="64" height="64" loading="lazy";
+                            h3 { (nom) }
+                            (icons::external())
                         }
                     }
                 }
