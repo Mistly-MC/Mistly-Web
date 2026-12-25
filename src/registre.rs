@@ -37,7 +37,8 @@ const MAX_JOURNAL: usize = 2_000;
 pub const MAX_NOTE: usize = 2_000;
 
 /// Où un cosmétique se porte.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Place {
     /// Cape ou élytres
     Dos,
@@ -48,6 +49,7 @@ pub enum Place {
     Familier,
 }
 
+#[derive(Serialize)]
 pub struct Cosmetique {
     /// Identifiant partagé avec le launcher et le mod
     pub id: &'static str,
@@ -434,6 +436,22 @@ impl Registre {
         self.base.lock().unwrap().players.get(uuid).and_then(|f| f.outfit.clone())
     }
 
+    /// Note un compte vu depuis sa page Mist ID, avant qu'il ait lancé Mistly : son pseudo et la
+    /// date. Sans cela, une tenue choisie là-bas laissait une fiche vide, comme ajoutée à la main.
+    pub fn vu_sur_mist_id(&self, uuid: &str, nom: &str) {
+        let mut base = self.base.lock().unwrap();
+        if !base.players.contains_key(uuid) && base.players.len() >= MAX_FICHES {
+            return;
+        }
+        let f = base.players.entry(uuid.to_string()).or_default();
+        let t = maintenant();
+        f.name.get_or_insert_with(|| nom.to_string());
+        f.first_seen.get_or_insert(t);
+        f.last_seen.get_or_insert(t);
+        drop(base);
+        self.sale.store(true, Ordering::Relaxed);
+    }
+
     /// Garde la tenue que ce compte vient de choisir (datée de maintenant) et la renvoie.
     pub fn garder_tenue(&self, uuid: &str, mut tenue: Tenue) -> Tenue {
         tenue.at = maintenant_ms();
@@ -533,6 +551,19 @@ mod tests {
         // sans date : la cape early est pour tout le monde
         assert!(r.peut_porter(ALEX, "early_cape"));
         assert!(!r.peut_porter(ALEX, "inconnu"));
+    }
+
+    #[test]
+    fn tenue_choisie_sur_mist_id() {
+        let r = registre(None);
+        r.vu_sur_mist_id(ALEX, "Alex");
+        r.garder_tenue(ALEX, Tenue::default());
+        let f = r.fiche(ALEX).unwrap();
+        assert_eq!((f.name.as_deref(), f.first_seen.is_some(), f.logins), (Some("Alex"), true, 0));
+        // le pseudo du jeu l'emporte et n'est pas remplacé ensuite
+        r.connexion(ALEX, "Alex2");
+        r.vu_sur_mist_id(ALEX, "Alex");
+        assert_eq!(r.fiche(ALEX).unwrap().name.as_deref(), Some("Alex2"));
     }
 
     #[test]

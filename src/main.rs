@@ -26,8 +26,8 @@
 //! - `STATUS_URL` (`https://status.mistly.cc` par défaut) : la page de statut (repo Mistly-Status) ;
 //!   les liens « Statut » y mènent et `/status` y redirige.
 //!   Si `status.<domaine>` pointe vers ce serveur, il y sert la page interne à sa racine
-//! - Le tableau de bord n'est servi que sur le sous-domaine `a0.<domaine>` (à sa racine) ; `/admin`
-//!   du site principal répond 404
+//! - Le tableau de bord (`a0.<domaine>`) est servi par Mistly ID, pas par ce serveur : le site ne
+//!   lui donne que des données (`/api/staff/…`), sur des requêtes signées (voir `admin.rs`)
 //! - `DOCS_URL` (facultatif, ex. `https://docs.mistly.cc`) : la documentation sur son sous-domaine ;
 //!   ses liens y mènent et `/docs` y redirige. Le sous-domaine `docs.<domaine>` sert la doc à sa
 //!   racine (`/`, `/installation`…), réglée ou non
@@ -44,8 +44,6 @@
 //! - `EARLY_BEFORE` (AAAA-MM-JJ, facultatif) : la cape early player de Mistly Client est réservée aux
 //!   comptes connectés avant cette date ; sans elle, tous les comptes y ont droit (une date réglée
 //!   depuis le tableau de bord passe avant)
-//! - `ADMIN_PASSWORD` (facultatif, 12 caractères ou plus) : ouvre le tableau de bord de l'équipe
-//!   (`/admin`) : joueurs, cosmétiques donnés ou retirés, bannissements, rapports de logs
 //! - `DISCORD_WEBHOOK` (facultatif) : webhook d'un salon privé de l'équipe, qui reçoit les rapports
 //!   de logs et le résumé quotidien de la télémétrie (pas les bugs)
 //! - `DISCORD_BUGS_WEBHOOK` (facultatif) : webhook d'un salon que tout le monde voit, qui reçoit
@@ -139,7 +137,7 @@ pub struct AppState {
     pub succes: succes::Succes,
     /// Registre des joueurs : cosmétiques donnés ou retirés, bannissements, notes (joueurs.json).
     pub registre: Arc<registre::Registre>,
-    /// Tableau de bord de l'équipe (/admin).
+    /// Données du tableau de bord de l'équipe (/api/staff), servi par Mistly ID.
     pub admin: admin::Admin,
     /// Salon Discord de l'équipe (rapports, résumé du jour).
     pub discord: Arc<discord::Discord>,
@@ -370,27 +368,8 @@ async fn main() {
         .route("/api/client/messages/{uuid}/{id}", delete(messages::supprimer))
         .route("/api/client/messages/{uuid}/typing", post(messages::ecrit))
         .route("/api/client/achievements", get(succes::liste).post(succes::envoyer).layer(DefaultBodyLimit::max(64 * 1024)))
-        // tableau de bord de l'équipe (ADMIN_PASSWORD)
-        .route("/admin", get(admin::accueil))
-        .route("/admin/login", get(admin::page_connexion).post(admin::connexion).layer(DefaultBodyLimit::max(4 * 1024)))
-        .route("/admin/logout", post(admin::deconnexion))
-        .route("/admin/online.json", get(admin::en_ligne_json))
-        .route("/admin/players", get(admin::joueurs))
-        .route("/admin/players/add", post(admin::ajouter).layer(DefaultBodyLimit::max(4 * 1024)))
-        .route("/admin/players/{uuid}", get(admin::fiche).post(admin::agir).layer(DefaultBodyLimit::max(16 * 1024)))
-        .route("/admin/cosmetics", get(admin::cosmetiques).post(admin::changer_regle).layer(DefaultBodyLimit::max(4 * 1024)))
-        .route("/admin/shop", get(admin::boutique).post(admin::enregistrer_boutique).layer(DefaultBodyLimit::max(64 * 1024)))
-        .route("/admin/docs", get(admin::docs))
-        .route("/admin/todo", get(admin::todo).post(admin::changer_todo).layer(DefaultBodyLimit::max(4 * 1024)))
-        .route("/admin/reviews", get(admin::avis).post(admin::supprimer_avis).layer(DefaultBodyLimit::max(4 * 1024)))
-        .route("/admin/reports", get(admin::rapports).post(admin::trier_rapport).layer(DefaultBodyLimit::max(4 * 1024)))
-        .route("/admin/bugs", get(admin::bugs))
-        .route("/admin/bugs/unban", post(admin::debannir_bug).layer(DefaultBodyLimit::max(4 * 1024)))
-        .route("/admin/bugs/{id}", get(admin::bug).post(admin::agir_bug).layer(DefaultBodyLimit::max(16 * 1024)))
-        .route("/admin/log", get(admin::journal))
-        .route("/admin/database", get(admin::base).post(admin::enregistrer_base).layer(DefaultBodyLimit::max(64 * 1024 * 1024)))
-        .route("/admin/database.json", get(admin::base_json))
-        .route("/admin/reports.zip", get(admin::rapports_zip))
+        // les données du tableau de bord, pour Mistly ID seulement (requêtes signées)
+        .merge(admin::routes(state.clone()))
         .route(
             "/api/telemetry",
             post(telemetrie::evenement).layer(DefaultBodyLimit::max(32 * 1024)),
@@ -402,7 +381,6 @@ async fn main() {
         .route("/api/telemetry/summary", get(telemetrie::resume))
         .route("/api/telemetry/report/{code}", get(telemetrie::lire_rapport))
         .fallback_service(static_files)
-        .layer(axum::middleware::from_fn_with_state(state.clone(), admin::prolonger))
         .layer(axum::middleware::from_fn_with_state(state.clone(), routes::domaine_principal))
         // les téléchargements (zip, exe), les vidéos et les polices woff2 sont déjà compressés : sans recompression, leur taille
         // reste annoncée (barre de progression du navigateur et de la mise à jour du launcher)
@@ -442,9 +420,7 @@ async fn main() {
         .await
         .expect("port déjà utilisé ?");
     println!("Mistly-site sur http://localhost:{port}");
-    // Le sous-domaine du tableau de bord (a0.<domaine>) est réécrit avant le routage
-    let app = tower::Layer::layer(&tower::util::MapRequestLayer::new(routes::sous_domaine_admin), app);
-    axum::serve(listener, axum::ServiceExt::<axum::extract::Request>::into_make_service(app))
+    axum::serve(listener, app)
         .with_graceful_shutdown(arret())
         .await
         .expect("serveur");

@@ -164,6 +164,7 @@ struct Etat {
 }
 
 /// L'état des données GitHub, pour la page de diagnostic du tableau de bord.
+#[derive(serde::Serialize)]
 pub struct Sante {
     pub versions: usize,
     pub derniere: Option<String>,

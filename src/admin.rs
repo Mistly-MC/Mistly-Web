@@ -11,331 +11,241 @@
 //  Contact : hi@mistly.cc
 //  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
 //
-//! Tableau de bord de l'équipe (`/admin`) : joueurs en ligne, fiche de chaque joueur (donner ou
-//! retirer des cosmétiques, bannir, expulser, note), règles des cosmétiques, rapports de logs,
-//! journal des changements et éditeur de la base.
+//! Les données du tableau de bord de l'équipe (`/api/staff/…`).
 //!
-//! Protégé par le mot de passe `ADMIN_PASSWORD` (12 caractères ou plus ; sans lui, `/admin`
-//! n'existe pas). La session est un cookie signé (HMAC-SHA256, clé tirée du mot de passe : le
-//! changer déconnecte tout le monde), `HttpOnly`, `Secure`, `SameSite=Strict`. Elle expire après
-//! 5 minutes sans activité (chaque page ou action la prolonge ; le rafraîchissement automatique
-//! des pages, lui, ne la prolonge pas). Les formulaires vérifient en plus l'en-tête `Origin`.
-//! Trop de mots de passe faux depuis une adresse la bloquent, de plus en plus longtemps
-//! (15 minutes, puis 30, 1 heure… jusqu'à 24 heures).
+//! Le tableau de bord lui-même (pages, connexion, sessions, scripts) n'est **pas** ici : il est
+//! servi par Mistly ID (repo Mistly-MC/Mistly-ID, `src/panel/`) sur `a0.mistly.cc`. Le site n'a ni
+//! mot de passe, ni session d'équipe, ni page d'administration : il répond seulement à Mistly ID,
+//! en JSON (`{ "view": …, "data": … }`), et fait les changements demandés.
+//!
+//! Chaque requête porte `Authorization: Bearer <jeton>`, signé par la clé privée de Mistly ID
+//! (Ed25519). Le site n'a que la clé publique (`MISTID_PUBLIC_KEY`) : il vérifie un ordre de
+//! l'équipe sans jamais pouvoir en fabriquer un, et aucun secret n'est partagé. Le jeton :
+//! - a sa propre audience (`mistly-staff`) : le jeton d'un joueur n'ouvre rien ici ;
+//! - ne vaut que pour une requête exacte (méthode, chemin, empreinte du corps) ;
+//! - vit au plus une minute et ne sert qu'une fois.
+//!
+//! Sans jeton valable, tout répond 404, comme si rien n'existait.
 
-use axum::Form;
-use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::extract::{Path, Query, Request, State};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use hmac::{Hmac, Mac};
-use serde::Deserialize;
+use axum::{Extension, Form, Json};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 use crate::AppState;
 use crate::client::{avec_tirets, uuid_normalise};
-use crate::registre::{self, Regle};
-use crate::views::admin as vue;
+use crate::registre::{self, Cosmetique, Regle};
 
-const COOKIE: &str = "mistly_admin";
-/// Une session expire après ce temps sans activité.
-const SESSION: u64 = 5 * 60;
-/// Mots de passe faux par adresse avant un blocage.
-const MAX_ESSAIS: u32 = 5;
-/// Premier blocage ; chaque blocage suivant dure deux fois plus (24 heures au plus).
-const BLOCAGE: Duration = Duration::from_secs(15 * 60);
-const BLOCAGE_MAX: Duration = Duration::from_secs(24 * 3600);
-/// Les blocages passés sont oubliés après ce temps sans mot de passe faux.
-const OUBLI: Duration = Duration::from_secs(24 * 3600);
-/// En-tête des requêtes du rafraîchissement automatique (admin.js) : elles ne prolongent pas la
-/// session.
-const AUTO: &str = "x-mistly-auto";
-
-/// Essais d'une adresse : mots de passe faux depuis le dernier blocage, blocages déjà subis, fin
-/// du blocage en cours, dernier essai raté.
-#[derive(Clone, Copy)]
-struct Essais {
-    rates: u32,
-    blocages: u32,
-    bloque_jusqua: Option<Instant>,
-    dernier: Instant,
-}
+/// Audience des jetons de l'équipe (celle des joueurs est `mistly`).
+pub const AUDIENCE: &str = "mistly-staff";
+/// Durée de vie maximale acceptée pour un jeton (secondes).
+const DUREE_MAX: u64 = 60;
+/// Le plus gros corps : la base entière, depuis son éditeur.
+const MAX_CORPS: usize = 64 * 1024 * 1024;
 /// Joueurs par page dans la liste.
 pub const PAR_PAGE: usize = 50;
 
+/// Les jetons déjà servis (`jti` → expiration) : chacun ne sert qu'une fois.
+#[derive(Default)]
 pub struct Admin {
-    mot_de_passe: Option<String>,
-    /// Clé des cookies de session, tirée du mot de passe
-    cle: Vec<u8>,
-    /// adresse → ses essais ratés et ses blocages
-    essais: Mutex<HashMap<String, Essais>>,
+    servis: Mutex<HashMap<String, u64>>,
 }
+
+/// L'adresse IP de l'équipier, signée par Mistly ID (pour le journal).
+#[derive(Clone)]
+pub struct Adresse(pub String);
 
 impl Admin {
     pub fn new() -> Self {
-        let mot_de_passe = std::env::var("ADMIN_PASSWORD").ok().filter(|m| m.chars().count() >= 12);
-        if std::env::var("ADMIN_PASSWORD").is_ok_and(|m| !m.is_empty()) && mot_de_passe.is_none() {
-            eprintln!("ADMIN_PASSWORD trop court (12 caractères au moins) : tableau de bord désactivé");
-        }
-        Self::avec(mot_de_passe)
+        Self::default()
     }
 
-    fn avec(mot_de_passe: Option<String>) -> Self {
-        let cle = mot_de_passe
-            .as_deref()
-            .map(|m| Sha256::digest(format!("mistly-admin-session:{m}")).to_vec())
-            .unwrap_or_default();
-        Self { mot_de_passe, cle, essais: Mutex::default() }
-    }
-
-    fn actif(&self) -> bool {
-        self.mot_de_passe.is_some()
-    }
-
-    fn signer(&self, texte: &str) -> String {
-        let mut mac = Hmac::<Sha256>::new_from_slice(&self.cle).expect("HMAC accepte toute clé");
-        mac.update(texte.as_bytes());
-        mac.finalize().into_bytes().iter().map(|b| format!("{b:02x}")).collect()
-    }
-
-    fn nouvelle_session(&self) -> String {
-        let fin = registre::maintenant() + SESSION;
-        format!("{fin}.{}", self.signer(&fin.to_string()))
-    }
-
-    fn session_valide(&self, valeur: &str) -> bool {
-        let Some((fin, sig)) = valeur.split_once('.') else { return false };
-        egal(&self.signer(fin), sig) && fin.parse::<u64>().is_ok_and(|f| f > registre::maintenant())
-    }
-
-    fn connecte(&self, entetes: &HeaderMap) -> bool {
-        self.actif() && cookie(entetes, COOKIE).is_some_and(|v| self.session_valide(&v))
-    }
-
-    /// Temps de blocage restant pour cette adresse (None : elle peut essayer).
-    fn bloquee(&self, adresse: &str) -> Option<Duration> {
-        let mut e = self.essais.lock().unwrap();
-        e.retain(|_, x| x.dernier.elapsed() < OUBLI || x.bloque_jusqua.is_some_and(|f| f > Instant::now()));
-        let fin = e.get(adresse)?.bloque_jusqua?;
-        fin.checked_duration_since(Instant::now())
-    }
-
-    /// Un mot de passe faux ; au bout de MAX_ESSAIS, l'adresse est bloquée (renvoie la durée).
-    fn rate(&self, adresse: &str) -> Option<Duration> {
-        let mut e = self.essais.lock().unwrap();
-        let x = e.entry(adresse.to_string()).or_insert(Essais { rates: 0, blocages: 0, bloque_jusqua: None, dernier: Instant::now() });
-        x.dernier = Instant::now();
-        x.rates += 1;
-        if x.rates < MAX_ESSAIS {
+    /// Vérifie les revendications d'un jeton (signature déjà vérifiée) pour cette requête. Rend
+    /// l'adresse de l'équipier. Le corps se vérifie ensuite avec `bh`.
+    fn accepter(&self, r: &serde_json::Value, methode: &str, chemin: &str, maintenant: u64) -> Option<Adresse> {
+        let (exp, iat) = (r["exp"].as_u64()?, r["iat"].as_u64()?);
+        if exp.saturating_sub(iat) > DUREE_MAX || r["htm"].as_str() != Some(methode) || r["htu"].as_str() != Some(chemin) {
             return None;
         }
-        let duree = BLOCAGE.saturating_mul(1 << x.blocages.min(10)).min(BLOCAGE_MAX);
-        x.rates = 0;
-        x.blocages += 1;
-        x.bloque_jusqua = Some(Instant::now() + duree);
-        Some(duree)
-    }
-
-    fn reussi(&self, adresse: &str) {
-        self.essais.lock().unwrap().remove(adresse);
-    }
-
-    fn mot_de_passe_juste(&self, essai: &str) -> bool {
-        self.mot_de_passe.as_deref().is_some_and(|m| {
-            // comparaison des empreintes : même durée quelle que soit la longueur de l'essai
-            egal(&hex(&Sha256::digest(m)), &hex(&Sha256::digest(essai)))
-        })
+        let jti = r["jti"].as_str().filter(|j| (16..=128).contains(&j.len()))?;
+        let mut servis = self.servis.lock().unwrap();
+        servis.retain(|_, fin| *fin > maintenant);
+        if servis.insert(jti.to_string(), exp).is_some() {
+            return None;
+        }
+        Some(Adresse(r["ip"].as_str().unwrap_or("?").chars().take(64).collect()))
     }
 }
 
-fn hex(o: &[u8]) -> String {
-    o.iter().map(|b| format!("{b:02x}")).collect()
+fn introuvable() -> Response {
+    StatusCode::NOT_FOUND.into_response()
 }
 
-/// Comparaison en temps constant.
-fn egal(a: &str, b: &str) -> bool {
-    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+/// Empreinte SHA-256 en hexadécimal.
+fn empreinte(o: &[u8]) -> String {
+    Sha256::digest(o).iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn cookie(entetes: &HeaderMap, nom: &str) -> Option<String> {
-    entetes
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .filter_map(|p| p.trim().split_once('='))
-        .find(|(k, _)| *k == nom)
-        .map(|(_, v)| v.to_string())
-}
-
-/// Un formulaire envoyé depuis une autre origine est refusé (en plus de `SameSite=Strict`).
-fn meme_origine(entetes: &HeaderMap) -> bool {
-    let Some(origine) = entetes.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else {
-        return true;
-    };
-    let hote = entetes
-        .get("x-forwarded-host")
-        .or_else(|| entetes.get(header::HOST))
+/// Garde de toutes les routes `/api/staff/…` : le jeton signé par Mistly ID, pour cette requête.
+pub async fn garde(State(state): State<Arc<AppState>>, req: Request, suite: Next) -> Response {
+    let t = registre::maintenant();
+    let revendications = req
+        .headers()
+        .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
-    origine.split_once("://").is_some_and(|(_, h)| h == hote)
-}
-
-/// Les pages du tableau de bord : jamais en cache, jamais indexées, jamais dans un cadre.
-fn page(markup: maud::Markup) -> Response {
-    let mut res = markup.into_response();
-    entetes_prives(res.headers_mut());
-    res
-}
-
-fn entetes_prives(h: &mut HeaderMap) {
-    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    h.insert("x-robots-tag", HeaderValue::from_static("noindex, nofollow"));
-    h.insert("x-frame-options", HeaderValue::from_static("DENY"));
-    h.insert(header::REFERRER_POLICY, HeaderValue::from_static("same-origin"));
-}
-
-fn redirection(vers: &str) -> Response {
-    let mut res = StatusCode::SEE_OTHER.into_response();
-    if let Ok(v) = HeaderValue::from_str(vers) {
-        res.headers_mut().insert(header::LOCATION, v);
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .and_then(|j| state.mistid.verifier_pour(j, AUDIENCE, t));
+    let Some(r) = revendications else { return introuvable() };
+    let chemin = req.uri().path_and_query().map_or("/", |p| p.as_str()).to_string();
+    let Some(adresse) = state.admin.accepter(&r, req.method().as_str(), &chemin, t) else { return introuvable() };
+    // le corps n'est lu qu'une fois la signature vérifiée
+    let (parties, corps) = req.into_parts();
+    let Ok(octets) = axum::body::to_bytes(corps, MAX_CORPS).await else { return StatusCode::PAYLOAD_TOO_LARGE.into_response() };
+    if r["bh"].as_str() != Some(empreinte(&octets).as_str()) {
+        return introuvable();
     }
-    entetes_prives(res.headers_mut());
+    let mut req = Request::from_parts(parties, axum::body::Body::from(octets));
+    req.extensions_mut().insert(adresse);
+    let mut res = suite.run(req).await;
+    res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     res
 }
 
-/// Retour à une page avec un message (`?ok=` ou `?err=`).
+/// Les routes de l'équipe, à fusionner dans celles du site.
+pub fn routes(state: Arc<AppState>) -> axum::Router<Arc<AppState>> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route("/api/staff", get(accueil))
+        .route("/api/staff/online.json", get(en_ligne_json))
+        .route("/api/staff/players", get(joueurs))
+        .route("/api/staff/players/add", post(ajouter))
+        .route("/api/staff/players/{uuid}", get(fiche).post(agir))
+        .route("/api/staff/cosmetics", get(cosmetiques).post(changer_regle))
+        .route("/api/staff/shop", get(boutique).post(enregistrer_boutique))
+        .route("/api/staff/docs", get(docs))
+        .route("/api/staff/todo", get(todo).post(changer_todo))
+        .route("/api/staff/reviews", get(avis).post(supprimer_avis))
+        .route("/api/staff/reports", get(rapports).post(trier_rapport))
+        .route("/api/staff/reports.zip", get(rapports_zip))
+        .route("/api/staff/bugs", get(bugs))
+        .route("/api/staff/bugs/unban", post(debannir_bug))
+        .route("/api/staff/bugs/{id}", get(bug).post(agir_bug))
+        .route("/api/staff/log", get(journal).post(noter))
+        .route("/api/staff/database", get(base).post(enregistrer_base))
+        .route("/api/staff/database.json", get(base_json))
+        // la limite est celle de `garde`, qui a déjà lu le corps
+        .layer(axum::extract::DefaultBodyLimit::disable())
+        .layer(axum::middleware::from_fn_with_state(state, garde))
+}
+
+/// Les données d'une page du tableau de bord.
+fn page(vue: &str, donnees: serde_json::Value) -> Response {
+    Json(json!({ "view": vue, "data": donnees })).into_response()
+}
+
+/// Retour à une page du tableau de bord (`/admin/…`) avec un message.
 fn retour(chemin: &str, ok: bool, message: &str) -> Response {
-    let sep = if chemin.contains('?') { '&' } else { '?' };
-    redirection(&format!("{chemin}{sep}{}={}", if ok { "ok" } else { "err" }, encoder(message)))
+    Json(json!({ "to": chemin, "ok": ok, "message": message })).into_response()
 }
 
-fn encoder(texte: &str) -> String {
-    texte
-        .bytes()
-        .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
+/// Un choix d'une liste (statut, règle, projet) : son code et son nom affiché.
+fn choix(code: &str, nom: &str) -> serde_json::Value {
+    json!({ "code": code, "nom": nom })
 }
 
-/// Garde de chaque page : 404 sans mot de passe configuré, page de connexion sans session.
-macro_rules! garde {
-    ($state:expr, $entetes:expr) => {
-        if !$state.admin.actif() {
-            return StatusCode::NOT_FOUND.into_response();
-        }
-        if !$state.admin.connecte(&$entetes) {
-            return redirection("/admin/login");
-        }
-    };
-    ($state:expr, $entetes:expr, post) => {
-        garde!($state, $entetes);
-        if !meme_origine(&$entetes) {
-            return (StatusCode::FORBIDDEN, "Origin refused").into_response();
-        }
-    };
+fn regles() -> Vec<serde_json::Value> {
+    Regle::TOUTES.iter().map(|r| choix(r.code(), r.libelle())).collect()
 }
 
-#[derive(Deserialize, Default)]
-pub struct Message {
-    ok: Option<String>,
-    err: Option<String>,
+/// Le catalogue des cosmétiques (identifiant et nom).
+fn catalogue() -> Vec<serde_json::Value> {
+    registre::CATALOGUE.iter().map(|c| choix(c.id, c.nom)).collect()
 }
 
-impl Message {
-    fn vue(&self) -> vue::Flash<'_> {
-        vue::Flash { ok: self.ok.as_deref(), err: self.err.as_deref() }
-    }
+fn liste_choix(l: &[(&str, &str)]) -> Vec<serde_json::Value> {
+    l.iter().map(|(c, n)| choix(c, n)).collect()
 }
 
-// ---------- Session ----------
+// ---------- Ce que lisent les pages (mêmes champs dans Mistly-ID, `src/panel/modeles.rs`) ----------
 
-/// Chaque page ou action du tableau de bord prolonge la session de 5 minutes (pas les requêtes du
-/// rafraîchissement automatique : sans activité, la session expire).
-pub async fn prolonger(State(state): State<Arc<AppState>>, req: axum::extract::Request, next: axum::middleware::Next) -> Response {
-    let chemin = req.uri().path().to_string();
-    let auto = req.headers().contains_key(AUTO);
-    let connecte = chemin.starts_with("/admin") && chemin != "/admin/logout" && state.admin.connecte(req.headers());
-    let mut res = next.run(req).await;
-    if connecte && !auto && !res.headers().contains_key(header::SET_COOKIE) {
-        let c = format!("{COOKIE}={}; Path=/; Max-Age={SESSION}; HttpOnly; Secure; SameSite=Strict", state.admin.nouvelle_session());
-        if let Ok(v) = HeaderValue::from_str(&c) {
-            res.headers_mut().insert(header::SET_COOKIE, v);
-        }
-    }
-    res
+#[derive(Serialize)]
+struct Chiffres {
+    launchers: usize,
+    en_partie: usize,
+    record: usize,
+    /// Joueurs identifiés (profil Mistly) : launcher ouvert ou en jeu avec Mistly Client
+    identifies: usize,
+    client: usize,
+    joueurs: usize,
+    nouveaux_24h: usize,
+    nouveaux_7j: usize,
+    actifs_24h: usize,
+    bannis: usize,
+    version: Option<String>,
 }
 
-// ---------- Connexion ----------
-
-pub async fn page_connexion(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(m): Query<Message>) -> Response {
-    if !state.admin.actif() {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    if state.admin.connecte(&entetes) {
-        return redirection("/admin");
-    }
-    page(vue::connexion(m.err.as_deref(), &state.scene))
+/// Un joueur en ligne.
+#[derive(Serialize)]
+struct Ligne {
+    uuid: String,
+    nom: Option<String>,
+    cosmetique: &'static str,
+    chapeau: &'static str,
+    depuis: u64,
+    note: bool,
+    /// Seulement le launcher ouvert (pas en jeu) : la page ouverte.
+    launcher: Option<&'static str>,
 }
+
+#[derive(Serialize)]
+struct LigneJoueur {
+    uuid: String,
+    fiche: registre::Fiche,
+    en_ligne: bool,
+}
+
+#[derive(Serialize)]
+struct EtatCosmetique {
+    c: &'static Cosmetique,
+    regle: Regle,
+    donne: bool,
+    retire: bool,
+    permis: bool,
+    porte: bool,
+}
+
+#[derive(Serialize)]
+struct RegleCosmetique {
+    c: &'static Cosmetique,
+    regle: Regle,
+    donnes: usize,
+    retires: usize,
+    portes: usize,
+}
+
+// ---------- Journal des connexions au tableau de bord ----------
 
 #[derive(Deserialize)]
-pub struct Identifiants {
-    password: String,
+pub struct Note {
+    text: String,
 }
 
-pub async fn connexion(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(f): Form<Identifiants>) -> Response {
-    let a = &state.admin;
-    if !a.actif() {
-        return StatusCode::NOT_FOUND.into_response();
-    }
-    if !meme_origine(&entetes) {
-        return (StatusCode::FORBIDDEN, "Origin refused").into_response();
-    }
-    let adresse = crate::presence::adresse(&entetes);
-    if let Some(reste) = a.bloquee(&adresse) {
-        let minutes = reste.as_secs().div_ceil(60);
-        return retour("/admin/login", false, &format!("Too many wrong passwords: this address is blocked for {minutes} more minute(s)."));
-    }
-    if !a.mot_de_passe_juste(&f.password) {
-        let blocage = a.rate(&adresse);
-        eprintln!("Tableau de bord : mot de passe refusé ({adresse})");
-        state.registre.modifier_par(Some(&adresse), "Failed sign-in (wrong password)", |_| ());
-        if let Some(d) = blocage {
-            let minutes = d.as_secs() / 60;
-            state.registre.modifier_par(Some(&adresse), &format!("Address blocked for {minutes} min (too many wrong passwords)"), |_| ());
-            return retour("/admin/login", false, &format!("Too many wrong passwords: this address is blocked for {minutes} minutes."));
-        }
-        return retour("/admin/login", false, "Wrong password.");
-    }
-    a.reussi(&adresse);
-    state.registre.modifier_par(Some(&adresse), "Signed in to the dashboard", |_| ());
-    let mut res = redirection("/admin");
-    let c = format!("{COOKIE}={}; Path=/; Max-Age={SESSION}; HttpOnly; Secure; SameSite=Strict", a.nouvelle_session());
-    if let Ok(v) = HeaderValue::from_str(&c) {
-        res.headers_mut().insert(header::SET_COOKIE, v);
-    }
-    res
-}
-
-pub async fn deconnexion(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
-    garde!(state, entetes, post);
-    state.registre.modifier_par(Some(&crate::presence::adresse(&entetes)), "Signed out", |_| ());
-    let mut res = redirection("/admin/login");
-    let c = format!("{COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict");
-    if let Ok(v) = HeaderValue::from_str(&c) {
-        res.headers_mut().insert(header::SET_COOKIE, v);
-    }
-    res
+/// `POST /api/staff/log` : Mistly ID note une connexion, un mot de passe faux ou un blocage.
+pub async fn noter(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(n): Form<Note>) -> Response {
+    let texte: String = n.text.chars().filter(|c| !c.is_control()).take(200).collect();
+    state.registre.modifier_par(Some(&ip), &texte, |_| ());
+    StatusCode::NO_CONTENT.into_response()
 }
 
 // ---------- Vue d'ensemble ----------
 
-pub async fn accueil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(m): Query<Message>) -> Response {
-    garde!(state, entetes);
+pub async fn accueil(State(state): State<Arc<AppState>>) -> Response {
     let base = state.registre.copie();
     let (launchers, en_partie) = state.presence.compte();
     let record = state.presence.record().0;
@@ -346,7 +256,7 @@ pub async fn accueil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
     let fiches = base.players.values();
     let depuis = |s: u64| fiches.clone().filter(|f| f.first_seen.is_some_and(|v| v + s > maintenant)).count();
     let actifs = base.players.values().filter(|f| f.last_seen.is_some_and(|v| v + 86_400 > maintenant)).count();
-    let chiffres = vue::Chiffres {
+    let chiffres = Chiffres {
         launchers,
         en_partie,
         record,
@@ -361,14 +271,14 @@ pub async fn accueil(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
     };
     let journal: Vec<_> = base.log.iter().rev().take(8).cloned().collect();
     let historique = state.presence.historique(30);
-    page(vue::accueil(&m.vue(), &chiffres, &en_ligne, &historique, telemetrie.as_ref(), &journal))
+    page("accueil", json!({ "chiffres": chiffres, "en_ligne": en_ligne, "historique": historique, "telemetrie": telemetrie, "journal": journal, "catalogue": catalogue() }))
 }
 
 /// Les joueurs en ligne : en jeu avec Mistly Client d'abord, puis ceux dont seul le launcher est ouvert.
-fn joueurs_en_ligne(state: &AppState, base: &registre::Base) -> Vec<vue::Ligne> {
+fn joueurs_en_ligne(state: &AppState, base: &registre::Base) -> Vec<Ligne> {
     let nom = |u: &str| base.players.get(u).and_then(|f| f.name.clone());
     let note = |u: &str| base.players.get(u).is_some_and(|f| !f.note.is_empty());
-    let en_jeu = state.client.liste_en_ligne().into_iter().map(|j| vue::Ligne {
+    let en_jeu = state.client.liste_en_ligne().into_iter().map(|j| Ligne {
         nom: nom(&j.uuid),
         note: note(&j.uuid),
         uuid: j.uuid,
@@ -377,7 +287,7 @@ fn joueurs_en_ligne(state: &AppState, base: &registre::Base) -> Vec<vue::Ligne> 
         depuis: j.depuis,
         launcher: None,
     });
-    let launcher = state.client.liste_launchers().into_iter().map(|j| vue::Ligne {
+    let launcher = state.client.liste_launchers().into_iter().map(|j| Ligne {
         nom: nom(&j.uuid),
         note: note(&j.uuid),
         uuid: j.uuid,
@@ -390,17 +300,14 @@ fn joueurs_en_ligne(state: &AppState, base: &registre::Base) -> Vec<vue::Ligne> 
 }
 
 /// `GET /admin/online.json` : chiffres en direct pour la vue d'ensemble.
-pub async fn en_ligne_json(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
-    garde!(state, entetes);
+pub async fn en_ligne_json(State(state): State<Arc<AppState>>) -> Response {
     let (launchers, en_partie) = state.presence.compte();
     let base = state.registre.copie();
     let joueurs: Vec<_> = joueurs_en_ligne(&state, &base)
         .into_iter()
         .map(|l| serde_json::json!({ "uuid": l.uuid, "name": l.nom, "cosmetic": l.cosmetique, "hat": l.chapeau, "since": l.depuis, "launcher": l.launcher }))
         .collect();
-    let mut res = axum::Json(serde_json::json!({ "launchers": launchers, "playing": en_partie, "players": joueurs })).into_response();
-    entetes_prives(res.headers_mut());
-    res
+    axum::Json(serde_json::json!({ "launchers": launchers, "playing": en_partie, "players": joueurs })).into_response()
 }
 
 // ---------- Joueurs ----------
@@ -410,12 +317,9 @@ pub struct Recherche {
     q: Option<String>,
     filter: Option<String>,
     page: Option<usize>,
-    ok: Option<String>,
-    err: Option<String>,
 }
 
-pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(r): Query<Recherche>) -> Response {
-    garde!(state, entetes);
+pub async fn joueurs(State(state): State<Arc<AppState>>, Query(r): Query<Recherche>) -> Response {
     let base = state.registre.copie();
     // en ligne : en jeu avec Mistly Client, ou seulement le launcher ouvert
     let en_ligne: std::collections::HashSet<String> =
@@ -435,7 +339,8 @@ pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
             "staff" => f.staff,
             "granted" => !f.granted.is_empty() || !f.revoked.is_empty(),
             "notes" => !f.note.is_empty(),
-            "manual" => f.first_seen.is_none(),
+            // (une tenue sans date : choisie sur la page Mist ID, pas ajoutée à la main)
+            "manual" => f.first_seen.is_none() && f.outfit.is_none(),
             _ => true,
         })
         .collect();
@@ -444,14 +349,13 @@ pub async fn joueurs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Que
     let total = liste.len();
     let pages = total.div_ceil(PAR_PAGE).max(1);
     let p = r.page.unwrap_or(1).clamp(1, pages);
-    let lignes: Vec<vue::Fiche> = liste
+    let lignes: Vec<LigneJoueur> = liste
         .into_iter()
         .skip((p - 1) * PAR_PAGE)
         .take(PAR_PAGE)
-        .map(|(u, f)| vue::Fiche { uuid: u.clone(), fiche: f.clone(), en_ligne: en_ligne.contains(u) })
+        .map(|(u, f)| LigneJoueur { uuid: u.clone(), fiche: f.clone(), en_ligne: en_ligne.contains(u) })
         .collect();
-    let flash = vue::Flash { ok: r.ok.as_deref(), err: r.err.as_deref() };
-    page(vue::joueurs(&flash, r.q.as_deref().unwrap_or(""), filtre, &lignes, total, p, pages))
+    page("joueurs", json!({ "q": r.q.as_deref().unwrap_or(""), "filtre": filtre, "lignes": lignes, "total": total, "page": p, "pages": pages, "catalogue": catalogue() }))
 }
 
 #[derive(Deserialize)]
@@ -460,9 +364,7 @@ pub struct Ajout {
 }
 
 /// Ajoute un joueur par son pseudo ou son UUID (pour lui donner un cosmétique avant qu'il ne joue).
-pub async fn ajouter(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(a): Form<Ajout>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn ajouter(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(a): Form<Ajout>) -> Response {
     let saisie = a.name.trim();
     let (uuid, nom) = if let Some(uuid) = uuid_normalise(saisie) {
         (uuid, None)
@@ -488,8 +390,7 @@ pub async fn ajouter(State(state): State<Arc<AppState>>, entetes: HeaderMap, For
     retour(&format!("/admin/players/{uuid}"), true, "Player added.")
 }
 
-pub async fn fiche(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(uuid): Path<String>, Query(m): Query<Message>) -> Response {
-    garde!(state, entetes);
+pub async fn fiche(State(state): State<Arc<AppState>>, Path(uuid): Path<String>) -> Response {
     let Some(uuid) = uuid_normalise(&uuid) else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -498,9 +399,9 @@ pub async fn fiche(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(
     };
     let en_ligne = state.client.liste_en_ligne().into_iter().find(|j| j.uuid == uuid);
     let early = state.registre.early_avant();
-    let cosmetiques: Vec<vue::EtatCosmetique> = registre::CATALOGUE
+    let cosmetiques: Vec<EtatCosmetique> = registre::CATALOGUE
         .iter()
-        .map(|c| vue::EtatCosmetique {
+        .map(|c| EtatCosmetique {
             c,
             regle: state.registre.regle(c.id),
             donne: f.granted.contains(c.id),
@@ -518,7 +419,13 @@ pub async fn fiche(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(
         .filter(|e| e.text.contains(&avec_tirets(&uuid)))
         .take(20)
         .collect();
-    page(vue::fiche(&m.vue(), &uuid, &f, en_ligne.as_ref(), &cosmetiques, early, &journal))
+    page(
+        "fiche",
+        json!({
+            "uuid": uuid, "fiche": f, "en_ligne": en_ligne.map(|j| j.depuis), "cosmetiques": cosmetiques, "early_avant": early,
+            "journal": journal, "regles": regles(), "max_note": registre::MAX_NOTE,
+        }),
+    )
 }
 
 #[derive(Deserialize)]
@@ -528,9 +435,7 @@ pub struct Action {
     note: Option<String>,
 }
 
-pub async fn agir(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(uuid): Path<String>, Form(a): Form<Action>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn agir(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Path(uuid): Path<String>, Form(a): Form<Action>) -> Response {
     let Some(uuid) = uuid_normalise(&uuid) else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -602,13 +507,12 @@ pub async fn agir(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(u
 
 // ---------- Cosmétiques ----------
 
-pub async fn cosmetiques(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(m): Query<Message>) -> Response {
-    garde!(state, entetes);
+pub async fn cosmetiques(State(state): State<Arc<AppState>>) -> Response {
     let base = state.registre.copie();
     let en_ligne = state.client.liste_en_ligne();
-    let lignes: Vec<vue::RegleCosmetique> = registre::CATALOGUE
+    let lignes: Vec<RegleCosmetique> = registre::CATALOGUE
         .iter()
-        .map(|c| vue::RegleCosmetique {
+        .map(|c| RegleCosmetique {
             c,
             regle: state.registre.regle(c.id),
             donnes: base.players.values().filter(|f| f.granted.contains(c.id)).count(),
@@ -616,12 +520,12 @@ pub async fn cosmetiques(State(state): State<Arc<AppState>>, entetes: HeaderMap,
             portes: en_ligne.iter().filter(|j| j.cosmetique == c.id || j.chapeau == c.id || j.extras.porte(c.id)).count(),
         })
         .collect();
-    let early = vue::Early {
-        date: base.early_before.clone().or_else(|| std::env::var("EARLY_BEFORE").ok().filter(|d| registre::date_unix(d).is_some())),
-        depuis_la_base: state.registre.early_dans_la_base(),
-        eligibles: state.registre.early_avant().map(|l| base.players.values().filter(|f| f.first_seen.is_some_and(|v| v < l)).count()),
-    };
-    page(vue::cosmetiques(&m.vue(), &lignes, &early))
+    let early = json!({
+        "date": base.early_before.clone().or_else(|| std::env::var("EARLY_BEFORE").ok().filter(|d| registre::date_unix(d).is_some())),
+        "depuis_la_base": state.registre.early_dans_la_base(),
+        "eligibles": state.registre.early_avant().map(|l| base.players.values().filter(|f| f.first_seen.is_some_and(|v| v < l)).count()),
+    });
+    page("cosmetiques", json!({ "lignes": lignes, "early": early, "regles": regles() }))
 }
 
 #[derive(Deserialize)]
@@ -631,9 +535,7 @@ pub struct ChangementRegle {
     early_before: Option<String>,
 }
 
-pub async fn changer_regle(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(c): Form<ChangementRegle>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn changer_regle(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(c): Form<ChangementRegle>) -> Response {
     if let Some(date) = c.early_before {
         let date = date.trim().to_string();
         if date.is_empty() {
@@ -664,15 +566,25 @@ pub async fn changer_regle(State(state): State<Arc<AppState>>, entetes: HeaderMa
 
 // ---------- Boutique ----------
 
-pub async fn boutique(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(m): Query<Message>) -> Response {
-    garde!(state, entetes);
-    page(vue::boutique(&m.vue(), &crate::views::shop::pour_admin()))
+pub async fn boutique() -> Response {
+    use crate::boutique as b;
+    let lignes: Vec<_> = crate::views::shop::pour_admin()
+        .into_iter()
+        .map(|l| {
+            let r = b::de(l.cle);
+            json!({
+                "cle": l.cle, "nom": l.nom, "categorie": l.categorie, "statut_defaut": l.statut_defaut,
+                "prix": r.prix.map(|c| b::prix(c, ".").trim_end_matches(" €").to_string()).unwrap_or_default(),
+                "statut": r.statut.map(b::Statut::code), "nouveau": r.nouveau, "populaire": r.populaire, "cache": r.cache,
+            })
+        })
+        .collect();
+    let statuts: Vec<_> = b::Statut::TOUS.iter().map(|s| choix(s.code(), s.libelle())).collect();
+    page("boutique", json!({ "lignes": lignes, "statuts": statuts }))
 }
 
 /// Enregistre les réglages de toute la boutique (`<article>.prix`, `.statut`, `.nouveau`…).
-pub async fn enregistrer_boutique(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(champs): Form<Vec<(String, String)>>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn enregistrer_boutique(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(champs): Form<Vec<(String, String)>>) -> Response {
     use crate::boutique::{Reglage, Statut};
     let mut reglages: std::collections::BTreeMap<String, Reglage> = std::collections::BTreeMap::new();
     for l in crate::views::shop::pour_admin() {
@@ -702,8 +614,7 @@ pub async fn enregistrer_boutique(State(state): State<Arc<AppState>>, entetes: H
 
 // ---------- Docs de l'équipe ----------
 
-pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
-    garde!(state, entetes);
+pub async fn docs(State(state): State<Arc<AppState>>) -> Response {
     let dossier = std::env::var("MISTY_CACHE_DIR").ok().filter(|d| !d.is_empty());
     let taille = |nom: &str| -> Option<u64> {
         let p = std::path::Path::new(dossier.as_deref()?).join(nom);
@@ -714,7 +625,7 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
             Some(m.len())
         }
     };
-    let fichiers = [
+    let fichiers: Vec<(&str, &str, Option<u64>)> = [
         ("joueurs.json", "Player records, cosmetic rules, early date and this log"),
         ("boutique.json", "Shop settings (prices, status, hidden items)"),
         ("telemetry", "Telemetry events and log reports (90 days)"),
@@ -732,13 +643,12 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
     let (launchers, en_partie) = state.presence.compte();
     let regle = |k: &str| std::env::var(k).ok().is_some_and(|v| !v.trim().is_empty());
     let reglages = vec![
-        ("ADMIN_PASSWORD", regle("ADMIN_PASSWORD"), "Opens this dashboard (12 characters or more)"),
         ("MISTY_CACHE_DIR", regle("MISTY_CACHE_DIR"), "Data folder (/app/data in Docker)"),
         ("SITE_URL", regle("SITE_URL"), "Public address (default https://mistly.cc)"),
         ("GITHUB_TOKEN", regle("GITHUB_TOKEN"), "GitHub API: releases, contributor stats"),
         ("GITHUB_APP_ID", regle("GITHUB_APP_ID") && regle("GITHUB_APP_PRIVATE_KEY"), "Mistly Bot (GitHub App) opens bug report issues, with GITHUB_APP_PRIVATE_KEY"),
         ("TELEMETRY_TOKEN", regle("TELEMETRY_TOKEN"), "Reads /api/telemetry/summary and reports"),
-        ("MISTID_PUBLIC_KEY", regle("MISTID_PUBLIC_KEY"), "Mistly ID public key: offline accounts linked to a Mist ID get the Mistly network"),
+        ("MISTID_PUBLIC_KEY", regle("MISTID_PUBLIC_KEY"), "Mistly ID public key: checks this dashboard's requests, Mist ID sign-in and offline accounts"),
         ("DISCORD_WEBHOOK", regle("DISCORD_WEBHOOK"), "Team channel: log reports and daily summary"),
         ("DISCORD_BUGS_WEBHOOK", regle("DISCORD_BUGS_WEBHOOK"), "Public channel: each new bug from the bug tracker"),
         ("EARLY_BEFORE", regle("EARLY_BEFORE"), "Default early players date (the dashboard's wins)"),
@@ -749,30 +659,30 @@ pub async fn docs(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Res
         ("INDEXNOW_KEY", regle("INDEXNOW_KEY"), "Announces new pages to Bing and Yandex"),
         ("GOOGLE_SITE_VERIFICATION", regle("GOOGLE_SITE_VERIFICATION"), "Google Search Console"),
     ];
-    let d = vue::Diag {
-        launchers,
-        en_partie,
-        client: state.client.liste_en_ligne().len(),
-        fiches: state.registre.copie().players.len(),
-        dossier,
-        fichiers,
-        github: vec![
+    page("docs", json!({
+        "launchers": launchers,
+        "en_partie": en_partie,
+        "client": state.client.liste_en_ligne().len(),
+        "fiches": state.registre.copie().players.len(),
+        "dossier": dossier,
+        "fichiers": fichiers,
+        "github": [
             ("Launcher releases", state.github.repo().to_string(), state.github.sante()),
             ("Mistly Client releases", state.client_releases.repo().to_string(), state.client_releases.sante()),
             ("Installer releases", state.installer_releases.repo().to_string(), state.installer_releases.sante()),
         ],
-        contributeurs: crate::contributeurs::de("Claude").is_some(),
-        telemetrie: (jours, rapports, regle("TELEMETRY_TOKEN")),
-        reglages,
-    };
-    page(vue::docs(&d))
+        "contributeurs": crate::contributeurs::de("Claude").is_some(),
+        "telemetrie": (jours, rapports, regle("TELEMETRY_TOKEN")),
+        "reglages": reglages,
+    }))
 }
 
 // ---------- To-do ----------
 
-pub async fn todo(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(m): Query<Message>) -> Response {
-    garde!(state, entetes);
-    page(vue::todo(&m.vue(), &crate::todo::liste()))
+pub async fn todo() -> Response {
+    use crate::todo::{MAX_TEXTE, Projet, liste};
+    let projets: Vec<_> = Projet::TOUS.iter().map(|p| choix(p.code(), p.nom())).collect();
+    page("todo", json!({ "taches": liste(), "projets": projets, "max_texte": MAX_TEXTE }))
 }
 
 #[derive(Deserialize)]
@@ -784,9 +694,7 @@ pub struct ChangementTodo {
 }
 
 /// Ajoute, termine, rouvre ou supprime une tâche (et le note au journal, avec l'adresse).
-pub async fn changer_todo(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(c): Form<ChangementTodo>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn changer_todo(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(c): Form<ChangementTodo>) -> Response {
     let (journal, message) = match c.action.as_str() {
         "add" => {
             let Some(p) = c.projet.as_deref().and_then(crate::todo::Projet::depuis) else {
@@ -815,11 +723,10 @@ pub async fn changer_todo(State(state): State<Arc<AppState>>, entetes: HeaderMap
 
 // ---------- Avis ----------
 
-pub async fn avis(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(m): Query<Message>) -> Response {
-    garde!(state, entetes);
+pub async fn avis(State(state): State<Arc<AppState>>) -> Response {
     let avis = crate::avis::liste();
     let noms: Vec<Option<String>> = avis.iter().map(|a| a.uuid.as_ref().and_then(|u| state.registre.fiche(u)).and_then(|f| f.name)).collect();
-    page(vue::avis(&m.vue(), &avis, &noms))
+    page("avis", json!({ "avis": avis, "noms": noms }))
 }
 
 #[derive(Deserialize)]
@@ -828,9 +735,7 @@ pub struct SuppressionAvis {
 }
 
 /// Supprime un avis (et le note au journal, avec l'adresse).
-pub async fn supprimer_avis(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(s): Form<SuppressionAvis>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn supprimer_avis(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(s): Form<SuppressionAvis>) -> Response {
     let Some(note) = crate::avis::supprimer(s.id) else { return retour("/admin/reviews", false, "This review no longer exists.") };
     state.registre.modifier_par(Some(&ip), &format!("Review #{} ({note}★) deleted", s.id), |_| ());
     retour("/admin/reviews", true, "Review deleted.")
@@ -838,26 +743,35 @@ pub async fn supprimer_avis(State(state): State<Arc<AppState>>, entetes: HeaderM
 
 // ---------- Bug tracker ----------
 
+fn statuts_bugs() -> Vec<serde_json::Value> {
+    crate::bugs::Statut::TOUS.iter().map(|s| choix(s.code(), s.nom().1)).collect()
+}
+
+fn categories_bugs() -> Vec<serde_json::Value> {
+    crate::bugs::Categorie::TOUTES.iter().map(|c| choix(c.code(), c.nom().1)).collect()
+}
+
 #[derive(Deserialize, Default)]
 pub struct FiltreBugs {
     status: Option<String>,
-    ok: Option<String>,
-    err: Option<String>,
 }
 
-pub async fn bugs(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(q): Query<FiltreBugs>) -> Response {
-    garde!(state, entetes);
+pub async fn bugs(State(state): State<Arc<AppState>>, Query(q): Query<FiltreBugs>) -> Response {
     let statut = q.status.as_deref().and_then(crate::bugs::Statut::depuis);
     let liste = state.bugs.liste(true, statut, None);
-    let flash = vue::Flash { ok: q.ok.as_deref(), err: q.err.as_deref() };
-    page(vue::bugs(&flash, &liste, statut, &state.bugs.bannis(), state.bugs.actif()))
+    page(
+        "bugs",
+        json!({
+            "liste": liste, "statut": statut, "bannis": state.bugs.bannis(), "actif": state.bugs.actif(),
+            "statuts": statuts_bugs(), "categories": categories_bugs(),
+        }),
+    )
 }
 
-pub async fn bug(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(id): Path<u64>, Query(m): Query<Message>) -> Response {
-    garde!(state, entetes);
+pub async fn bug(State(state): State<Arc<AppState>>, Path(id): Path<u64>) -> Response {
     let Some(b) = state.bugs.bug(id) else { return retour("/admin/bugs", false, "This bug no longer exists.") };
     let banni = state.bugs.banni(&b.auteur.id).is_some();
-    page(vue::bug(&m.vue(), &b, banni))
+    page("bug", json!({ "bug": b, "banni": banni, "statuts": statuts_bugs(), "categories": categories_bugs(), "max_reponse": crate::bugs::MAX_REPONSE }))
 }
 
 #[derive(Deserialize)]
@@ -869,9 +783,7 @@ pub struct ActionBug {
     hide_all: Option<String>,
 }
 
-pub async fn agir_bug(State(state): State<Arc<AppState>>, entetes: HeaderMap, Path(id): Path<u64>, Form(a): Form<ActionBug>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn agir_bug(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Path(id): Path<u64>, Form(a): Form<ActionBug>) -> Response {
     let ici = format!("/admin/bugs/{id}");
     let b = &state.bugs;
     let (journal, message, vers) = match a.action.as_str() {
@@ -916,9 +828,7 @@ pub struct Debannir {
     discord: String,
 }
 
-pub async fn debannir_bug(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(d): Form<Debannir>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn debannir_bug(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(d): Form<Debannir>) -> Response {
     let Some(nom) = state.bugs.debannir(d.discord.trim()) else { return retour("/admin/bugs", false, "This account isn't banned.") };
     state.registre.modifier_par(Some(&ip), &format!("Unbanned {nom} ({}) from the bug tracker", d.discord.trim()), |_| ());
     retour("/admin/bugs", true, "Account unbanned.")
@@ -935,37 +845,30 @@ pub struct Code {
     triage: Option<String>,
     /// cause reconnue (`tri::CAUSES`)
     cause: Option<String>,
-    ok: Option<String>,
-    err: Option<String>,
 }
 
 /// Filtres de la liste des rapports, et leur nombre de rapports chacun.
 #[derive(Default)]
-pub struct FiltresRapports {
-    pub reason: Option<String>,
-    pub triage: Option<String>,
-    pub cause: Option<String>,
+struct FiltresRapports {
+    reason: Option<String>,
+    triage: Option<String>,
+    cause: Option<String>,
     /// (filtre, valeur) → nombre, sur les rapports lus
-    pub comptes: std::collections::HashMap<(&'static str, String), usize>,
-    pub total: usize,
+    comptes: std::collections::HashMap<(&'static str, String), usize>,
+    total: usize,
 }
 
-impl FiltresRapports {
-    /// L'adresse de la liste avec un filtre changé (None : retiré), les autres gardés.
-    pub fn lien(&self, filtre: &str, valeur: Option<&str>) -> String {
-        let mut p = Vec::new();
-        for (nom, v) in [("reason", &self.reason), ("triage", &self.triage), ("cause", &self.cause)] {
-            let v = if nom == filtre { valeur } else { v.as_deref() };
-            if let Some(v) = v {
-                p.push(format!("{nom}={}", encoder(v)));
-            }
-        }
-        if p.is_empty() { "/admin/reports".to_string() } else { format!("/admin/reports?{}", p.join("&")) }
-    }
-
-    pub fn compte(&self, filtre: &'static str, valeur: &str) -> usize {
-        self.comptes.get(&(filtre, valeur.to_string())).copied().unwrap_or(0)
-    }
+/// La liste des rapports, ou un seul (`detail`), avec les filtres et ce qu'ils comptent.
+fn page_rapports(recents: &[serde_json::Value], detail: Option<&serde_json::Value>, f: &FiltresRapports) -> Response {
+    let comptes: Vec<_> = f.comptes.iter().map(|((filtre, valeur), n)| json!([filtre, valeur, n])).collect();
+    page(
+        "rapports",
+        json!({
+            "recents": recents, "detail": detail,
+            "filtres": { "reason": f.reason, "triage": f.triage, "cause": f.cause, "comptes": comptes, "total": f.total },
+            "causes": liste_choix(&crate::tri::CAUSES), "tris": liste_choix(&crate::tri::TRIS),
+        }),
+    )
 }
 
 /// Code d'un rapport saisi (`abcd234` → `MR-ABCD234`), s'il est valide.
@@ -983,8 +886,7 @@ pub struct TriRapport {
 }
 
 /// `POST /admin/reports` : trie un rapport à la main (corrigé, inutile, ou plus trié).
-pub async fn trier_rapport(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(t): Form<TriRapport>) -> Response {
-    garde!(state, entetes, post);
+pub async fn trier_rapport(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(t): Form<TriRapport>) -> Response {
     let Some(code) = code_rapport(&t.code) else { return retour("/admin/reports", false, "Invalid report code.") };
     let tri = crate::tri::nom_tri(&t.triage).map(|_| t.triage.clone());
     let chemin = state.telemetrie.dossier().join("reports").join(format!("{code}.json"));
@@ -1003,19 +905,16 @@ pub async fn trier_rapport(State(state): State<Arc<AppState>>, entetes: HeaderMa
     if let Some(d) = date {
         let _ = std::fs::File::options().write(true).open(&chemin).and_then(|f| f.set_modified(d));
     }
-    let ip = crate::presence::adresse(&entetes);
     let nom = tri.as_deref().and_then(crate::tri::nom_tri).unwrap_or("not sorted");
     state.registre.modifier_par(Some(&ip), &format!("Report {code} marked {nom}"), |_| ());
     retour(&format!("/admin/reports?code={code}"), true, &format!("Marked {nom}."))
 }
 
-pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(q): Query<Code>) -> Response {
-    garde!(state, entetes);
-    let flash = vue::Flash { ok: q.ok.as_deref(), err: q.err.as_deref() };
+pub async fn rapports(State(state): State<Arc<AppState>>, Query(q): Query<Code>) -> Response {
     let dossier = state.telemetrie.dossier().join("reports");
     if let Some(saisi) = q.code.as_deref().filter(|c| !c.trim().is_empty()) {
         let Some(code) = code_rapport(saisi) else {
-            return page(vue::rapports(&vue::Flash { ok: None, err: Some("Invalid code (MR- followed by 7 characters).") }, &[], None, &FiltresRapports::default()));
+            return retour("/admin/reports", false, "Invalid code (MR- followed by 7 characters).");
         };
         return match tokio::fs::read(dossier.join(format!("{code}.json"))).await {
             Ok(o) => {
@@ -1027,9 +926,9 @@ pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Qu
                 let (cause, detail) = crate::tri::cause(v["log"].as_str().unwrap_or(""));
                 v["cause"] = serde_json::json!(cause);
                 v["culprit"] = serde_json::json!(detail);
-                page(vue::rapports(&flash, &[], Some(&v), &FiltresRapports::default()))
+                page_rapports(&[], Some(&v), &FiltresRapports::default())
             }
-            Err(_) => page(vue::rapports(&vue::Flash { ok: None, err: Some(&format!("No report {code}.")) }, &[], None, &FiltresRapports::default())),
+            Err(_) => retour("/admin/reports", false, &format!("No report {code}.")),
         };
     }
     let mut filtres = FiltresRapports {
@@ -1097,7 +996,7 @@ pub async fn rapports(State(state): State<Arc<AppState>>, entetes: HeaderMap, Qu
     filtres.total = liste.len();
     filtres.comptes = comptes;
     liste.truncate(150);
-    page(vue::rapports(&flash, &liste, None, &filtres))
+    page_rapports(&liste, None, &filtres)
 }
 
 /// Une archive zip de tous les rapports : pour chacun, `MR-XXXXXXX.json` (le rapport entier) et
@@ -1128,8 +1027,7 @@ pub fn zip_rapports(dossier: &std::path::Path) -> std::io::Result<Vec<u8>> {
 }
 
 /// `GET /admin/reports.zip` : télécharge tous les rapports d'un coup.
-pub async fn rapports_zip(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
-    garde!(state, entetes);
+pub async fn rapports_zip(State(state): State<Arc<AppState>>) -> Response {
     let dossier = state.telemetrie.dossier().join("reports");
     let Ok(Ok(octets)) = tokio::task::spawn_blocking(move || zip_rapports(&dossier)).await else {
         return retour("/admin/reports", false, "Could not build the archive.");
@@ -1139,37 +1037,32 @@ pub async fn rapports_zip(State(state): State<Arc<AppState>>, entetes: HeaderMap
     if let Ok(v) = HeaderValue::from_str(&format!("attachment; filename=\"mistly-reports-{date}.zip\"")) {
         res.headers_mut().insert(header::CONTENT_DISPOSITION, v);
     }
-    entetes_prives(res.headers_mut());
     res
 }
 
 // ---------- Journal et base ----------
 
-pub async fn journal(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
-    garde!(state, entetes);
+pub async fn journal(State(state): State<Arc<AppState>>) -> Response {
     let base = state.registre.copie();
-    page(vue::journal(&base.log))
+    page("journal", json!({ "log": base.log }))
 }
 
-pub async fn base(State(state): State<Arc<AppState>>, entetes: HeaderMap, Query(m): Query<Message>) -> Response {
-    garde!(state, entetes);
+pub async fn base(State(state): State<Arc<AppState>>) -> Response {
     let mut b = state.registre.copie();
     let lignes = b.log.len();
     // le journal ne s'édite pas : il reste en dehors de l'éditeur
     b.log.clear();
     let texte = serde_json::to_string_pretty(&b).unwrap_or_default();
-    page(vue::base(&m.vue(), &texte, b.players.len(), lignes))
+    page("base", json!({ "json": texte, "joueurs": b.players.len(), "journal": lignes, "dossier": std::env::var("MISTY_CACHE_DIR").ok(), "catalogue": catalogue() }))
 }
 
-pub async fn base_json(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
-    garde!(state, entetes);
+pub async fn base_json(State(state): State<Arc<AppState>>) -> Response {
     let texte = serde_json::to_vec_pretty(&state.registre.copie()).unwrap_or_default();
     let date = time::OffsetDateTime::now_utc().date();
     let mut res = ([(header::CONTENT_TYPE, "application/json")], texte).into_response();
     if let Ok(v) = HeaderValue::from_str(&format!("attachment; filename=\"mistly-joueurs-{date}.json\"")) {
         res.headers_mut().insert(header::CONTENT_DISPOSITION, v);
     }
-    entetes_prives(res.headers_mut());
     res
 }
 
@@ -1178,9 +1071,7 @@ pub struct Edition {
     json: String,
 }
 
-pub async fn enregistrer_base(State(state): State<Arc<AppState>>, entetes: HeaderMap, Form(e): Form<Edition>) -> Response {
-    garde!(state, entetes, post);
-    let ip = crate::presence::adresse(&entetes);
+pub async fn enregistrer_base(State(state): State<Arc<AppState>>, Extension(Adresse(ip)): Extension<Adresse>, Form(e): Form<Edition>) -> Response {
     let nouvelle: registre::Base = match serde_json::from_str(&e.json) {
         Ok(b) => b,
         Err(err) => return retour("/admin/database", false, &format!("Invalid JSON: {err}")),
@@ -1221,57 +1112,24 @@ mod tests {
         assert!(log.contains("ligne 2"));
     }
 
-    #[test]
-    fn sessions_signees() {
-        let a = Admin::avec(Some("un-mot-de-passe-long".into()));
-        let s = a.nouvelle_session();
-        assert!(a.session_valide(&s));
-        // signature modifiée, date repoussée ou session d'un autre mot de passe : refusées
-        let (fin, sig) = s.split_once('.').unwrap();
-        let autre = if sig.ends_with('0') { '1' } else { '0' };
-        assert!(!a.session_valide(&format!("{fin}.{}{autre}", &sig[..sig.len() - 1])));
-        assert!(!a.session_valide(&format!("{}.{sig}", fin.parse::<u64>().unwrap() + 100)));
-        assert!(!Admin::avec(Some("un-autre-mot-de-passe".into())).session_valide(&s));
-        assert!(!a.session_valide("1.abc"));
-        // expirée
-        let vieille = format!("10.{}", a.signer("10"));
-        assert!(!a.session_valide(&vieille));
+    fn revendications(jti: &str) -> serde_json::Value {
+        json!({ "iat": 1_000, "exp": 1_030, "jti": jti, "htm": "POST", "htu": "/api/staff/todo", "ip": "1.2.3.4" })
     }
 
     #[test]
-    fn mot_de_passe_et_essais() {
-        let a = Admin::avec(Some("un-mot-de-passe-long".into()));
-        assert!(a.mot_de_passe_juste("un-mot-de-passe-long"));
-        assert!(!a.mot_de_passe_juste("un-mot-de-passe-lon"));
-        assert!(!Admin::avec(None).mot_de_passe_juste(""));
-        for _ in 0..MAX_ESSAIS - 1 {
-            assert!(a.bloquee("1.2.3.4").is_none());
-            assert!(a.rate("1.2.3.4").is_none());
-        }
-        // 5e mot de passe faux : 15 minutes, puis le double au blocage suivant
-        assert_eq!(a.rate("1.2.3.4"), Some(BLOCAGE));
-        assert!(a.bloquee("1.2.3.4").is_some());
-        assert!(a.bloquee("5.6.7.8").is_none());
-        for _ in 0..MAX_ESSAIS - 1 {
-            a.rate("1.2.3.4");
-        }
-        assert_eq!(a.rate("1.2.3.4"), Some(BLOCAGE * 2));
-        a.reussi("1.2.3.4");
-        assert!(a.bloquee("1.2.3.4").is_none());
-    }
-
-    #[test]
-    fn origine_et_cookie() {
-        let mut h = HeaderMap::new();
-        h.insert(header::HOST, "mistly.cc".parse().unwrap());
-        assert!(meme_origine(&h));
-        h.insert(header::ORIGIN, "https://mistly.cc".parse().unwrap());
-        assert!(meme_origine(&h));
-        h.insert(header::ORIGIN, "https://evil.example".parse().unwrap());
-        assert!(!meme_origine(&h));
-        h.insert(header::COOKIE, "lang=fr; mistly_admin=123.abc".parse().unwrap());
-        assert_eq!(cookie(&h, COOKIE).as_deref(), Some("123.abc"));
-        assert_eq!(cookie(&h, "absent"), None);
-        assert_eq!(encoder("Cape donnée !"), "Cape%20donn%C3%A9e%20%21");
+    fn jeton_pour_une_seule_requete() {
+        let a = Admin::new();
+        let r = revendications("un-identifiant-unique");
+        // une autre méthode ou un autre chemin : refusé
+        assert!(a.accepter(&r, "GET", "/api/staff/todo", 1_001).is_none());
+        assert!(a.accepter(&r, "POST", "/api/staff/database", 1_001).is_none());
+        assert_eq!(a.accepter(&r, "POST", "/api/staff/todo", 1_001).unwrap().0, "1.2.3.4");
+        // rejoué : refusé
+        assert!(a.accepter(&r, "POST", "/api/staff/todo", 1_002).is_none());
+        // sans identifiant, ou qui vivrait trop longtemps : refusé
+        assert!(a.accepter(&revendications("court"), "POST", "/api/staff/todo", 1_001).is_none());
+        let mut long = revendications("un-autre-identifiant");
+        long["exp"] = json!(5_000);
+        assert!(a.accepter(&long, "POST", "/api/staff/todo", 1_001).is_none());
     }
 }

@@ -32,6 +32,7 @@ pub const CAUSES: [(&str, &str); 10] = [
 /// Tri à la main : code et nom affiché.
 pub const TRIS: [(&str, &str); 2] = [("fixed", "Fixed"), ("useless", "Useless")];
 
+#[cfg(test)]
 pub fn nom_cause(code: &str) -> &'static str {
     CAUSES.iter().find(|c| c.0 == code).map_or("Other", |c| c.1)
 }

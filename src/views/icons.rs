@@ -33,9 +33,6 @@ pub fn coffee() -> Markup {
 pub fn palette() -> Markup {
     icon(r#"<path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H17a4 4 0 0 0 4-4c0-4.4-4-8.2-9-8.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>"#)
 }
-pub fn lock() -> Markup {
-    icon(r#"<rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>"#)
-}
 pub fn archive() -> Markup {
     icon(r#"<path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/>"#)
 }

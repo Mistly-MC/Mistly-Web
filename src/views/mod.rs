@@ -13,7 +13,6 @@
 //
 //! Pages HTML, générées côté serveur avec `maud`.
 
-pub mod admin;
 pub mod bientot;
 pub mod brand;
 pub mod bugs;

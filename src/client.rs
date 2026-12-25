@@ -771,6 +771,7 @@ pub async fn equiper_mistid(State(state): State<Arc<AppState>>, entetes: HeaderM
     let Some(nouvelle) = tenue_changee(actuelle, id, porter, permis) else {
         return erreur(StatusCode::FORBIDDEN, "not allowed");
     };
+    state.registre.vu_sur_mist_id(&uuid, nom);
     Json(json!({ "outfit": state.registre.garder_tenue(&uuid, nouvelle) })).into_response()
 }
 

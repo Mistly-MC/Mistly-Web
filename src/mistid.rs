@@ -60,6 +60,11 @@ impl MistId {
 
     /// Les revendications d'un jeton d'accès Mist ID valide.
     pub fn verifier(&self, jeton: &str, maintenant: u64) -> Option<Value> {
+        self.verifier_pour(jeton, AUDIENCE, maintenant)
+    }
+
+    /// Les revendications d'un jeton signé par Mistly ID pour cette audience exactement.
+    pub fn verifier_pour(&self, jeton: &str, audience: &str, maintenant: u64) -> Option<Value> {
         let publique = self.publique.as_ref()?;
         if jeton.len() > 8192 {
             return None;
@@ -77,7 +82,7 @@ impl MistId {
         UnparsedPublicKey::new(&ED25519, publique).verify(format!("{entete}.{corps}").as_bytes(), &sig).ok()?;
         let r: Value = serde_json::from_slice(&URL_SAFE_NO_PAD.decode(corps).ok()?).ok()?;
         let valide = r["iss"].as_str() == Some(self.emetteur.as_str())
-            && r["aud"].as_str() == Some(AUDIENCE)
+            && r["aud"].as_str() == Some(audience)
             && r["exp"].as_u64().is_some_and(|x| x > maintenant)
             && r["iat"].as_u64().is_some_and(|x| x <= maintenant + 60);
         valide.then_some(r)
@@ -207,5 +212,16 @@ mod tests {
         assert!(!m.actif());
         let paire = Ed25519KeyPair::from_seed_unchecked(&[7u8; 32]).unwrap();
         assert!(m.verifier(&signer(&paire, "EdDSA", &revendications()), 500).is_none());
+    }
+
+    #[test]
+    fn ordres_de_l_equipe_a_part() {
+        let paire = Ed25519KeyPair::from_seed_unchecked(&[9; 32]).unwrap();
+        let m = MistId::avec(paire.public_key().as_ref().to_vec(), "https://id.mistly.cc");
+        let jeton = |aud: &str| signer(&paire, "EdDSA", &json!({ "iss": "https://id.mistly.cc", "aud": aud, "sub": "x", "iat": 100, "exp": 200 }));
+        // le jeton d'un joueur n'ouvre pas les données de l'équipe, et l'inverse
+        assert!(m.verifier_pour(&jeton(AUDIENCE), crate::admin::AUDIENCE, 150).is_none());
+        assert!(m.verifier(&jeton(crate::admin::AUDIENCE), 150).is_none());
+        assert!(m.verifier_pour(&jeton(crate::admin::AUDIENCE), crate::admin::AUDIENCE, 150).is_some());
     }
 }

@@ -984,36 +984,6 @@ fn redirection_permanente(cible: &str) -> Response {
     res
 }
 
-/// Le tableau de bord sur son sous-domaine (`a0.<domaine>`), avant le routage : `/` devient
-/// `/admin`, et les chemins hors de `/admin` y sont rangés (`/players` → `/admin/players`). Les
-/// fichiers statiques et les têtes des joueurs (`/skin/…`) restent servis tels quels.
-pub fn sous_domaine_admin(mut req: axum::extract::Request) -> axum::extract::Request {
-    let sur_a0 = req
-        .headers()
-        .get("x-forwarded-host")
-        .or_else(|| req.headers().get(header::HOST))
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|h| h.to_ascii_lowercase().starts_with("a0."));
-    if !sur_a0 {
-        return req;
-    }
-    let chemin = req.uri().path();
-    let garde = ["/admin", "/css/", "/js/", "/assets/", "/vendor/", "/skin/", "/robots.txt", "/site.webmanifest"]
-        .iter()
-        .any(|p| chemin.starts_with(p));
-    if !garde {
-        let nouveau = format!(
-            "/admin{}{}",
-            if chemin == "/" { "" } else { chemin },
-            req.uri().query().map(|q| format!("?{q}")).unwrap_or_default()
-        );
-        if let Ok(uri) = nouveau.parse() {
-            *req.uri_mut() = uri;
-        }
-    }
-    req
-}
-
 /// La requête arrive-t-elle sur le sous-domaine de la documentation (`docs.<domaine>`) ?
 fn sous_domaine_docs(entetes: &HeaderMap) -> bool {
     entetes
@@ -1063,7 +1033,7 @@ pub async fn domaine_principal(
     let principal = state.site_url.split("://").nth(1).unwrap_or("").trim_end_matches('/').to_ascii_lowercase();
     let chemin = req.uri().path();
     let page = req.method() == axum::http::Method::GET
-        && !["/api/", "/download/", "/skin/", "/cape/", "/player/", "/admin", "/indexnow"]
+        && !["/api/", "/download/", "/skin/", "/cape/", "/player/", "/indexnow"]
             .iter()
             .any(|p| chemin.starts_with(p));
     // Raccourcis : donate.<domaine> → la page de dons, discord.<domaine> → le serveur Discord
@@ -1141,16 +1111,6 @@ pub async fn domaine_principal(
             _ => format!("{}{}", state.site_url, req.uri().path_and_query().map_or("/", |p| p.as_str())),
         };
         return redirection_permanente(&cible);
-    }
-    // Le tableau de bord n'existe que sur son sous-domaine (a0.<domaine>) : sur le site principal
-    // (et ses anciennes adresses), /admin n'existe pas. En local (localhost), il reste ouvert pour les essais.
-    if (chemin == "/admin" || chemin.starts_with("/admin/"))
-        && let Some(h) = &hote
-        && !h.starts_with("a0.")
-        && !principal.is_empty()
-        && (h == &principal || h.ends_with(&format!(".{principal}")) || h.ends_with("misty-launcher.online"))
-    {
-        return StatusCode::NOT_FOUND.into_response();
     }
     // Avec DOCS_URL réglée, /docs et ses pages partent vers le sous-domaine de la doc
     if let Some(reste) = chemin.strip_prefix("/docs")
