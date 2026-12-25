@@ -211,9 +211,9 @@ fn points(notes: &str) -> Vec<String> {
 }
 
 /// Les fichiers d'une version, ceux à télécharger d'abord (installeur, zip Windows, archive
-/// Linux), marqués `true` ; puis les autres (sommes de contrôle, signatures…) dans leur ordre.
+/// Linux, image disque et archive macOS), marqués `true` ; puis les autres (sommes de contrôle, signatures…) dans leur ordre.
 fn fichiers_tries(r: &Release) -> Vec<(&Asset, bool)> {
-    let rang = |a: &Asset| [Kind::Setup, Kind::Portable, Kind::Linux].iter().position(|k| k.matches(&a.name));
+    let rang = |a: &Asset| [Kind::Setup, Kind::SetupMsi, Kind::Portable, Kind::SetupLinux, Kind::Linux, Kind::SetupMacos, Kind::MacosDmg, Kind::Macos].iter().position(|k| k.matches(&a.name));
     let mut fichiers: Vec<(&Asset, Option<usize>)> = r.assets.iter().map(|a| (a, rang(a))).collect();
     fichiers.sort_by_key(|(_, rang)| rang.unwrap_or(usize::MAX));
     fichiers.into_iter().map(|(a, rang)| (a, rang.is_some())).collect()
@@ -357,6 +357,7 @@ pub fn render_version(p: &Page, list: &[Release], index: usize, projet: &Projet)
                             div.pn-os {
                                 a.btn href="/download/setup" title=(tr.hero_download_win) { (icons::windows()) "Windows" }
                                 a.btn href="/download/linux" title=(tr.hero_download_linux) { (icons::linux()) "Linux" }
+                                a.btn href="/download/macos" title=(tr.os_macos_ok) { (icons::apple()) "macOS" }
                             }
                             @if projet.sorte == Sorte::Client { p { (tr.pn_client_note) } }
                         }

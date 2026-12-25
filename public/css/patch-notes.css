@@ -96,6 +96,7 @@
 @media (min-width:901px){.pn-fichiers .files{max-height:max(200px,calc(100vh - 380px));overflow-y:auto;scrollbar-width:thin}}
 .pn-fichiers .file{flex:none}
 .pn-os{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pn-os .btn:last-child:nth-child(odd){grid-column:1/-1}
 .pn-installer p{margin-top:12px;font-size:13px;line-height:1.45;color:var(--dim)}
 .pn-fichiers .file span:not(.sz){white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 .pn-voisines{display:grid;grid-template-columns:1fr 1fr;gap:16px}
