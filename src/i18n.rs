@@ -292,6 +292,8 @@ traductions! {
     pub discord_join: String,
     pub discord_sub: String,
     pub ft_about_p: String,
+    /// Crédits de Horizon : {0} le lien vers le projet, {1} celui de sa licence
+    pub ft_horizon: String,
     pub ft_disclaimer: String,
     pub ft_made: String,
     pub ft_credit: String,
@@ -569,6 +571,16 @@ pub fn negotiate(query: Option<&str>, headers: &HeaderMap) -> (Lang, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Les liens du crédit de Horizon ont leur place dans chaque langue.
+    #[test]
+    fn credit_horizon_complet() {
+        for l in Lang::ALL {
+            let t = &l.tr().ft_horizon;
+            let (projet, licence) = (t.find("{0}"), t.find("{1}"));
+            assert!(projet.is_some() && projet < licence, "{} : {t}", l.code());
+        }
+    }
 
     /// Une clé manquante, en trop ou du mauvais type est refusée (comme avec serde avant).
     #[test]

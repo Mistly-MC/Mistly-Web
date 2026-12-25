@@ -85,6 +85,9 @@ pub static DOCS_URL: LazyLock<Option<String>> = LazyLock::new(|| {
 /// L'organisation GitHub de Mistly (launcher, client, site).
 pub const GITHUB_ORG_URL: &str = "https://github.com/Mistly-MC";
 
+/// Le projet Horizon, crédité dans le bas de page.
+const HORIZON_URL: &str = "https://github.com/horizon-rust/horizon";
+
 /// Ajouté aux adresses des CSS et du JS (`?v=`) : change à chaque démarrage du serveur,
 /// donc à chaque déploiement, pour que les navigateurs ne gardent pas d'anciennes versions en cache.
 pub static ASSET_VERSION: LazyLock<String> = LazyLock::new(|| {
@@ -586,6 +589,22 @@ fn credits(p: &Page) -> Markup {
     }
 }
 
+/// Horizon, que le launcher installe et lance : ses auteurs et sa licence, avec les liens.
+fn credit_horizon(p: &Page) -> Markup {
+    let texte = &p.tr.ft_horizon;
+    let (avant, reste) = texte.split_once("{0}").unwrap_or((texte, ""));
+    let (milieu, apres) = reste.split_once("{1}").unwrap_or((reste, ""));
+    html! {
+        p.horizon {
+            (avant)
+            a href=(HORIZON_URL) target="_blank" rel="noopener" { "Horizon" }
+            (milieu)
+            a href=(format!("{HORIZON_URL}/blob/main/LICENSE")) target="_blank" rel="noopener" { "LGPL-3.0" }
+            (apres)
+        }
+    }
+}
+
 fn footer(p: &Page) -> Markup {
     let tr = p.tr;
     html! {
@@ -646,6 +665,7 @@ fn footer(p: &Page) -> Markup {
                     div.about {
                         h2 { (tr.ft_about_t) }
                         p { (tr.ft_about_p) }
+                        (credit_horizon(p))
                         a.discord-cta href=(DISCORD_URL) target="_blank" rel="noopener" {
                             (icons::discord())
                             span { strong { (tr.discord_join) } small { (tr.discord_sub) } }

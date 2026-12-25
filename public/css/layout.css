@@ -111,6 +111,9 @@ body:not(:has(.hero,.docs-hero,.shop-top)) .page-sky{height:520px;opacity:.5}
 .fcols ul a:hover{color:var(--text)}
 .fcols ul a .ic{width:12px;height:12px;opacity:.6}
 .fcols .about p{font-size:13px;color:var(--muted)}
+.fcols .about .horizon{margin-top:10px;font-size:12px;line-height:1.5;color:var(--dim)}
+.fcols .about .horizon a{color:var(--muted);text-decoration:underline;text-underline-offset:2px;transition:color .15s}
+.fcols .about .horizon a:hover{color:var(--text)}
 .discord-cta{display:flex;align-items:center;gap:12px;margin-top:14px;padding:11px 13px;border-radius:10px;border:1px solid var(--line-2);color:var(--text);transition:border-color .15s,background .15s}
 .discord-cta:hover{border-color:rgba(139,151,255,.6);background:rgba(88,101,242,.1)}
 .discord-cta>.ic:first-child{width:22px;height:22px;color:#8b97ff;flex:none}
