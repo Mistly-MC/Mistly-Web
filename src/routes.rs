@@ -653,10 +653,12 @@ pub async fn not_found(
     uri: Uri,
     headers: HeaderMap,
 ) -> Response {
-    let (lang, _) = i18n::negotiate(None, &headers);
+    // le menu de langue marche ici aussi
+    let q = Query::<PageQuery>::try_from_uri(&uri).ok().and_then(|Query(q)| q.lang);
+    let (lang, remember) = i18n::negotiate(q.as_deref(), &headers);
     let path = uri.path().to_string();
     let p = page(&state, lang, &path, None);
-    html_response(StatusCode::NOT_FOUND, not_found::render(&p), lang, false)
+    html_response(StatusCode::NOT_FOUND, not_found::render(&p), lang, remember)
 }
 
 /// Infos de la dernière version (même format que l'ancienne fonction Cloudflare).

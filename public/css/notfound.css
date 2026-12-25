@@ -1,0 +1,40 @@
+/*
+  ███╗   ███╗██╗███████╗████████╗██╗     ██╗   ██╗
+  ████╗ ████║██║██╔════╝╚══██╔══╝██║     ╚██╗ ██╔╝
+  ██╔████╔██║██║███████╗   ██║   ██║      ╚████╔╝
+  ██║╚██╔╝██║██║╚════██║   ██║   ██║       ╚██╔╝
+  ██║ ╚═╝ ██║██║███████║   ██║   ███████╗   ██║
+  ╚═╝     ╚═╝╚═╝╚══════╝   ╚═╝   ╚══════╝   ╚═╝
+
+  Mistly Web · https://mistly.cc
+  Code : https://github.com/Mistly-MC/Mistly-Web
+  Discord : https://discord.mistly.cc
+  Contact : hi@mistly.cc
+  Misty License 1.0 : free to use, modify and share, not to sell (LICENSE.txt)
+*/
+/* Page 404 : le « 404 » en pixels dans la brume (views/not_found.rs, notfound.js) */
+.nf{--mist:214 226 250;--quatre:#7f98d6;--ombre:#33477c;--lune:#eaf1ff;--cratere:#bccdf0;
+  position:relative;isolation:isolate;margin-top:-69px;min-height:min(100svh,900px);padding:calc(69px + 24px) 20px 56px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+/* une seule lune : celle du 404 */
+.nf-page .scene :is(.moon,.moon-glow){display:none}
+.nf-sign{position:relative;width:min(700px,86vw)}
+.nf-sign::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:90%;aspect-ratio:1;transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side,rgb(150 185 255 / .3),rgb(150 185 255 / .08) 45%,transparent)}
+.nf-sign svg{width:100%;height:auto;overflow:visible}
+.nf-4{fill:var(--quatre)}
+.nf-ombre{fill:var(--ombre)}
+.nf-lune{fill:var(--lune)}
+.nf-cratere{fill:var(--cratere)}
+.nf-mist{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;image-rendering:pixelated}
+.nf-copy{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;margin-top:clamp(28px,5vh,48px)}
+.nf h1{font-size:clamp(30px,4vw,46px);font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.nf-copy p{margin:10px 0 26px;font-size:17px;color:var(--text-2)}
+.nf-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;margin-top:20px}
+.nf-links a{padding:8px 12px;font-size:14.5px;color:var(--text-2);text-decoration:underline;text-decoration-color:rgb(var(--fg-rgb) / .25);text-underline-offset:4px;transition:text-decoration-color .15s,color .15s}
+.nf-links a:hover{color:var(--text);text-decoration-color:currentColor}
+/* Thème clair : la nuit devient un matin de brume */
+:root[data-theme="light"] .nf{--mist:255 255 255;--quatre:#5d7cc7;--ombre:#a9bbe6;--lune:#fff;--cratere:#d3dff6}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]) .nf{--mist:255 255 255;--quatre:#5d7cc7;--ombre:#a9bbe6;--lune:#fff;--cratere:#d3dff6}
+}
