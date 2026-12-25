@@ -193,8 +193,32 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, Jso
     Json(json!({ "ok": true })).into_response()
 }
 
-/// `POST /api/mistid/feedback` (jeton d'accès Mist ID) : l'avis donné dans l'introduction de
-/// id.mistly.cc. Un avis par Mist ID, limité par compte (les envois viennent tous du serveur de
+/// Un avis déjà donné par cette installation (ou ce Mist ID), ou par l'un de ces comptes Minecraft ?
+fn deja_donne(installation: &str, uuids: &[String]) -> bool {
+    AVIS.read().unwrap().iter().any(|a| a.installation == installation || a.uuid.as_ref().is_some_and(|u| uuids.contains(u)))
+}
+
+/// `GET /api/mistid/feedback` (jeton d'accès Mist ID) → `{ "done": true|false }` : ce Mist ID, ou l'un
+/// de ses comptes Minecraft depuis le launcher, a-t-il déjà donné son avis ?
+pub async fn donne_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
+    if !state.mistid.actif() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let jeton = entetes.get(axum::http::header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let Some(r) = jeton.and_then(|j| state.mistid.verifier(j, maintenant())) else {
+        return StatusCode::UNAUTHORIZED.into_response();
+    };
+    let uuids: Vec<String> = ["mc", "premium"]
+        .iter()
+        .filter_map(|l| r[*l].as_array())
+        .flatten()
+        .filter_map(|m| crate::client::uuid_normalise(m["uuid"].as_str()?))
+        .collect();
+    let sub = r["sub"].as_str().unwrap_or("");
+    Json(json!({ "done": deja_donne(&format!("mistid-{sub}"), &uuids) })).into_response()
+}
+
+/// `POST /api/mistid/feedback` (jeton d'accès Mist ID) : l'avis donné sur id.mistly.cc. Un avis par Mist ID, limité par compte (les envois viennent tous du serveur de
 /// Mistly ID).
 pub async fn envoyer_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
     if !state.mistid.actif() {
@@ -239,6 +263,9 @@ mod tests {
         assert!(deposer(Some("abc".into()), "inst-bbbb-2".into(), 2, "".into(), "".into(), "".into()));
         assert_eq!(liste().len(), 1);
         assert_eq!(liste()[0].note, 2);
+        // le même joueur, reconnu par son compte ou son installation
+        assert!(deja_donne("mistid-x", &["abc".into()]) && deja_donne("inst-bbbb-2", &[]));
+        assert!(!deja_donne("mistid-x", &["def".into()]));
         // autre personne
         assert!(deposer(None, "inst-cccc-3".into(), 1, "".into(), "".into(), "".into()));
         assert_eq!(liste().len(), 2);

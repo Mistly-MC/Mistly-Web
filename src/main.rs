@@ -347,7 +347,7 @@ async fn main() {
         .route("/api/mistid/cosmetics", get(client::cosmetiques_mistid))
         .route("/api/mistid/signout", post(client::deconnecter_mistid))
         .route("/api/mistid/outfit", post(client::equiper_mistid).layer(DefaultBodyLimit::max(1024)))
-        .route("/api/mistid/feedback", post(avis::envoyer_mistid).layer(DefaultBodyLimit::max(16 * 1024)))
+        .route("/api/mistid/feedback", get(avis::donne_mistid).post(avis::envoyer_mistid).layer(DefaultBodyLimit::max(16 * 1024)))
         .route("/api/client/presence", post(client::presence).layer(DefaultBodyLimit::max(1024)))
         .route("/api/client/players", post(client::joueurs).layer(DefaultBodyLimit::max(8 * 1024)))
         .route("/api/client/emote", post(client::emote).layer(DefaultBodyLimit::max(1024)))

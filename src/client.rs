@@ -727,6 +727,20 @@ fn tenue_changee(mut t: crate::registre::Tenue, id: &str, porter: bool, permis: 
     Some(t)
 }
 
+/// Les réglages du familier porté, s'ils sont dans la requête : l'épaule, et le pseudo dont il prend
+/// le skin (vide : celui du joueur).
+fn regler_familier(t: &mut crate::registre::Tenue, corps: &Value) {
+    if t.pet.is_empty() {
+        return;
+    }
+    if let Some(cote) = EPAULES.iter().find(|e| corps["petSide"].as_str() == Some(**e)) {
+        t.pet_side = cote.to_string();
+    }
+    if corps["petSkin"].is_string() {
+        t.pet_skin = pseudo(corps["petSkin"].as_str());
+    }
+}
+
 /// `POST /api/mistid/signout` (`Authorization: Bearer <jeton d'accès Mist ID>`) : depuis les
 /// services connectés d'id.mistly.cc, déconnecte ce Mist ID du bug tracker de ce site.
 pub async fn deconnecter_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap) -> Response {
@@ -750,7 +764,9 @@ pub async fn deconnecter_mistid(State(state): State<Arc<AppState>>, entetes: Hea
 /// `POST /api/mistid/outfit` (`Authorization: Bearer <jeton d'accès Mist ID>`) :
 /// `{ "name": "<pseudo>", "id": "<cosmétique>", "equip": true|false }` → `{ "outfit": … }`. Depuis
 /// la page du compte sur id.mistly.cc : équipe ou retire un cosmétique d'un compte Minecraft du
-/// Mist ID. La tenue est datée comme celles du launcher : la plus récente l'emporte partout.
+/// Mist ID. Avec le familier, `"petSide": "left"|"right"` et `"petSkin": "<pseudo>"` (facultatifs)
+/// règlent son épaule et son skin. La tenue est datée comme celles du launcher : la plus récente
+/// l'emporte partout.
 pub async fn equiper_mistid(State(state): State<Arc<AppState>>, entetes: HeaderMap, Json(corps): Json<Value>) -> Response {
     if !state.client.autorise(&crate::presence::adresse(&entetes), false) {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
@@ -768,9 +784,12 @@ pub async fn equiper_mistid(State(state): State<Arc<AppState>>, entetes: HeaderM
     };
     let permis = state.registre.peut_porter(&uuid, id) && !state.registre.desactives().contains(&id);
     let actuelle = state.registre.tenue(&uuid).unwrap_or_default();
-    let Some(nouvelle) = tenue_changee(actuelle, id, porter, permis) else {
+    let Some(mut nouvelle) = tenue_changee(actuelle, id, porter, permis) else {
         return erreur(StatusCode::FORBIDDEN, "not allowed");
     };
+    if porter && nouvelle.pet == id {
+        regler_familier(&mut nouvelle, &corps);
+    }
     state.registre.vu_sur_mist_id(&uuid, nom);
     Json(json!({ "outfit": state.registre.garder_tenue(&uuid, nouvelle) })).into_response()
 }
@@ -1025,6 +1044,23 @@ mod tests {
         assert!(tenue_changee(t.clone(), "bunny", false, false).is_some());
         let ailes = tenue_changee(t, "mist_wings", true, true).unwrap();
         assert_eq!((ailes.wings.as_str(), ailes.wings_tint.as_str()), ("mist_wings", "misty"));
+    }
+
+    #[test]
+    fn familier_regle_depuis_mist_id() {
+        let mut t = tenue_changee(crate::registre::Tenue::default(), "minime", true, true).unwrap();
+        regler_familier(&mut t, &json!({ "petSide": "left", "petSkin": "Notch" }));
+        assert_eq!((t.pet_side.as_str(), t.pet_skin.as_str()), ("left", "Notch"));
+        // sans réglage dans la requête, ou inconnu : rien ne change
+        regler_familier(&mut t, &json!({ "petSide": "<b>" }));
+        assert_eq!((t.pet_side.as_str(), t.pet_skin.as_str()), ("left", "Notch"));
+        // vide ou invalide : son propre skin
+        regler_familier(&mut t, &json!({ "petSkin": "" }));
+        assert_eq!(t.pet_skin, "");
+        // sans familier, rien à régler
+        let mut nue = crate::registre::Tenue::default();
+        regler_familier(&mut nue, &json!({ "petSide": "left", "petSkin": "Notch" }));
+        assert_eq!(nue, crate::registre::Tenue::default());
     }
 
     #[test]
