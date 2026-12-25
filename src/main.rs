@@ -99,7 +99,7 @@ mod tri;
 mod views;
 
 use axum::Router;
-use axum::http::{HeaderValue, header};
+use axum::http::{Extensions, HeaderMap, HeaderValue, StatusCode, Version, header};
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post};
 use std::sync::Arc;
@@ -113,7 +113,7 @@ pub struct AppState {
     pub github: Arc<github::GitHub>,
     /// Releases de Mistly Client, le mod en jeu (dépôt à part depuis la 0.3.8).
     pub client_releases: Arc<github::GitHub>,
-    /// Releases de l'installateur Windows (Mistly-Installer), pour les patch notes
+    /// Releases de l'installateur (Mistly-Installer) : patch notes et téléchargements
     pub installer_releases: Arc<github::GitHub>,
     /// Dernières exécutions GitHub Actions du launcher, du client et du site (page de statut).
     /// Page de statut : vérifications des services, faites en arrière-plan.
@@ -179,6 +179,25 @@ async fn cache_statique(req: axum::extract::Request, next: axum::middleware::Nex
         res.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=2592000"));
     }
     res
+}
+
+/// Compresse les réponses. Les téléchargements (zip, exe), les vidéos et les polices woff2 le sont
+/// déjà : sans recompression, leur taille reste annoncée (barre de progression du navigateur et de la
+/// mise à jour du launcher) et ils peuvent reprendre. Un fichier à enregistrer (`/download/…`) n'est
+/// donc jamais recompressé, quel que soit son type : GitHub en donne un différent à chaque système.
+fn compression() -> CompressionLayer<impl Predicate> {
+    CompressionLayer::new().compress_when(
+        tower_http::compression::DefaultPredicate::new()
+            .and(|_: StatusCode, _: Version, entetes: &HeaderMap, _: &Extensions| !entetes.contains_key(header::CONTENT_DISPOSITION))
+            .and(NotForContentType::const_new("font/woff2"))
+            .and(NotForContentType::const_new("video/"))
+            .and(NotForContentType::const_new("application/zip"))
+            .and(NotForContentType::const_new("application/gzip"))
+            .and(NotForContentType::const_new("application/x-gzip"))
+            .and(NotForContentType::const_new("application/octet-stream"))
+            .and(NotForContentType::const_new("application/vnd.microsoft.portable-executable"))
+            .and(NotForContentType::const_new("application/x-msdownload")),
+    )
 }
 
 /// Client HTTP (GitHub, Mojang, Discord…), avec rustls et ring comme fournisseur de chiffrement
@@ -383,19 +402,7 @@ async fn main() {
         .route("/api/telemetry/report/{code}", get(telemetrie::lire_rapport))
         .fallback_service(static_files)
         .layer(axum::middleware::from_fn_with_state(state.clone(), routes::domaine_principal))
-        // les téléchargements (zip, exe), les vidéos et les polices woff2 sont déjà compressés : sans recompression, leur taille
-        // reste annoncée (barre de progression du navigateur et de la mise à jour du launcher)
-        .layer(CompressionLayer::new().compress_when(
-            tower_http::compression::DefaultPredicate::new()
-                .and(NotForContentType::const_new("font/woff2"))
-                .and(NotForContentType::const_new("video/"))
-                .and(NotForContentType::const_new("application/zip"))
-                .and(NotForContentType::const_new("application/gzip"))
-                .and(NotForContentType::const_new("application/x-gzip"))
-                .and(NotForContentType::const_new("application/octet-stream"))
-                .and(NotForContentType::const_new("application/vnd.microsoft.portable-executable"))
-                .and(NotForContentType::const_new("application/x-msdownload")),
-        ))
+        .layer(compression())
         // en-têtes de sécurité de base, sur toutes les réponses (une route peut en mettre d'autres) :
         // pas de page du site dans le cadre d'un autre site (clic piégé sur l'admin), pas de type
         // deviné par le navigateur, pas d'adresse complète envoyée aux autres sites, HTTPS seulement

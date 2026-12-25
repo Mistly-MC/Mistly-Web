@@ -790,10 +790,13 @@ pub async fn download(
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| "application/octet-stream".into());
 
-    // 1. copie locale (reprise des téléchargements interrompus gérée par ServeFile)
-    if let Some(chemin) = state.github.miroir.fichier(&asset) {
+    // 1. copie locale, du launcher ou de l'installateur (reprise des téléchargements interrompus gérée
+    // par ServeFile)
+    if let Some(chemin) = [&state.github, &state.installer_releases].iter().find_map(|r| r.miroir.fichier(&asset)) {
         use tower::ServiceExt;
-        let Ok(res) = tower_http::services::ServeFile::new(chemin).oneshot(req).await;
+        let copie = tower_http::services::ServeFile::new(chemin);
+        let req = verifier_reprise(&copie, req).await;
+        let Ok(res) = copie.oneshot(req).await;
         let mut res = res.map(Body::new);
         for (name, value) in [(header::CONTENT_DISPOSITION, &disposition), (header::CONTENT_TYPE, &content_type)] {
             if let Ok(v) = HeaderValue::from_str(value) {
@@ -824,6 +827,22 @@ pub async fn download(
         }
     }
     res
+}
+
+/// Un navigateur qui reprend un téléchargement demande la suite (`Range`) du fichier qu'il a commencé
+/// (`If-Range` : son ETag ou sa date). `ServeFile` ne compare pas : après une nouvelle version, il
+/// enverrait la fin du nouveau fichier à la suite du début de l'ancien. Si ce n'est plus le même, on
+/// retire `Range` : le navigateur reçoit le nouveau fichier en entier.
+async fn verifier_reprise(copie: &tower_http::services::ServeFile, mut req: axum::extract::Request) -> axum::extract::Request {
+    use tower::ServiceExt;
+    if let Some(commence) = req.headers().get(header::IF_RANGE).cloned() {
+        let tete = axum::http::Request::head("/").body(Body::empty()).expect("requête HEAD");
+        let Ok(actuel) = copie.clone().oneshot(tete).await;
+        if ![header::ETAG, header::LAST_MODIFIED].iter().any(|h| actuel.headers().get(h) == Some(&commence)) {
+            req.headers_mut().remove(header::RANGE);
+        }
+    }
+    req
 }
 
 /// `/api/client/release` (`?pre=true` : les pré-releases aussi, `?channel=dev` : le build de

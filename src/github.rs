@@ -194,10 +194,8 @@ pub struct GitHub {
 /// Les fichiers d'une release que le site copie chez lui (voir `miroir`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Copie {
-    /// Rien : la page des notes de version ne fait que les montrer (l'installateur)
-    Aucune,
-    /// L'installateur, le portable et l'archive Linux (le launcher)
-    Launcher,
+    /// Un fichier de chacune de ces sortes
+    Sortes(&'static [Kind]),
     /// Tous (Mistly Client : ses jars et `misty-client.json`, que le launcher télécharge ici)
     Tout,
 }
@@ -210,7 +208,7 @@ enum Reponse {
 impl GitHub {
     /// Les releases du launcher (copiées sur le serveur pour les téléchargements).
     pub fn new(api_base: String, web_base: String, repo: String, token: Option<String>) -> Self {
-        Self::avec(api_base, web_base, repo, token, "misty-site-releases.json", "misty-site-downloads", Copie::Launcher)
+        Self::avec(api_base, web_base, repo, token, "misty-site-releases.json", "misty-site-downloads", Copie::Sortes(&[Kind::Setup, Kind::Portable, Kind::Linux, Kind::Macos]))
     }
 
     /// Les releases de Mistly Client (le mod en jeu, publié à part) : affichées, et les fichiers de
@@ -219,9 +217,10 @@ impl GitHub {
         Self::avec(api_base, web_base, repo, token, "misty-site-client-releases.json", "misty-site-client-downloads", Copie::Tout)
     }
 
-    /// Les releases de l'installateur Windows (Mistly-Installer) : affichées, pas copiées.
+    /// Les releases de l'installateur (Mistly-Installer) : affichées, et les installateurs de la
+    /// dernière copiés ici, d'où les visiteurs les téléchargent (`/download/setup`, `msi`, `linux`, `macos`).
     pub fn installateur(api_base: String, web_base: String, repo: String, token: Option<String>) -> Self {
-        Self::avec(api_base, web_base, repo, token, "misty-site-installer-releases.json", "misty-site-installer-downloads", Copie::Aucune)
+        Self::avec(api_base, web_base, repo, token, "misty-site-installer-releases.json", "misty-site-installer-downloads", Copie::Sortes(&[Kind::Setup, Kind::SetupMsi, Kind::SetupLinux, Kind::SetupMacos]))
     }
 
     fn avec(api_base: String, web_base: String, repo: String, token: Option<String>, cache: &str, copies: &str, copie: Copie) -> Self {
@@ -306,14 +305,11 @@ impl GitHub {
             self.rafraichir().await;
             // copie locale des fichiers de la dernière version (ne télécharge que ce qui manque)
             if let Some(r) = self.en_cache().as_deref().and_then(|l| latest(l)).cloned() {
-                match self.copie {
-                    Copie::Aucune => {}
-                    Copie::Launcher => {
-                        let fichiers = [Kind::Setup, Kind::Portable, Kind::Linux, Kind::Macos].into_iter().filter_map(|k| r.asset(k)).collect();
-                        self.miroir.synchroniser(fichiers).await;
-                    }
-                    Copie::Tout => self.miroir.synchroniser(r.assets.iter().collect()).await,
-                }
+                let fichiers = match self.copie {
+                    Copie::Sortes(sortes) => sortes.iter().filter_map(|k| r.asset(*k)).collect(),
+                    Copie::Tout => r.assets.iter().collect(),
+                };
+                self.miroir.synchroniser(fichiers).await;
             }
             let echecs = self.etat.lock().unwrap().echecs;
             let attente = if echecs == 0 {
@@ -659,6 +655,138 @@ mod tests {
         assert_eq!(total_downloads(&liste, |n| if n == "Misty-0.4.0.zip" { 3 } else { 0 }), 12);
         // jamais en dessous de zéro
         assert_eq!(total_downloads(&liste, |_| 100), 0);
+    }
+
+    /// Des fichiers de Mistly-Installer 1.4.0, avec les types que GitHub leur donne.
+    const FICHIERS: [(&str, &str); 7] = [
+        ("Mistly-Setup-1.4.0-linux-x86_64.tar.gz", "application/x-gtar"),
+        ("Mistly-Setup-1.4.0-macos-universal.dmg", "application/x-apple-diskimage"),
+        ("Mistly-Setup-1.4.0-macos-universal.tar.gz", "application/x-gtar"),
+        ("Mistly-Setup-1.4.0.exe", "application/x-msdownload"),
+        ("Mistly-Setup-1.4.0.exe.sha256", "application/octet-stream"),
+        ("Mistly-Setup-1.4.0.msi", "application/octet-stream"),
+        ("Mistly-Setup.exe", "application/x-msdownload"),
+    ];
+
+    /// Le fichier que donne chaque bouton de l'accueil (`/download/<bouton>`).
+    const BOUTONS: [(&str, &str); 4] = [
+        ("setup", "Mistly-Setup-1.4.0.exe"),
+        ("msi", "Mistly-Setup-1.4.0.msi"),
+        ("linux", "Mistly-Setup-1.4.0-linux-x86_64.tar.gz"),
+        ("macos", "Mistly-Setup-1.4.0-macos-universal.dmg"),
+    ];
+
+    fn contenu(nom: &str) -> String {
+        format!("Contenu de {nom}. ").repeat(10)
+    }
+
+    /// Les téléchargements du site, une fois les installateurs d'un faux GitHub copiés ici.
+    async fn site(essai: &str) -> axum::Router {
+        use axum::{Json, Router, extract::Path, routing::get};
+        let ecoute = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let adresse = format!("http://{}", ecoute.local_addr().unwrap());
+        let fichiers = FICHIERS.map(|(nom, genre)| {
+            serde_json::json!({ "name": nom, "size": contenu(nom).len(), "browser_download_url": format!("{adresse}/{nom}"), "content_type": genre })
+        });
+        let liste = serde_json::json!([{ "tag_name": "1.4.0", "html_url": "", "assets": fichiers }]);
+        let faux_github = Router::new()
+            .route("/repos/x/installateur/releases", get(|| async { Json(liste) }))
+            .route("/{nom}", get(|Path(nom): Path<String>| async move { contenu(&nom) }));
+        tokio::spawn(async { axum::serve(ecoute, faux_github).await });
+
+        let dossier = std::env::temp_dir().join(format!("misty-site-test-{essai}"));
+        let _ = std::fs::remove_dir_all(&dossier);
+        let installateurs = Arc::new(GitHub {
+            fichier_cache: dossier.join("releases.json"),
+            miroir: Miroir::new(dossier.join("copies")),
+            etat: Mutex::default(),
+            ..GitHub::installateur(adresse.clone(), adresse.clone(), "x/installateur".into(), None)
+        });
+        tokio::spawn(installateurs.clone().rafraichir_en_boucle());
+        let copie = |nom: &str| {
+            let liste = installateurs.en_cache()?;
+            installateurs.miroir.fichier(liste[0].assets.iter().find(|a| a.name == nom)?)
+        };
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !BOUTONS.iter().all(|(_, nom)| copie(nom).is_some()) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("installateurs non copiés sur le serveur");
+
+        let etat = crate::AppState {
+            github: Arc::new(GitHub::new(adresse.clone(), adresse.clone(), "x/launcher".into(), None)),
+            client_releases: Arc::new(GitHub::client(adresse.clone(), adresse, "x/client".into(), None)),
+            installer_releases: installateurs,
+            telemetrie: Arc::new(crate::telemetrie::Telemetrie::new()),
+            presence: Arc::new(crate::presence::Presence::new()),
+            packs: Arc::new(crate::packs::Packs::new()),
+            client: crate::client::Client::new(),
+            mistid: crate::mistid::MistId::new(),
+            amis: crate::amis::Amis::new(),
+            messages: crate::messages::Messages::new(),
+            succes: crate::succes::Succes::new(),
+            registre: Arc::new(crate::registre::Registre::new()),
+            admin: crate::admin::Admin::new(),
+            discord: Arc::new(crate::discord::Discord::new()),
+            bugs: crate::bugs::Bugs::new(""),
+            skins: crate::skins::Skins::new(String::new(), &[]),
+            scene: String::new(),
+            site_url: String::new(),
+        };
+        Router::new().route("/download/{kind}", get(crate::routes::download)).layer(crate::compression()).with_state(Arc::new(etat))
+    }
+
+    /// Demande `/download/<bouton>` avec ces en-têtes : le statut, les en-têtes et le contenu reçus.
+    async fn telecharger(site: &axum::Router, bouton: &str, entetes: &[(&str, &str)]) -> (u16, axum::http::HeaderMap, String) {
+        use tower::ServiceExt;
+        let mut req = axum::http::Request::get(format!("/download/{bouton}"));
+        for (nom, valeur) in entetes {
+            req = req.header(*nom, *valeur);
+        }
+        let rep = site.clone().oneshot(req.body(axum::body::Body::empty()).unwrap()).await.unwrap();
+        let (tete, corps) = rep.into_parts();
+        let corps = axum::body::to_bytes(corps, usize::MAX).await.unwrap();
+        (tete.status.as_u16(), tete.headers, String::from_utf8_lossy(&corps).into_owned())
+    }
+
+    /// Un téléchargement coupé reprend comme le fait un navigateur : la suite, si c'est toujours le
+    /// même fichier.
+    #[tokio::test]
+    async fn installateur_coupe_reprend() {
+        let site = site("reprise").await;
+        for (bouton, nom) in BOUTONS {
+            let (_, debut, _) = telecharger(&site, bouton, &[]).await;
+            for repere in ["etag", "last-modified"] {
+                let repere = debut.get(repere).map_or("", |v| v.to_str().unwrap());
+                let (statut, _, suite) = telecharger(&site, bouton, &[("range", "bytes=50-"), ("if-range", repere)]).await;
+                assert_eq!((statut, suite.as_str()), (206, &contenu(nom)[50..]), "{bouton}, repère {repere:?}");
+            }
+        }
+    }
+
+    /// Une nouvelle version est sortie pendant la coupure : le navigateur reçoit le fichier entier, pas
+    /// la fin du nouveau à la suite du début de l'ancien.
+    #[tokio::test]
+    async fn reprise_apres_une_nouvelle_version() {
+        let site = site("nouvelle-version").await;
+        for ancien in ["\"1.3.0\"", "Mon, 21 Dec 2026 18:16:09 GMT"] {
+            let (statut, _, recu) = telecharger(&site, "setup", &[("range", "bytes=50-"), ("if-range", ancien)]).await;
+            assert_eq!((statut, recu), (200, contenu("Mistly-Setup-1.4.0.exe")), "repère {ancien:?}");
+        }
+    }
+
+    /// Le navigateur connaît la taille du fichier et peut le reprendre, même s'il accepte les réponses
+    /// compressées.
+    #[tokio::test]
+    async fn taille_de_l_installateur_annoncee() {
+        let site = site("taille").await;
+        for (bouton, nom) in BOUTONS {
+            let (_, entetes, _) = telecharger(&site, bouton, &[("accept-encoding", "gzip, deflate, br, zstd")]).await;
+            let valeur = |cle: &str| entetes.get(cle).map_or("", |v| v.to_str().unwrap());
+            assert_eq!((valeur("content-length"), valeur("accept-ranges")), (contenu(nom).len().to_string().as_str(), "bytes"), "{bouton}");
+        }
     }
 
     /// GitHub injoignable : la première page attend au plus le délai d'une requête, les suivantes
