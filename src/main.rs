@@ -103,6 +103,7 @@ use axum::http::{HeaderValue, header};
 use axum::extract::DefaultBodyLimit;
 use axum::routing::{delete, get, post};
 use std::sync::Arc;
+use std::time::Duration;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{NotForContentType, Predicate};
 use tower_http::services::ServeDir;
@@ -420,13 +421,32 @@ async fn main() {
         .await
         .expect("port déjà utilisé ?");
     println!("Mistly-site sur http://localhost:{port}");
-    axum::serve(listener, app)
-        .with_graceful_shutdown(arret())
-        .await
-        .expect("serveur");
+    servir(listener, app, arret()).await;
     // Coolify arrête le conteneur (SIGTERM) à chaque déploiement : on écrit ce qui reste à écrire
     registre.sauver();
     println!("Mistly-site arrêté, registre enregistré");
+}
+
+/// Temps laissé aux requêtes en cours quand le serveur s'arrête.
+const DELAI_ARRET: Duration = Duration::from_secs(2);
+
+/// Sert jusqu'à `arret`, puis laisse au plus `DELAI_ARRET` aux requêtes en cours. Une seule requête
+/// inachevée (un téléchargement lent) retiendrait sinon le processus 30 secondes : son port est déjà
+/// fermé, mais le proxy lui envoie des visiteurs tant que son conteneur existe (erreurs 502 à chaque
+/// déploiement).
+async fn servir(ecoute: tokio::net::TcpListener, app: Router, arret: impl Future<Output = ()> + Send + 'static) {
+    let (prevenir, prevenu) = tokio::sync::oneshot::channel::<()>();
+    let serveur = axum::serve(ecoute, app).with_graceful_shutdown(async move {
+        arret.await;
+        let _ = prevenir.send(());
+    });
+    tokio::select! {
+        r = serveur.into_future() => r.expect("serveur"),
+        () = async {
+            let _ = prevenu.await;
+            tokio::time::sleep(DELAI_ARRET).await;
+        } => {}
+    }
 }
 
 /// Attend Ctrl+C ou SIGTERM (arrêt du conteneur).
@@ -445,5 +465,48 @@ async fn arret() {
     tokio::select! {
         _ = ctrl_c => {}
         _ = term => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    /// Un visiteur demande une page qui met `duree` à se préparer, et le serveur doit s'arrêter
+    /// pendant ce temps. Rend ce que le visiteur a reçu, une fois le programme terminé.
+    fn arreter_pendant_une_page(duree: Duration) -> String {
+        let demandee = Arc::new(tokio::sync::Notify::new());
+        let arret = demandee.clone();
+        let page = get(move || async move {
+            demandee.notify_one();
+            tokio::time::sleep(duree).await;
+            "page complète"
+        });
+        let programme = tokio::runtime::Runtime::new().unwrap();
+        let mut visiteur = programme.block_on(async {
+            let ecoute = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+            let mut visiteur = std::net::TcpStream::connect(ecoute.local_addr().unwrap()).unwrap();
+            visiteur.write_all(b"GET / HTTP/1.1\r\nHost: mistly\r\n\r\n").unwrap();
+            let fin = servir(ecoute, Router::new().route("/", page), async move { arret.notified().await });
+            tokio::time::timeout(Duration::from_secs(10), fin).await.expect("le serveur attend toujours");
+            visiteur
+        });
+        // comme à la fin de `main` : ce qui tourne encore est coupé
+        drop(programme);
+        let mut recu = String::new();
+        let _ = visiteur.read_to_string(&mut recu);
+        recu
+    }
+
+    #[test]
+    fn requete_sans_fin_ne_retient_pas_l_arret() {
+        assert_eq!(arreter_pendant_une_page(Duration::from_secs(3600)), "");
+    }
+
+    #[test]
+    fn requete_en_cours_recoit_sa_reponse() {
+        let recu = arreter_pendant_une_page(Duration::from_millis(300));
+        assert!(recu.ends_with("page complète"), "reçu : {recu:?}");
     }
 }
