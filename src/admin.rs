@@ -317,6 +317,19 @@ pub struct Recherche {
     q: Option<String>,
     filter: Option<String>,
     page: Option<usize>,
+    /// `cracked` ou `premium` : seulement ces comptes
+    r#type: Option<String>,
+    /// `grid` : une grille de têtes, au lieu de la liste
+    view: Option<String>,
+}
+
+/// Ce compte (UUID) est-il parmi ceux demandés ?
+fn compte_demande(comptes: &str, uuid: &str) -> bool {
+    match comptes {
+        "cracked" => crate::mistid::hors_ligne(uuid),
+        "premium" => !crate::mistid::hors_ligne(uuid),
+        _ => true,
+    }
 }
 
 pub async fn joueurs(State(state): State<Arc<AppState>>, Query(r): Query<Recherche>) -> Response {
@@ -327,9 +340,11 @@ pub async fn joueurs(State(state): State<Arc<AppState>>, Query(r): Query<Recherc
     let q = r.q.as_deref().unwrap_or("").trim().to_ascii_lowercase();
     let q_uuid: String = q.chars().filter(|c| *c != '-').collect();
     let filtre = r.filter.as_deref().unwrap_or("all");
+    let comptes = r.r#type.as_deref().unwrap_or("all");
     let mut liste: Vec<(&String, &registre::Fiche)> = base
         .players
         .iter()
+        .filter(|(u, _)| compte_demande(comptes, u))
         .filter(|(u, f)| {
             q.is_empty() || u.starts_with(&q_uuid) || f.name.as_deref().is_some_and(|n| n.to_ascii_lowercase().contains(&q))
         })
@@ -355,7 +370,7 @@ pub async fn joueurs(State(state): State<Arc<AppState>>, Query(r): Query<Recherc
         .take(PAR_PAGE)
         .map(|(u, f)| LigneJoueur { uuid: u.clone(), fiche: f.clone(), en_ligne: en_ligne.contains(u) })
         .collect();
-    page("joueurs", json!({ "q": r.q.as_deref().unwrap_or(""), "filtre": filtre, "lignes": lignes, "total": total, "page": p, "pages": pages, "catalogue": catalogue() }))
+    page("joueurs", json!({ "q": r.q.as_deref().unwrap_or(""), "filtre": filtre, "lignes": lignes, "total": total, "page": p, "pages": pages, "catalogue": catalogue(), "comptes": comptes, "grille": r.view.as_deref() == Some("grid") }))
 }
 
 #[derive(Deserialize)]
@@ -650,6 +665,7 @@ pub async fn docs(State(state): State<Arc<AppState>>) -> Response {
         ("GITHUB_APP_ID", regle("GITHUB_APP_ID") && regle("GITHUB_APP_PRIVATE_KEY"), "Mistly Bot (GitHub App) opens bug report issues, with GITHUB_APP_PRIVATE_KEY"),
         ("TELEMETRY_TOKEN", regle("TELEMETRY_TOKEN"), "Reads /api/telemetry/summary and reports"),
         ("MISTID_PUBLIC_KEY", regle("MISTID_PUBLIC_KEY"), "Mistly ID public key: checks this dashboard's requests, Mist ID sign-in and offline accounts"),
+        ("TURNSTILE_SITE_KEY", regle("TURNSTILE_SITE_KEY") && regle("TURNSTILE_SECRET_KEY"), "Captcha on the bug report form, with TURNSTILE_SECRET_KEY"),
         ("DISCORD_WEBHOOK", regle("DISCORD_WEBHOOK"), "Team channel: log reports and daily summary"),
         ("DISCORD_BUGS_WEBHOOK", regle("DISCORD_BUGS_WEBHOOK"), "Public channel: each new bug from the bug tracker"),
         ("EARLY_BEFORE", regle("EARLY_BEFORE"), "Default early players date (the dashboard's wins)"),
@@ -1111,6 +1127,14 @@ mod tests {
         let mut log = String::new();
         std::io::Read::read_to_string(&mut archive.by_name("MR-ABCD234.log").unwrap(), &mut log).unwrap();
         assert!(log.contains("ligne 2"));
+    }
+
+    #[test]
+    fn comptes_cracked_ou_premium() {
+        let (cracke, premium) = ("b50ad385829d3141a2167e7d7539ba7f", "069a79f444e94726a5befca90e38aaf5");
+        assert!(compte_demande("cracked", cracke) && !compte_demande("cracked", premium));
+        assert!(compte_demande("premium", premium) && !compte_demande("premium", cracke));
+        assert!(compte_demande("all", cracke) && compte_demande("all", premium));
     }
 
     fn revendications(jti: &str) -> serde_json::Value {
