@@ -150,6 +150,10 @@ traductions! {
     pub hero_title_2: String,
     pub nav_theme: String,
     pub nav_season: String,
+    /// Le petit message sur les cookies, en bas de la première page visitée.
+    pub cookies_p: String,
+    pub cookies_ok: String,
+    pub cookies_more: String,
     pub mega_new: String,
     pub mega_client_p: String,
     pub mega_horizon_p: String,

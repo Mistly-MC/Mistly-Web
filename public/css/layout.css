@@ -300,3 +300,14 @@ body:not(:has(.hero,.docs-hero,.shop-top)) .page-sky{height:520px;opacity:.5}
 .shop-mega-links a .ic:last-child{margin-left:auto;width:12px;height:12px;transition:transform .15s}
 .links .mega .shop-mega-links a:hover{color:var(--text)}
 .shop-mega-links a:hover .ic:last-child{transform:translateX(3px)}
+
+/* ── Message sur les cookies : une petite carte dans le coin, au-dessus de la page ── */
+.cookies{position:fixed;right:16px;bottom:16px;z-index:40;display:flex;align-items:center;gap:14px;max-width:min(400px,calc(100vw - 32px));padding:10px 10px 10px 14px;
+  border:1px solid var(--line-2);border-radius:var(--r);background:var(--panel);box-shadow:0 10px 30px rgb(0 0 0 / .25);animation:cookies-in .4s .8s cubic-bezier(.2,.8,.2,1) backwards}
+.cookies[hidden]{display:none}
+.cookies p{margin:0;font-size:12.5px;line-height:1.45;color:var(--muted)}
+.cookies p a{color:var(--text-2);text-decoration:underline;text-underline-offset:2px}
+.cookies .btn{flex:none}
+@keyframes cookies-in{from{opacity:0;transform:translateY(12px)}}
+@media (prefers-reduced-motion:reduce){.cookies{animation:none}}
+@media print{.cookies{display:none}}

@@ -264,7 +264,21 @@ pub fn render(p: &Page, head: Head, main: Markup) -> Markup {
                 (nav(p))
                 main #main { (main) }
                 (footer(p))
+                (cookies(p))
             }
+        }
+    }
+}
+
+/// Le message sur les cookies, petit et dans un coin : caché par défaut, montré par site.js tant
+/// qu'il n'a pas été accepté (sans script, il ne s'affiche pas et ne pourrait pas se fermer). Le
+/// site n'a que des cookies de fonctionnement : rien à refuser, il informe seulement.
+fn cookies(p: &Page) -> Markup {
+    let tr = p.tr;
+    html! {
+        aside.cookies #cookies aria-label="Cookies" hidden {
+            p { (tr.cookies_p) " " a href=(p.lien("/privacy")) { (tr.cookies_more) } }
+            button.btn.play.sm type="button" data-cookies-ok { (tr.cookies_ok) }
         }
     }
 }

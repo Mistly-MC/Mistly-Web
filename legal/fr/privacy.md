@@ -1,7 +1,7 @@
 +++
 title = "Politique de confidentialité"
 description = "Ce que le site et le launcher Mistly envoient, ce que nous gardons, combien de temps, et vos droits."
-updated = "2026-12-19"
+updated = "2026-12-25"
 +++
 
 Mistly ne vous oblige à créer aucun compte (le Mist ID est facultatif), et n'a ni publicité ni outil de mesure d'audience. Nous collectons le moins possible, et cette page détaille chaque cas. En bref : avec un compte Microsoft, votre **profil Minecraft et votre statut en ligne** sont envoyés au réseau Mistly (visibles de vos amis et de l'équipe Mistly), même sans télémétrie ; vos **logs et plantages ne partent jamais sans votre accord**.
@@ -18,12 +18,16 @@ L'équipe Mistly, joignable à [hi@mistly.cc](mailto:hi@mistly.cc), sur [Discord
 
 ### Cookies
 
-Le site n'utilise que deux cookies, tous deux nécessaires à une fonction que vous avez choisie, et aucun cookie de suivi :
+Le site n'utilise que des cookies nécessaires à une fonction que vous utilisez, et aucun cookie de suivi. Un petit message vous en informe à la première visite :
 
 | Cookie | Rôle | Durée |
 | --- | --- | --- |
-| `misty-lang` | Retenir la langue choisie | 1 an |
+| `mistly-lang` | Retenir la langue choisie | 1 an |
+| `mistly-theme` | Retenir le thème choisi (clair ou sombre) | 1 an |
 | `misty-player` | Retenir le pseudo saisi dans la boutique | 1 an |
+| `mistly_bugs` | Rester connecté pour signaler des bugs | 7 jours |
+| `mistly_bugs_state` | Protéger cette connexion pendant qu'elle se fait | 10 minutes |
+| `mistly-cookies` | Ne plus afficher le message sur les cookies | 1 an |
 
 Vous pouvez les supprimer à tout moment depuis votre navigateur.
 
@@ -93,6 +97,7 @@ La connexion à votre compte Microsoft se fait directement entre le launcher et 
 Le Mist ID est le compte Mistly, **facultatif**. Il sert surtout à donner le réseau Mistly (amis, messages, statut en ligne) aux comptes Minecraft hors ligne, et à pouvoir bannir un tricheur ou un harceleur pour de bon. Il est géré par un service à part du site, sur `id.mistly.cc`.
 
 - Vous vous connectez avec **Google** (autorisation `openid` : seulement un identifiant de compte) ou **Discord** (autorisation `identify` : identifiant et pseudo). Nous ne recevons ni votre mot de passe, ni votre adresse email, ni votre nom réel ; aucun jeton Google ou Discord n'est gardé.
+- **Captcha** : à la connexion et avant certains changements (nom, pseudo hors ligne, compte lié, avis), `id.mistly.cc` charge **Cloudflare Turnstile** pour bloquer les robots. Cloudflare reçoit alors votre adresse IP et des données techniques de votre navigateur, selon sa [politique de confidentialité](https://www.cloudflare.com/privacypolicy/). Il n'est chargé sur aucune autre page.
 - Nous gardons : l'identifiant du Mist ID, le nom affiché et le nom d'utilisateur (modifiables), l'identifiant du compte Google ou Discord lié, les pseudos Minecraft hors ligne que vous y liez (3 au plus) et, si vous vous connectez au Mist ID dans le launcher avec un compte Microsoft, ce compte Minecraft premium (pseudo et UUID, vérifiés auprès de Mojang ; 3 au plus).
 - **Signalement de bugs** (`mistly.cc/report-bug`) : vous vous connectez avec votre Mist ID. Le site ne garde, avec chaque rapport, que l'identifiant et le nom affiché du Mist ID (et le pseudo de votre compte Minecraft premium, pour afficher sa tête) ; le jeton Mist ID est vérifié puis oublié. Un cookie de session vous garde connecté 7 jours. Depuis `id.mistly.cc`, vous pouvez aussi équiper ou retirer vos cosmétiques : la tenue est gardée par `mistly.cc`, comme celle choisie dans le launcher.
 - Synchronisation du launcher (seulement si vous l'activez) : les réglages et la liste des profils du launcher (sans mot de passe ni jeton), 40 Kio au plus, pour les retrouver sur un autre ordinateur. Effacés dès que vous coupez la synchronisation ou supprimez le Mist ID. Votre choix pour les statistiques anonymes du launcher est aussi gardé.
@@ -136,7 +141,7 @@ Le captcha et son état restent en mémoire 10 minutes au plus. Le site garde se
 | Captcha de vérification | 10 minutes, en mémoire |
 | Télémétrie et rapports de logs | 90 jours |
 | Configuration des serveurs Discord | tant que le serveur utilise Mistly Bot |
-| Cookies | 1 an |
+| Cookies | 10 minutes à 1 an (voir « Cookies ») |
 
 ## Partage des données
 

@@ -644,6 +644,13 @@
     location.reload();
   }));
 
+  // Un cookie d'un an, partagé entre mistly.cc et ses sous-domaines
+  const retenir = (nom, valeur) => {
+    const domaine = location.hostname.split(".").slice(-2).join(".");
+    const partage = domaine.includes(".") && !/^[\d.]+$/.test(domaine) && location.hostname !== "localhost";
+    document.cookie = `${nom}=${valeur}; Path=/; Max-Age=31536000; SameSite=Lax${partage ? `; Domain=${domaine}` : ""}`;
+  };
+
   // Thème clair / sombre : le choix est gardé ; sans choix, on suit le système
   document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => {
     const root = document.documentElement;
@@ -652,9 +659,19 @@
     root.dataset.theme = suivant;
     try { localStorage.setItem("theme", suivant); } catch {}
     // partagé avec les sous-domaines (shop., docs., status.)
-    const domaine = location.hostname.split(".").slice(-2).join(".");
-    document.cookie = `mistly-theme=${suivant}; Path=/; Max-Age=31536000; SameSite=Lax${domaine.includes(".") && !/^[\d.]+$/.test(domaine) && location.hostname !== "localhost" ? `; Domain=${domaine}` : ""}`;
+    retenir("mistly-theme", suivant);
   }));
+
+  // Message sur les cookies : montré jusqu'à ce qu'il soit accepté (retenu un an, pour tous les
+  // sous-domaines)
+  const cookies = document.getElementById("cookies");
+  if (cookies && !/(?:^|; )mistly-cookies=1/.test(document.cookie)) {
+    cookies.hidden = false;
+    cookies.querySelector("[data-cookies-ok]").addEventListener("click", () => {
+      retenir("mistly-cookies", "1");
+      cookies.hidden = true;
+    });
+  }
 
   // Menus déroulants (langue, menu mobile) : fermeture au clic à côté ou avec Échap
   const menus = [...document.querySelectorAll("details.langdd, details.burger, details.dlfmt")];
