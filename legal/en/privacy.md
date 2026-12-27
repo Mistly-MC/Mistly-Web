@@ -1,7 +1,7 @@
 +++
 title = "Privacy policy"
 description = "What the Mistly website and launcher send, what we keep, for how long, and your rights."
-updated = "2026-12-25"
+updated = "2026-12-27"
 +++
 
 Mistly does not make you create any account (the Mist ID is optional), and has no ads and no analytics tools. We collect as little as possible, and this page details each case. In short: with a Microsoft account, your **Minecraft profile and online status** are sent to the Mistly network (visible to your friends and to the Mistly team), even without telemetry; your **logs and crashes are never sent without your consent**.
@@ -97,7 +97,7 @@ Signing in to your Microsoft account happens directly between the launcher and M
 The Mist ID is the Mistly account, and it is **optional**. It mainly gives offline Minecraft accounts the Mistly network (friends, messages, online status), and lets us ban a cheater or a harasser for good. It is run by a service separate from the website, on `id.mistly.cc`.
 
 - You sign in with **Google** (`openid` permission: only an account identifier) or **Discord** (`identify` permission: identifier and username). We receive neither your password, nor your email address, nor your real name; no Google or Discord token is kept.
-- **Captcha**: when you sign in and before some changes (name, offline username, linked account, review), `id.mistly.cc` loads **Cloudflare Turnstile** to block bots. Cloudflare then receives your IP address and technical data about your browser, under its [privacy policy](https://www.cloudflare.com/privacypolicy/). It is not loaded on any other page.
+- **Captcha**: when you sign in, when you allow an application and before some changes (name, offline username, linked account, review), `id.mistly.cc` loads **Cloudflare Turnstile** to block bots. Cloudflare then receives your IP address and technical data about your browser, under its [privacy policy](https://www.cloudflare.com/privacypolicy/). The "Report bug" form on `mistly.cc` loads it too, once you are signed in. It is not loaded on any other page.
 - We keep: the Mist ID identifier, the display name and the username (you can change both), the identifier of the linked Google or Discord account, the offline Minecraft usernames you link to it (3 at most) and, if you sign in to your Mist ID in the launcher with a Microsoft account, that premium Minecraft account (username and UUID, checked with Mojang; 3 at most).
 - **Bug reports** (`mistly.cc/report-bug`): you sign in with your Mist ID. The site only keeps, with each report, your Mist ID identifier and display name (and your premium Minecraft username, to show its head); the Mist ID token is checked then forgotten. A session cookie keeps you signed in for 7 days. From `id.mistly.cc` you can also equip or take off your cosmetics: the outfit is kept by `mistly.cc`, like the one chosen in the launcher.
 - Launcher sync (only if you turn it on): the launcher's settings and list of profiles (no password or token), 40 KiB at most, to get them back on another computer. Deleted as soon as you turn sync off or delete the Mist ID. Your choice for the launcher's anonymous statistics is kept too.

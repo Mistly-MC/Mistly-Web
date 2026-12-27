@@ -53,6 +53,8 @@
 //!   `CLIENT_REPO` et `WEB_REPO` pour les autres)
 //! - le bug tracker (`/report-bug`) se connecte par Mist ID (`MISTID_PUBLIC_KEY`, `MISTID_ISSUER`,
 //!   retour sur `<SITE_URL>/bugs/auth/callback`). Sans la clé, on voit les bugs mais on ne peut pas en signaler
+//! - `TURNSTILE_SITE_KEY` et `TURNSTILE_SECRET_KEY` (facultatifs, les deux ou aucune) : captcha Cloudflare
+//!   Turnstile du formulaire `/report-bug` (voir `captcha.rs`)
 //! - `GITHUB_APP_ID` et `GITHUB_APP_PRIVATE_KEY` (facultatifs) : Mistly Bot, la GitHub App qui ouvre les
 //!   issues des rapports de bug à son nom (voir `bot.rs`)
 //! - `GITHUB_ISSUES_TOKEN` (facultatif, sinon `GITHUB_TOKEN`) : jeton qui peut écrire les issues des
@@ -74,6 +76,7 @@ mod mistid;
 mod todo;
 mod boutique;
 mod bot;
+mod captcha;
 mod bugs;
 mod contenu;
 mod contributeurs;
@@ -152,13 +155,16 @@ pub struct AppState {
 /// scripts du site seulement (le script en ligne du <head> par son empreinte, aucun eval), pas
 /// d'objet ni de <base> changé, formulaires vers le site. Une injection HTML ne peut donc rien
 /// exécuter. Les images restent ouvertes en https (têtes Minecraft, avatars Discord).
-fn csp() -> HeaderValue {
+///
+/// `captcha` : le script et le cadre de Cloudflare Turnstile, sur le formulaire « Report bug ».
+pub fn csp(captcha: bool) -> HeaderValue {
     use base64::Engine;
     let empreinte = ring::digest::digest(&ring::digest::SHA256, views::layout::SCRIPT_TETE.as_bytes());
     let empreinte = base64::engine::general_purpose::STANDARD.encode(empreinte.as_ref());
+    let turnstile = if captcha { format!(" {}", captcha::ORIGINE) } else { String::new() };
     HeaderValue::from_str(&format!(
-        "default-src 'self'; script-src 'self' 'sha256-{empreinte}'; style-src 'self' 'unsafe-inline'; \
-         img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; frame-src 'self'; \
+        "default-src 'self'; script-src 'self' 'sha256-{empreinte}'{turnstile}; style-src 'self' 'unsafe-inline'; \
+         img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; frame-src 'self'{turnstile}; \
          worker-src 'self' blob:; object-src 'none'; base-uri 'self'; \
          form-action 'self' https://mistly.cc https://*.mistly.cc; frame-ancestors 'self'"
     ))
@@ -416,7 +422,7 @@ async fn main() {
             header::STRICT_TRANSPORT_SECURITY,
             HeaderValue::from_static("max-age=31536000"),
         ))
-        .layer(SetResponseHeaderLayer::if_not_present(header::CONTENT_SECURITY_POLICY, csp()))
+        .layer(SetResponseHeaderLayer::if_not_present(header::CONTENT_SECURITY_POLICY, csp(false)))
         .layer(SetResponseHeaderLayer::if_not_present(
             header::HeaderName::from_static("permissions-policy"),
             HeaderValue::from_static("camera=(), microphone=(), geolocation=(), payment=()"),

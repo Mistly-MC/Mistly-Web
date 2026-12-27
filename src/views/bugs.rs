@@ -237,13 +237,14 @@ fn message(p: &Page, code: &str) -> Option<(bool, &'static str)> {
         "image_big" => m("Une image dépasse 5 Mo.", "An image is over 5 MB."),
         "image_count" => m("4 images au plus.", "4 images at most."),
         "too_big" => m("Le rapport est trop lourd (4 images de 5 Mo au plus).", "The report is too large (4 images of 5 MB at most)."),
+        "captcha" => m("La vérification anti-robots n'est pas passée. Réessaie.", "The anti-bot check didn't go through. Try again."),
         "rate" => m("Tu as envoyé beaucoup de rapports : réessaie un peu plus tard.", "You've sent a lot of reports: try again a bit later."),
         "invalid" | "server" => m("Le rapport n'a pas pu être enregistré. Réessaie.", "The report couldn't be saved. Try again."),
         _ => None,
     }
 }
 
-pub fn formulaire(p: &Page, actif: bool, compte: Option<&Auteur>, banni: Option<&Banni>, msg: Option<&str>) -> Markup {
+pub fn formulaire(p: &Page, actif: bool, compte: Option<&Auteur>, banni: Option<&Banni>, msg: Option<&str>, captcha: Option<&str>) -> Markup {
     let flash = msg.and_then(|m| message(p, m));
     let main = html! {
         section.hero.ct-hero {
@@ -308,6 +309,12 @@ pub fn formulaire(p: &Page, actif: bool, compte: Option<&Auteur>, banni: Option<
                             }
                             div.bg-previews data-bug-previews {}
                         }
+                        // le script de Cloudflare est ajouté par bugs.js, qui donne le thème de la page
+                        @if let Some(cle) = captcha {
+                            div.bg-captcha.cf-turnstile data-sitekey=(cle) data-action=(crate::captcha::ACTION) data-size="flexible" data-language=(t(p, "fr", "en")) data-bug-captcha=(crate::captcha::ORIGINE) {}
+                            noscript { p.muted { (t(p, "Active JavaScript pour passer la vérification anti-robots.", "Turn on JavaScript to pass the anti-bot check.")) } }
+                        }
+                        p.bg-flash.err role="alert" data-bug-attente hidden { (icons::alert()) span { (t(p, "Attends la fin de la vérification anti-robots, puis renvoie le rapport.", "Wait for the anti-bot check to finish, then send the report again.")) } }
                         div.bg-submit {
                             p.muted { (t(p, "Ton nom Mist ID (et la tête de ton compte premium) est affiché avec le rapport. Les métadonnées des images (position GPS…) sont retirées.", "Your Mist ID name (and your premium account's head) is shown with the report. Image metadata (GPS location…) is removed.")) }
                             button.btn.play type="submit" { (icons::bug()) span { (t(p, "Envoyer le rapport", "Send the report")) } }

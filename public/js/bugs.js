@@ -56,7 +56,21 @@
     const imgs = [...(ev.clipboardData?.files || [])].filter(f => TYPES.includes(f.type));
     if (imgs.length) ajouter(imgs);
   });
-  form.addEventListener("submit", () => {
+  // Captcha (Turnstile) : son script, une fois le thème de la page connu
+  const captcha = form.querySelector("[data-bug-captcha]");
+  const attente = form.querySelector("[data-bug-attente]");
+  if (captcha) {
+    captcha.dataset.theme = document.documentElement.dataset.theme || "auto";
+    const s = document.createElement("script");
+    s.src = captcha.dataset.bugCaptcha + "/turnstile/v0/api.js";
+    s.async = true;
+    document.head.append(s);
+  }
+  form.addEventListener("submit", ev => {
+    // sans la réponse du captcha, le serveur refuserait et le texte serait perdu : on reste ici
+    const attend = !!captcha && !form.querySelector("[name=cf-turnstile-response]")?.value;
+    attente.hidden = !attend;
+    if (attend) { ev.preventDefault(); return; }
     const b = form.querySelector("button[type=submit]:not([form])");
     if (b) { b.disabled = true; b.querySelector("span").textContent = fr ? "Envoi…" : "Sending…"; }
   });

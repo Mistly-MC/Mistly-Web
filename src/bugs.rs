@@ -34,6 +34,7 @@
 //!   `HttpOnly`, `Secure`, `SameSite=Lax`, 7 jours ; le jeton Mist ID n'est jamais gardé. Le
 //!   paramètre `state` d'OAuth2 empêche une connexion forcée, PKCE le vol du code ;
 //!   les formulaires vérifient l'en-tête `Origin` ;
+//! - captcha Cloudflare Turnstile à l'envoi du formulaire (`captcha.rs`), s'il est réglé ;
 //! - débit : 3 rapports par 10 minutes et 10 par jour pour un compte, 20 par jour pour une adresse.
 //!
 //! Issues GitHub : chaque nouveau rapport ouvre une issue dans le dépôt de sa partie (launcher,
@@ -58,6 +59,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use crate::AppState;
+use crate::captcha::Captcha;
 use crate::i18n;
 use crate::registre::maintenant;
 
@@ -332,6 +334,8 @@ pub struct Bugs {
     oauth: Option<OAuth>,
     /// Ouverture des issues GitHub (None : pas de jeton)
     issues: Option<Issues>,
+    /// Captcha du formulaire (None : pas de clés)
+    captcha: Option<Captcha>,
     /// Clé des cookies de session
     cle: Vec<u8>,
     http: reqwest::Client,
@@ -359,6 +363,7 @@ impl Bugs {
         });
         let mut bugs = Self::avec(dossier, oauth);
         bugs.issues = Issues::depuis_env();
+        bugs.captcha = Captcha::depuis_env(site_url);
         bugs
     }
 
@@ -377,7 +382,7 @@ impl Bugs {
             .timeout(Duration::from_secs(15))
             .build()
             .expect("client HTTP");
-        Self { donnees: RwLock::new(donnees), dossier, oauth, issues: None, cle, http, debit: Mutex::default() }
+        Self { donnees: RwLock::new(donnees), dossier, oauth, issues: None, captcha: None, cle, http, debit: Mutex::default() }
     }
 
     /// La connexion Mist ID est réglée : on peut signaler.
@@ -872,7 +877,12 @@ pub async fn formulaire(State(state): State<Arc<AppState>>, Query(q): Query<Filt
     let p = contexte(&state, lang, "/report-bug");
     let compte = state.bugs.connecte(&entetes);
     let banni = compte.as_ref().and_then(|c| state.bugs.banni(&c.id));
-    html(crate::views::bugs::formulaire(&p, state.bugs.actif(), compte.as_ref(), banni.as_ref(), q.msg.as_deref()))
+    let cle = state.bugs.captcha.as_ref().map(|c| c.cle_site.as_str());
+    let mut res = html(crate::views::bugs::formulaire(&p, state.bugs.actif(), compte.as_ref(), banni.as_ref(), q.msg.as_deref(), cle));
+    if cle.is_some() && compte.is_some() {
+        res.headers_mut().insert(header::CONTENT_SECURITY_POLICY, crate::csp(true));
+    }
+    res
 }
 
 /// Erreur du formulaire : retour au formulaire avec un message.
@@ -895,6 +905,7 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, mut
     let mut description = String::new();
     let mut categorie = None;
     let mut version = String::new();
+    let mut captcha = String::new();
     let mut images: Vec<(Vec<u8>, &'static str)> = Vec::new();
     loop {
         let champ = match corps.next_field().await {
@@ -904,7 +915,7 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, mut
         };
         let nom = champ.name().unwrap_or("").to_string();
         match nom.as_str() {
-            "title" | "description" | "category" | "version" => {
+            "title" | "description" | "category" | "version" | "cf-turnstile-response" => {
                 let Ok(texte) = champ.text().await else { return erreur("invalid") };
                 if texte.len() > MAX_DESCRIPTION * 4 {
                     return erreur("invalid");
@@ -913,6 +924,7 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, mut
                     "title" => titre = nettoyer(&texte, MAX_TITRE, false),
                     "description" => description = nettoyer(&texte, MAX_DESCRIPTION, true),
                     "category" => categorie = Categorie::depuis(texte.trim()),
+                    "cf-turnstile-response" => captcha = texte,
                     _ => version = nettoyer(&texte, MAX_VERSION, false),
                 }
             }
@@ -957,6 +969,11 @@ pub async fn envoyer(State(state): State<Arc<AppState>>, entetes: HeaderMap, mut
         return erreur("description");
     }
     let Some(categorie) = categorie else { return erreur("category") };
+    if let Some(c) = &state.bugs.captcha
+        && !c.verifier(&state.bugs.http, &captcha).await
+    {
+        return erreur("captcha");
+    }
     if !state.bugs.debit_ok(&auteur.id, &crate::presence::adresse(&entetes)) {
         return erreur("rate");
     }
