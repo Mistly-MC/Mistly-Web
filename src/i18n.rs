@@ -298,6 +298,7 @@ traductions! {
     pub ft_about_p: String,
     /// Crédits de Horizon : {0} le lien vers le projet, {1} celui de sa licence
     pub ft_horizon: String,
+    pub ft_hotwire: String,
     pub ft_disclaimer: String,
     pub ft_made: String,
     pub ft_credit: String,
@@ -583,6 +584,16 @@ mod tests {
             let t = &l.tr().ft_horizon;
             let (projet, licence) = (t.find("{0}"), t.find("{1}"));
             assert!(projet.is_some() && projet < licence, "{} : {t}", l.code());
+        }
+    }
+
+    /// Ceux de Hotwire aussi : le mod, son auteur, puis l'accord entre crochets.
+    #[test]
+    fn credit_hotwire_complet() {
+        for l in Lang::ALL {
+            let t = &l.tr().ft_hotwire;
+            let places: Vec<_> = ["{0}", "{1}", "[", "]"].iter().map(|m| t.find(m)).collect();
+            assert!(places.iter().all(Option::is_some) && places.is_sorted(), "{} : {t}", l.code());
         }
     }
 

@@ -43,6 +43,25 @@ La page d'un profil liste tout ce qui y est installé, avec un champ de filtre, 
 
 Les fichiers que tu as ajoutés à la main dans les dossiers apparaissent tout de suite, sans rouvrir le profil. Ils sont aussi identifiés, grâce à leur hash sur Modrinth ou leur empreinte sur CurseForge : ils s'affichent avec leur vrai nom.
 
+## Hotwire
+
+[Hotwire](https://modrinth.com/mod/irenehotwire) est un mod d'**Irene (Moonshee)** qui ajoute, retire et met à jour des mods pendant la partie, sans redémarrer. Son code est sur [GitHub](https://github.com/dearIrene/hotwire-public).
+
+1. Ouvre **Paramètres → Jeu** et active **Hotwire**. Il est désactivé de base.
+2. Lance une partie sur Fabric 1.21.1 ou plus, avec [Mistly Client](/docs/mistly-client).
+3. En jeu, appuie sur **H**.
+
+Mistly ne contient pas Hotwire : il télécharge le fichier officiel, sans le modifier, depuis Modrinth au lancement de la partie.
+
+> [!NOTE]
+> L'option est pour l'instant dans la version Dev du launcher (voir [Canaux de mise à jour](/docs/updates#canaux-de-mise-à-jour)). Hotwire est en bêta : certains mods peuvent mal réagir.
+
+### L'accord d'Irene
+
+La licence de Hotwire demande un accord écrit aux clients Minecraft. Irene l'a donné le 30 décembre 2026, pour Mistly Launcher seulement : fichier non modifié, pris sur Modrinth, jamais inclus dans Mistly, installé en le disant au joueur, avec un crédit et des liens. Merci Irene !
+
+![Conversation Discord où Irene accepte que Mistly Launcher propose Hotwire, à ces conditions](/assets/hotwire-permission.png)
+
 ## CurseForge
 
 Certains auteurs CurseForge n'autorisent pas le téléchargement depuis d'autres applications. Mistly prend alors le fichier sur Modrinth quand il y est, sinon sur le serveur de fichiers de CurseForge, et le vérifie. Tu n'as rien à faire, sauf dans de rares cas : voir [Téléchargements manuels](/docs/modpacks#téléchargements-manuels).

@@ -1,7 +1,7 @@
 +++
 title = "Terms of use"
 description = "The rules for using the website, the Mistly launcher, Mistly Client and Discord verification."
-updated = "2026-12-10"
+updated = "2026-12-30"
 +++
 
 By using the mistly.cc website, the Mistly launcher or Mistly Client, you accept the terms below.
@@ -19,6 +19,8 @@ Mistly is free and its source code is public, under the [Misty License 1.0](/lic
 ## Third-party content
 
 Mods, modpacks, resource packs and shaders come from Modrinth, CurseForge or other third-party sources. They remain subject to the licenses and terms of their authors and of those platforms, and the Mistly team is not responsible for them.
+
+[Hotwire](https://modrinth.com/mod/irenehotwire), the mod by Irene (Moonshee) that the launcher offers as an option, remains subject to [its own license](https://github.com/dearIrene/hotwire-public/blob/HEAD/LICENSE.md). Mistly Launcher offers it with [Irene's written permission](/docs/mods-and-content#hotwire), which covers it alone: a modified version of Mistly or another launcher must ask for its own.
 
 ## Acceptable use
 

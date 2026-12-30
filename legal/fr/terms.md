@@ -1,7 +1,7 @@
 +++
 title = "Conditions d'utilisation"
 description = "Les règles d'utilisation du site, du launcher Mistly, de Mistly Client et de la vérification Discord."
-updated = "2026-12-10"
+updated = "2026-12-30"
 +++
 
 En utilisant le site mistly.cc, le launcher Mistly ou Mistly Client, vous acceptez les conditions ci-dessous.
@@ -19,6 +19,8 @@ Mistly est gratuit et son code source est public, sous [Misty License 1.0](/lice
 ## Contenus tiers
 
 Les mods, modpacks, packs de ressources et shaders viennent de Modrinth, CurseForge ou d'autres sources tierces. Ils restent soumis aux licences et conditions de leurs auteurs et de ces plateformes, et l'équipe Mistly n'en est pas responsable.
+
+[Hotwire](https://modrinth.com/mod/irenehotwire), le mod d'Irene (Moonshee) que le launcher propose en option, reste soumis à [sa propre licence](https://github.com/dearIrene/hotwire-public/blob/HEAD/LICENSE.md). Mistly Launcher le propose avec [l'accord écrit d'Irene](/docs/mods-and-content#hotwire), qui ne vaut que pour lui : une version modifiée de Mistly ou un autre launcher doit demander le sien.
 
 ## Utilisation acceptable
 

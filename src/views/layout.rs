@@ -88,6 +88,10 @@ pub const GITHUB_ORG_URL: &str = "https://github.com/Mistly-MC";
 /// Le projet Horizon, crédité dans le bas de page.
 const HORIZON_URL: &str = "https://github.com/horizon-rust/horizon";
 
+/// Le mod Hotwire, proposé par le launcher : son accord demande le crédit avec ces liens.
+const HOTWIRE_URL: &str = "https://modrinth.com/mod/irenehotwire";
+const HOTWIRE_GITHUB_URL: &str = "https://github.com/dearIrene/hotwire-public";
+
 /// Ajouté aux adresses des CSS et du JS (`?v=`) : change à chaque démarrage du serveur,
 /// donc à chaque déploiement, pour que les navigateurs ne gardent pas d'anciennes versions en cache.
 pub static ASSET_VERSION: LazyLock<String> = LazyLock::new(|| {
@@ -619,6 +623,26 @@ fn credit_horizon(p: &Page) -> Markup {
     }
 }
 
+/// Hotwire, que le launcher propose en option : son auteur, et l'accord publié dans la doc.
+fn credit_hotwire(p: &Page) -> Markup {
+    let texte = &p.tr.ft_hotwire;
+    let (avant, reste) = texte.split_once("{0}").unwrap_or((texte, ""));
+    let (milieu, reste) = reste.split_once("{1}").unwrap_or((reste, ""));
+    let (suite, reste) = reste.split_once('[').unwrap_or((reste, ""));
+    let (accord, apres) = reste.split_once(']').unwrap_or((reste, ""));
+    html! {
+        p.horizon {
+            (avant)
+            a href=(HOTWIRE_URL) target="_blank" rel="noopener" { "Hotwire" }
+            (milieu)
+            a href=(HOTWIRE_GITHUB_URL) target="_blank" rel="noopener" { "Irene (Moonshee)" }
+            (suite)
+            a href=(p.lien("/docs/mods-and-content#hotwire")) { (accord) }
+            (apres)
+        }
+    }
+}
+
 fn footer(p: &Page) -> Markup {
     let tr = p.tr;
     html! {
@@ -680,6 +704,7 @@ fn footer(p: &Page) -> Markup {
                         h2 { (tr.ft_about_t) }
                         p { (tr.ft_about_p) }
                         (credit_horizon(p))
+                        (credit_hotwire(p))
                         a.discord-cta href=(DISCORD_URL) target="_blank" rel="noopener" {
                             (icons::discord())
                             span { strong { (tr.discord_join) } small { (tr.discord_sub) } }
