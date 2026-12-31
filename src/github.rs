@@ -724,6 +724,7 @@ mod tests {
             packs: Arc::new(crate::packs::Packs::new()),
             client: crate::client::Client::new(),
             mistid: crate::mistid::MistId::new(),
+            mondes: crate::mondes::Tickets::new(),
             amis: crate::amis::Amis::new(),
             messages: crate::messages::Messages::new(),
             succes: crate::succes::Succes::new(),

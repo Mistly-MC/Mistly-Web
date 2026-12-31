@@ -1,7 +1,7 @@
 +++
 title = "Politique de confidentialité"
 description = "Ce que le site et le launcher Mistly envoient, ce que nous gardons, combien de temps, et vos droits."
-updated = "2026-12-27"
+updated = "2026-12-31"
 +++
 
 Mistly ne vous oblige à créer aucun compte (le Mist ID est facultatif), et n'a ni publicité ni outil de mesure d'audience. Nous collectons le moins possible, et cette page détaille chaque cas. En bref : avec un compte Microsoft, votre **profil Minecraft et votre statut en ligne** sont envoyés au réseau Mistly (visibles de vos amis et de l'équipe Mistly), même sans télémétrie ; vos **logs et plantages ne partent jamais sans votre accord**.
@@ -79,6 +79,8 @@ Avec un compte Microsoft, le launcher et Mistly Client se connectent au réseau 
 Ce profil et ce statut sont visibles de vos amis et de **l'équipe Mistly**, dans son tableau de bord (aide aux joueurs, cosmétiques, lutte contre les abus et bannissements). Le statut en ligne reste en mémoire et est oublié 3 minutes après le dernier signe de vie ; le profil est gardé tant que vous utilisez Mistly, et vous pouvez en demander la suppression (voir « Vos droits »).
 
 Le réseau garde aussi vos **amis** (des UUID et des dates, tant que l'amitié existe ; une demande sans réponse est oubliée au bout de 30 jours) et vos **messages privés** (200 au plus par conversation, oubliés au bout de 30 jours, effacés si l'amitié est retirée).
+
+Si vous **ouvrez votre monde solo** à d'autres joueurs avec Mistly Client, il reste sur votre PC. La partie passe par un relais à nous (`relay.mistly.cc`), chiffrée par Minecraft entre vous et vos invités : nous ne pouvons pas la lire. Le temps que le monde est ouvert, le relais garde en mémoire votre compte, la version du jeu, qui peut entrer et qui y joue ; il n'écrit rien et oublie tout à la fermeture. Vos invités ne voient pas votre adresse IP.
 
 Mistly Client y garde enfin vos **succès** : les progrès Minecraft obtenus avec Mistly, et pour chacun la version, la date et le lieu (le nom de votre monde solo ou l'adresse du serveur). Seul vous les voyez, dans le jeu ; ils sont gardés tant que vous utilisez Mistly, ou jusqu'à votre demande de suppression.
 

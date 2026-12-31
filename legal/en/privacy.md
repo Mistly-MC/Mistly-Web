@@ -1,7 +1,7 @@
 +++
 title = "Privacy policy"
 description = "What the Mistly website and launcher send, what we keep, for how long, and your rights."
-updated = "2026-12-27"
+updated = "2026-12-31"
 +++
 
 Mistly does not make you create any account (the Mist ID is optional), and has no ads and no analytics tools. We collect as little as possible, and this page details each case. In short: with a Microsoft account, your **Minecraft profile and online status** are sent to the Mistly network (visible to your friends and to the Mistly team), even without telemetry; your **logs and crashes are never sent without your consent**.
@@ -79,6 +79,8 @@ With a Microsoft account, the launcher and Mistly Client connect to the Mistly n
 This profile and status are visible to your friends and to **the Mistly team**, in its dashboard (player support, cosmetics, fighting abuse and bans). The online status stays in memory and is forgotten 3 minutes after the last sign of life; the profile is kept as long as you use Mistly, and you can ask for it to be deleted (see "Your rights").
 
 The network also keeps your **friends** (UUIDs and dates, as long as the friendship exists; an unanswered request is forgotten after 30 days) and your **private messages** (200 at most per conversation, forgotten after 30 days, erased if the friendship is removed).
+
+If you **open your single player world** to other players with Mistly Client, it stays on your PC. The game goes through a relay of ours (`relay.mistly.cc`), encrypted by Minecraft between you and your guests: we cannot read it. While the world is open, the relay keeps in memory your account, the game version, who can come in and who is playing; it writes nothing and forgets everything once the world is closed. Your guests do not see your IP address.
 
 Mistly Client also keeps your **achievements** there: the Minecraft advancements got with Mistly, and for each one the version, the date and the place (the name of your singleplayer world or the server's address). Only you see them, in game; they are kept as long as you use Mistly, or until you ask for deletion.
 

@@ -375,6 +375,13 @@ impl Registre {
         Some(id)
     }
 
+    /// Le compte qui porte ce pseudo : le dernier vu avec, un premium avant un compte hors ligne.
+    pub fn compte_de(&self, pseudo: &str) -> Option<String> {
+        let base = self.base.lock().unwrap();
+        let siens = base.players.iter().filter(|(_, f)| f.name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(pseudo)));
+        siens.max_by_key(|(uuid, f)| (!crate::mistid::hors_ligne(uuid), f.last_seen)).map(|(uuid, _)| uuid.clone())
+    }
+
     pub fn banni(&self, uuid: &str) -> bool {
         self.base.lock().unwrap().players.get(uuid).is_some_and(|f| f.banned)
     }
@@ -541,6 +548,17 @@ mod tests {
 
     fn registre(early: Option<u64>) -> Registre {
         Registre::avec(Base::default(), None, early)
+    }
+
+    #[test]
+    fn compte_d_un_pseudo() {
+        let r = Registre::avec(Base::default(), None, None);
+        let (premium, hors_ligne) = ("069a79f444e94726a5befca90e38aaf5", "b50ad385829d3141a2167e7d7539ba7f");
+        r.connexion(hors_ligne, "Notch");
+        assert_eq!(r.compte_de("notch").as_deref(), Some(hors_ligne));
+        r.connexion(premium, "Notch");
+        assert_eq!(r.compte_de("NOTCH").as_deref(), Some(premium));
+        assert_eq!(r.compte_de("Autre"), None);
     }
 
     #[test]
