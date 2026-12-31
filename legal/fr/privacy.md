@@ -80,7 +80,7 @@ Ce profil et ce statut sont visibles de vos amis et de **l'équipe Mistly**, dan
 
 Le réseau garde aussi vos **amis** (des UUID et des dates, tant que l'amitié existe ; une demande sans réponse est oubliée au bout de 30 jours) et vos **messages privés** (200 au plus par conversation, oubliés au bout de 30 jours, effacés si l'amitié est retirée).
 
-Si vous **ouvrez votre monde solo** à d'autres joueurs avec Mistly Client, il reste sur votre PC. La partie passe par un relais à nous (`relay.mistly.cc`), chiffrée par Minecraft entre vous et vos invités : nous ne pouvons pas la lire. Le temps que le monde est ouvert, le relais garde en mémoire votre compte, la version du jeu, qui peut entrer et qui y joue ; il n'écrit rien et oublie tout à la fermeture. Vos invités ne voient pas votre adresse IP.
+Si vous **ouvrez votre monde solo** à d'autres joueurs avec Mistly Client, il reste sur votre PC. La partie passe par un relais à nous (`relay.mistly.cc`), chiffrée par Minecraft entre vous et vos invités : nous ne pouvons pas la lire. Pour un invité avec un compte hors ligne (lié à un Mist ID), Minecraft ne chiffre pas : sa partie est chiffrée jusqu'au relais, puis du relais à vous, et le relais la transmet sans la lire ni la garder. Le temps que le monde est ouvert, le relais garde en mémoire votre compte, la version du jeu, qui peut entrer et qui y joue ; il n'écrit rien et oublie tout à la fermeture. Vos invités ne voient pas votre adresse IP.
 
 Mistly Client y garde enfin vos **succès** : les progrès Minecraft obtenus avec Mistly, et pour chacun la version, la date et le lieu (le nom de votre monde solo ou l'adresse du serveur). Seul vous les voyez, dans le jeu ; ils sont gardés tant que vous utilisez Mistly, ou jusqu'à votre demande de suppression.
 
