@@ -72,6 +72,7 @@ pub const CATALOGUE: &[Cosmetique] = &[
     Cosmetique { id: "witch_hat", nom: "Witch hat (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "demon_horns", nom: "Demon horns (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "halo", nom: "Halo (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
+    Cosmetique { id: "dark_shades", nom: "Dark shades (hat)", place: Place::Tete, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "mist_wings", nom: "Mist wings", place: Place::Ailes, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "demon_wings", nom: "Demon wings", place: Place::Ailes, regle_par_defaut: Regle::Everyone },
     Cosmetique { id: "angel_wings", nom: "Angel wings", place: Place::Ailes, regle_par_defaut: Regle::Everyone },
@@ -621,7 +622,7 @@ mod tests {
             b.players.get_mut(ALEX).unwrap().revoked.insert("misty_cape".into());
         });
         assert!(!r.peut_porter(ALEX, "misty_cape"));
-        assert_eq!(r.permis(ALEX), ["misty_elytra", "early_cape", "cloudly", "bunny", "christmas_hat", "witch_hat", "demon_horns", "halo", "mist_wings", "demon_wings", "angel_wings", "minime"]);
+        assert_eq!(r.permis(ALEX), ["misty_elytra", "early_cape", "cloudly", "bunny", "christmas_hat", "witch_hat", "demon_horns", "halo", "dark_shades", "mist_wings", "demon_wings", "angel_wings", "minime"]);
         // sur attribution : seulement ceux à qui on l'a donné ; désactivé : personne
         r.modifier("règle", |b| {
             b.cosmetics.insert("cloudly".into(), Regle::Granted);
